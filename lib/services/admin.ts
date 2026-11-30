@@ -26,7 +26,7 @@ export const VALID_CONGREGATION_CATEGORIES = ['TRADITIONAL', 'SIGN_LANGUAGE', 'F
 
 export async function saveCongregation(data: any) {
     try {
-        const { id, name, city, category, termType, customId } = data;
+        const { id, name, city, category, termType, customId, code, circuitCode } = data;
 
         // Validação estrita de schema (enum de categorias válidas)
         if (category && !VALID_CONGREGATION_CATEGORIES.includes(category as any)) {
@@ -44,6 +44,8 @@ export async function saveCongregation(data: any) {
             city,
             category,
             termType,
+            code: code || null,
+            circuitCode: circuitCode || null,
             updatedAt: new Date().toISOString()
         }, { merge: true });
 
@@ -176,6 +178,10 @@ export async function migrateCongregation(oldId: string, newId: string) {
     }
 }
 
+export function resolveRoleAfterCircuitRemoval(congregationId?: string | null): 'ANCIAO' | 'PUBLICADOR' {
+    return congregationId ? 'ANCIAO' : 'PUBLICADOR';
+}
+
 /**
  * Atualiza um usuário (somente campos permitidos como name, role, congregationId)
  */
@@ -187,11 +193,72 @@ export async function updateUser(userId: string, data: any) {
         const oldSnap = await getDoc(userRef);
         const oldData = oldSnap.exists() ? oldSnap.data() : null;
         const targetEmail = oldData?.email || userId;
+        const now = new Date().toISOString();
 
-        await setDoc(userRef, {
-            ...data,
-            updatedAt: new Date().toISOString()
-        }, { merge: true });
+        const oldRole = oldData?.role;
+        const nextRole = data.role ?? oldRole;
+        const involvesCircuit = data.circuitId !== undefined || oldRole === 'SC' || nextRole === 'SC';
+
+        if (!involvesCircuit) {
+            await setDoc(userRef, {
+                ...data,
+                updatedAt: now
+            }, { merge: true });
+        } else {
+            const batch = writeBatch(db);
+            const nextCircuitId = nextRole === 'SC'
+                ? (data.circuitId !== undefined ? (data.circuitId || null) : (oldData?.circuitId || null))
+                : null;
+
+            // Limpa circuitos anteriores onde este usuário era superintendente
+            const prevCircuitsSnap = await getDocs(query(collection(db, 'circuits'), where('overseerId', '==', userId)));
+            prevCircuitsSnap.docs.forEach(d => {
+                if (d.id !== nextCircuitId) {
+                    batch.set(d.ref, {
+                        overseerId: null,
+                        overseerName: null,
+                        overseerEmail: null,
+                        updatedAt: now
+                    }, { merge: true });
+                }
+            });
+
+            if (nextRole === 'SC' && nextCircuitId) {
+                const circuitRef = doc(db, 'circuits', nextCircuitId);
+                const circuitSnap = await getDoc(circuitRef);
+                if (!circuitSnap.exists()) {
+                    return { success: false, error: 'Circuito selecionado não encontrado.' };
+                }
+
+                const prevOverseerId = circuitSnap.data()?.overseerId || null;
+                if (prevOverseerId && prevOverseerId !== userId) {
+                    const prevUserRef = doc(db, 'users', prevOverseerId);
+                    const prevUserSnap = await getDoc(prevUserRef);
+                    if (prevUserSnap.exists() && prevUserSnap.data()?.role !== 'ADMIN') {
+                        batch.set(prevUserRef, {
+                            role: resolveRoleAfterCircuitRemoval(prevUserSnap.data()?.congregationId),
+                            circuitId: null,
+                            updatedAt: now
+                        }, { merge: true });
+                    }
+                }
+
+                batch.set(circuitRef, {
+                    overseerId: userId,
+                    overseerName: data.name ?? oldData?.name ?? oldData?.email ?? null,
+                    overseerEmail: oldData?.email ?? null,
+                    updatedAt: now
+                }, { merge: true });
+            }
+
+            batch.set(userRef, {
+                ...data,
+                circuitId: nextCircuitId,
+                updatedAt: now
+            }, { merge: true });
+
+            await batch.commit();
+        }
 
         // Identifica alterações de privilégios/cargos e permissões
         const changes: string[] = [];
@@ -200,6 +267,9 @@ export async function updateUser(userId: string, data: any) {
         }
         if (data.congregationId !== undefined && oldData?.congregationId !== data.congregationId) {
             changes.push(`Congregação: "${oldData?.congregationId || 'Sem Congregação'}" -> "${data.congregationId || 'Sem Congregação'}"`);
+        }
+        if (data.circuitId !== undefined && oldData?.circuitId !== data.circuitId) {
+            changes.push(`Circuito: "${oldData?.circuitId || 'Sem Circuito'}" -> "${data.circuitId || 'Sem Circuito'}"`);
         }
         if (data.permissions) {
             changes.push(`Permissões atualizadas`);
@@ -230,24 +300,37 @@ export async function deleteUser(userId: string) {
     try {
         if (!userId) throw new Error("ID do usuário inválido");
 
-        // 1. Verificar registros vinculados (Visitas e shared_lists criadas ou atribuídas)
-        const visitsQuery = query(collection(db, 'visits'), where('createdBy', '==', userId));
-        const visitsSnap = await getDocs(visitsQuery);
-
+        // 1. Em listas compartilhadas ATIVAS atribuídas ao usuário, libera apenas assignedTo
+        // para outro publicador poder assumir. Visitas e listas concluídas/arquivadas permanecem intactas.
         const listsQuery = query(collection(db, 'shared_lists'), where('assignedTo', '==', userId));
         const listsSnap = await getDocs(listsQuery);
+        const releasePromises = listsSnap.docs
+            .filter(d => {
+                const st = d.data()?.status;
+                return st !== 'completed' && st !== 'archived';
+            })
+            .map(d => updateDoc(d.ref, { assignedTo: null }));
 
-        if (!visitsSnap.empty || !listsSnap.empty) {
-            return {
-                success: false,
-                error: `Este membro possui ${visitsSnap.size} visitas e ${listsSnap.size} listas vinculadas.`,
-                code: 'HAS_RELATIONS'
-            };
+        if (releasePromises.length > 0) {
+            await Promise.all(releasePromises);
         }
 
-        // 2. Excluir o usuário
+        // 2. Excluir o usuário (e desvincular de circuitos se era SC)
         const userDocSnap = await getDoc(doc(db, 'users', userId));
         const userData = userDocSnap.exists() ? userDocSnap.data() : null;
+
+        if (userData?.role === 'SC' || userData?.circuitId) {
+            const circuitsSnap = await getDocs(query(collection(db, 'circuits'), where('overseerId', '==', userId)));
+            if (!circuitsSnap.empty) {
+                const now = new Date().toISOString();
+                await Promise.all(circuitsSnap.docs.map(d => updateDoc(d.ref, {
+                    overseerId: null,
+                    overseerName: null,
+                    overseerEmail: null,
+                    updatedAt: now
+                })));
+            }
+        }
 
         await deleteDoc(doc(db, 'users', userId));
 
@@ -329,6 +412,151 @@ export async function bulkDeleteOrphans(ids: string[], originalCollectionName: s
         return { success: true, count: total };
     } catch (error: any) {
         console.error("Error bulk deleting orphans:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Cria ou atualiza um circuito e sincroniza o Superintendente de Circuito (1:1)
+ */
+export async function saveCircuit(data: { id?: string; code: string; region?: string | null; overseerId?: string | null }) {
+    try {
+        const normalizedCode = data.code.trim().toUpperCase();
+        if (!/^[A-Z]{2}-\d{2}$/.test(normalizedCode)) {
+            return { success: false, error: 'Código do circuito inválido (use o padrão XX-00).' };
+        }
+        if (data.id && normalizedCode !== data.id) {
+            return { success: false, error: 'O código de um circuito existente não pode ser alterado.' };
+        }
+
+        const finalId = data.id || normalizedCode;
+        const now = new Date().toISOString();
+        const circuitRef = doc(db, 'circuits', finalId);
+        const existingSnap = await getDoc(circuitRef);
+        const previousOverseerId: string | null = existingSnap.exists() ? (existingSnap.data()?.overseerId || null) : null;
+        const nextOverseerId: string | null = data.overseerId || null;
+
+        const batch = writeBatch(db);
+        let overseerName: string | null = null;
+        let overseerEmail: string | null = null;
+
+        if (nextOverseerId) {
+            const nextUserRef = doc(db, 'users', nextOverseerId);
+            const nextUserSnap = await getDoc(nextUserRef);
+            if (!nextUserSnap.exists()) {
+                return { success: false, error: 'Usuário selecionado não encontrado.' };
+            }
+            const nextUserData = nextUserSnap.data();
+            if (nextUserData?.role === 'ADMIN') {
+                return { success: false, error: 'Não é possível associar um Administrador global como Superintendente de Circuito.' };
+            }
+
+            // Transferência automática caso o usuário já seja SC de outro circuito
+            const otherCircuitsSnap = await getDocs(query(collection(db, 'circuits'), where('overseerId', '==', nextOverseerId)));
+            otherCircuitsSnap.docs.forEach(otherDoc => {
+                if (otherDoc.id !== finalId) {
+                    batch.set(otherDoc.ref, {
+                        overseerId: null,
+                        overseerName: null,
+                        overseerEmail: null,
+                        updatedAt: now
+                    }, { merge: true });
+                }
+            });
+
+            batch.set(nextUserRef, {
+                role: 'SC',
+                circuitId: finalId,
+                updatedAt: now
+            }, { merge: true });
+
+            overseerName = nextUserData?.name || nextUserData?.email || null;
+            overseerEmail = nextUserData?.email || null;
+        }
+
+        if (previousOverseerId && previousOverseerId !== nextOverseerId) {
+            const prevRef = doc(db, 'users', previousOverseerId);
+            const prevSnap = await getDoc(prevRef);
+            if (prevSnap.exists() && prevSnap.data()?.role !== 'ADMIN') {
+                batch.set(prevRef, {
+                    role: resolveRoleAfterCircuitRemoval(prevSnap.data()?.congregationId),
+                    circuitId: null,
+                    updatedAt: now
+                }, { merge: true });
+            }
+        }
+
+        batch.set(circuitRef, {
+            code: finalId,
+            region: data.region?.trim() || null,
+            overseerId: nextOverseerId,
+            overseerName,
+            overseerEmail,
+            updatedAt: now,
+            ...(data.id ? {} : { createdAt: now })
+        }, { merge: true });
+
+        await batch.commit();
+
+        logActivity({
+            level: 'INFO',
+            category: 'ADMIN',
+            action: 'CIRCUIT_SAVE',
+            message: `CIRCUIT_SAVE: Circuito "${finalId}" salvo${nextOverseerId ? ` (SC: ${overseerEmail || nextOverseerId})` : ''}`,
+            targetId: finalId
+        });
+
+        return { success: true, id: finalId };
+    } catch (error: any) {
+        console.error("Error saving circuit:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Exclui um circuito e desvincula seu(s) Superintendente(s)
+ */
+export async function deleteCircuit(id: string) {
+    try {
+        const circuitRef = doc(db, 'circuits', id);
+        const snap = await getDoc(circuitRef);
+        const circuitCode = snap.exists() ? (snap.data()?.code || id) : id;
+        const overseerId: string | null = snap.exists() ? (snap.data()?.overseerId || null) : null;
+
+        const batch = writeBatch(db);
+        const now = new Date().toISOString();
+
+        const usersByCircuitSnap = await getDocs(query(collection(db, 'users'), where('circuitId', '==', circuitCode)));
+        const uidsToUnlink = new Set<string>();
+        if (overseerId) uidsToUnlink.add(overseerId);
+        usersByCircuitSnap.docs.forEach(d => uidsToUnlink.add(d.id));
+
+        for (const uid of Array.from(uidsToUnlink)) {
+            const uRef = doc(db, 'users', uid);
+            const uSnap = await getDoc(uRef);
+            if (uSnap.exists() && uSnap.data()?.role !== 'ADMIN') {
+                batch.set(uRef, {
+                    role: resolveRoleAfterCircuitRemoval(uSnap.data()?.congregationId),
+                    circuitId: null,
+                    updatedAt: now
+                }, { merge: true });
+            }
+        }
+
+        batch.delete(circuitRef);
+        await batch.commit();
+
+        logActivity({
+            level: 'WARN',
+            category: 'ADMIN',
+            action: 'CIRCUIT_DELETE',
+            message: `CIRCUIT_DELETE: Circuito "${id}" excluído`,
+            targetId: id
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error deleting circuit:", error);
         return { success: false, error: error.message };
     }
 }

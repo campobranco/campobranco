@@ -19,7 +19,7 @@ export default function CongregationListPage() {
     // Redirect Unassigned Users
     useEffect(() => {
         if (!authLoading && user && !congregationId && !isAdminRoleGlobal) {
-            router.push('/sem-congregacao');
+            router.replace('/dashboard');
         }
     }, [user, authLoading, congregationId, isAdminRoleGlobal, router]);
 

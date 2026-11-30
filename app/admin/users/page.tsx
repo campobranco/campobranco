@@ -58,6 +58,7 @@ interface UserProfile {
     name?: string;
     provider?: string;
     congregationId?: string | null;
+    circuitId?: string | null;
 }
 
 interface Congregation {
@@ -65,10 +66,17 @@ interface Congregation {
     name: string;
 }
 
+interface CircuitOption {
+    id: string;
+    code: string;
+    region?: string | null;
+}
+
 const ROLE_DEFINITIONS = [
     { label: 'Publicador', value: 'PUBLICADOR', color: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800/30' },
     { label: 'Servo (Servo de territórios)', value: 'SERVO', color: 'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800/30' },
     { label: 'Ancião (Superintendente de Serviço)', value: 'ANCIAO', color: 'bg-violet-50 text-violet-700 border-violet-100 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-800/30' },
+    { label: 'Superintendente de Circuito', value: 'SC', color: 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800/30' },
 ];
 
 export default function AdminUsersPage() {
@@ -76,13 +84,14 @@ export default function AdminUsersPage() {
     const { user, isAdminRoleGlobal, isElder, congregationId, loading } = useAuth();
 
     const getRoleLabel = (role: string) => {
-        if (role === 'ADMIN' || role === 'ANCIAO' || role === 'SERVO' || role === 'PUBLICADOR') {
+        if (role === 'ADMIN' || role === 'SC' || role === 'ANCIAO' || role === 'SERVO' || role === 'PUBLICADOR') {
             return t(`admin.users.roles.${role}`);
         }
         return ROLE_DEFINITIONS.find(r => r.value === role)?.label || role;
     };
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [congregations, setCongregations] = useState<Congregation[]>([]);
+    const [circuits, setCircuits] = useState<CircuitOption[]>([]);
     const [loadingData, setLoadingData] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -93,6 +102,7 @@ export default function AdminUsersPage() {
     const [editName, setEditName] = useState<string>('');
     const [editRoles, setEditRoles] = useState<string[]>([]);
     const [editCongId, setEditCongId] = useState<string>('');
+    const [editCircuitId, setEditCircuitId] = useState<string>('');
     const [newUser, setNewUser] = useState({ name: '', email: '', congregationId: '' });
     const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -116,14 +126,24 @@ export default function AdminUsersPage() {
 
         setLoadingData(true);
 
-        // Busca congregações
+        // Busca congregações e circuitos (circuitos apenas para Admin global)
         const fetchCongs = async () => {
             try {
                 const congsSnap = await getDocs(query(collection(db, 'congregations'), orderBy('name')));
                 const congs = congsSnap.docs.map(doc => ({ id: doc.id, name: doc.data().name }));
                 setCongregations(congs);
+
+                if (isAdminRoleGlobal) {
+                    const circuitsSnap = await getDocs(query(collection(db, 'circuits'), orderBy('code')));
+                    const circuitsList = circuitsSnap.docs.map(doc => ({
+                        id: doc.id,
+                        code: doc.data().code || doc.id,
+                        region: doc.data().region || null
+                    }));
+                    setCircuits(circuitsList);
+                }
             } catch (e) {
-                console.error("Erro ao buscar congregações:", e);
+                console.error("Erro ao buscar congregações/circuitos:", e);
             }
         };
         fetchCongs();
@@ -183,8 +203,12 @@ export default function AdminUsersPage() {
                 toast.error("Você não pode editar um Admin.");
                 return;
             }
-            if (editRoles.includes('ADMIN')) {
-                toast.error("Você não pode promover alguém a Admin.");
+            if (editingUser.role === 'SC' || (editingUser.roles && editingUser.roles.includes('SC'))) {
+                toast.error("Você não pode editar um Superintendente de Circuito.");
+                return;
+            }
+            if (editRoles.includes('ADMIN') || editRoles.includes('SC')) {
+                toast.error("Você não tem permissão para atribuir este nível de acesso.");
                 return;
             }
         }
@@ -195,15 +219,21 @@ export default function AdminUsersPage() {
             // O banco Supabase possui apenas a coluna 'role' (string/enum),
             // não existe coluna 'roles' (array) na tabela users
             const legacyRole = editRoles.includes('ADMIN') ? 'ADMIN' :
-                editRoles.includes('ANCIAO') ? 'ANCIAO' :
-                    editRoles.includes('SERVO') ? 'SERVO' : 'PUBLICADOR';
+                editRoles.includes('SC') ? 'SC' :
+                    editRoles.includes('ANCIAO') ? 'ANCIAO' :
+                        editRoles.includes('SERVO') ? 'SERVO' : 'PUBLICADOR';
 
-            // Envia a requisição para a nova API client-side de update
-            const result = await updateUser(editingUser.id, {
+            const payload: any = {
                 name: editName.trim(),
                 role: legacyRole,
                 congregationId: editCongId || null
-            });
+            };
+            if (isAdminRoleGlobal) {
+                payload.circuitId = legacyRole === 'SC' ? (editCircuitId || null) : null;
+            }
+
+            // Envia a requisição para a nova API client-side de update
+            const result = await updateUser(editingUser.id, payload);
 
             if (!result.success) {
                 throw new Error(result.error || 'Erro ao atualizar usuário');
@@ -216,7 +246,14 @@ export default function AdminUsersPage() {
             // garantindo consistência entre o estado local e o banco ao recarregar.
             setUsers(prev => prev.map(u =>
                 u.id === editingUser.id
-                    ? { ...u, name: editName.trim(), role: legacyRole, roles: undefined, congregationId: editCongId || null }
+                    ? {
+                        ...u,
+                        name: editName.trim(),
+                        role: legacyRole,
+                        roles: undefined,
+                        congregationId: editCongId || null,
+                        ...(isAdminRoleGlobal ? { circuitId: payload.circuitId } : {})
+                    }
                     : u
             ));
 
@@ -288,9 +325,6 @@ export default function AdminUsersPage() {
             const result = await deleteUser(userToDelete.id);
 
             if (!result.success) {
-                if (result.code === 'HAS_RELATIONS') {
-                    throw new Error(result.error);
-                }
                 throw new Error(result.error || 'Erro ao excluir usuário');
             }
 
@@ -411,6 +445,12 @@ export default function AdminUsersPage() {
                                                             {congregations.find(c => c.id === u.congregationId)?.name}
                                                         </span>
                                                     )}
+                                                    {u.circuitId && (
+                                                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5 uppercase tracking-tight">
+                                                            <Globe className="w-3 h-3 shrink-0" />
+                                                            {t('admin.congregations.circuitFilterBadge', { code: u.circuitId })}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -453,6 +493,7 @@ export default function AdminUsersPage() {
                                                         setEditName(u.name || '');
                                                         setEditRoles(u.roles || [u.role] || ['PUBLICADOR']);
                                                         setEditCongId(u.congregationId || '');
+                                                        setEditCircuitId(u.circuitId || '');
                                                         const congName = congregations.find(c => c.id === u.congregationId)?.name || '';
                                                         setCongSearchEdit(congName);
                                                         setShowCongDropEdit(false);
@@ -487,8 +528,9 @@ export default function AdminUsersPage() {
 
             {/* CREATE MODAL */}
             {showCreateModal && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-surface border border-surface-border text-main rounded-xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-300">
+                <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+                    <div className="flex min-h-full items-center justify-center p-4">
+                        <div className="bg-surface border border-surface-border text-main rounded-xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-300">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="text-xl font-bold text-main flex items-center gap-2">
                                 <UserPlus2 className="w-6 h-6 text-primary" />
@@ -574,14 +616,16 @@ export default function AdminUsersPage() {
                                 {loadingData ? <Loader2 className="w-5 h-5 animate-spin" /> : t('admin.users.createModal.submit')}
                             </button>
                         </form>
+                        </div>
                     </div>
                 </div>
             )}
 
             {/* EDIT MODAL */}
             {showEditModal && editingUser && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-surface border border-surface-border text-main rounded-xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-300">
+                <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+                    <div className="flex min-h-full items-center justify-center p-4">
+                        <div className="bg-surface border border-surface-border text-main rounded-xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-300">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="text-xl font-bold text-main flex items-center gap-2">
                                 <Pencil className="w-6 h-6 text-primary" />
@@ -659,12 +703,17 @@ export default function AdminUsersPage() {
                                     </div>
                                 ) : (
                                     <div className="flex flex-col gap-2">
-                                        {ROLE_DEFINITIONS.map(role => {
+                                        {ROLE_DEFINITIONS.filter(r => r.value !== 'SC' || isAdminRoleGlobal).map(role => {
                                             const isActive = editRoles.includes(role.value);
                                             return (
                                                 <button
                                                     key={role.value}
-                                                    onClick={() => setEditRoles([role.value])}
+                                                    onClick={() => {
+                                                        setEditRoles([role.value]);
+                                                        if (role.value !== 'SC') {
+                                                            setEditCircuitId('');
+                                                        }
+                                                    }}
                                                     className={`p-4 rounded-lg border text-sm font-bold transition-all flex items-center justify-between
                                                         ${isActive
                                                             ? 'bg-primary/10 dark:bg-primary/20 border-primary text-primary dark:text-primary-light ring-1 ring-primary/30'
@@ -682,6 +731,26 @@ export default function AdminUsersPage() {
                                 )}
                             </div>
 
+                            {isAdminRoleGlobal && editingUser?.id !== user?.uid && editRoles.includes('SC') && (
+                                <div>
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">
+                                        {t('admin.users.circuitLabel')}
+                                    </label>
+                                    <select
+                                        value={editCircuitId}
+                                        onChange={(e) => setEditCircuitId(e.target.value)}
+                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
+                                    >
+                                        <option value="">{t('admin.users.noCircuit')}</option>
+                                        {circuits.map(c => (
+                                            <option key={c.id} value={c.code}>
+                                                {c.code}{c.region ? ` — ${c.region}` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
                             <button
                                 onClick={handleSaveUser}
                                 disabled={updatingId === editingUser.id}
@@ -689,6 +758,7 @@ export default function AdminUsersPage() {
                             >
                                 {updatingId === editingUser.id ? <Loader2 className="w-5 h-5 animate-spin" /> : t('admin.users.editModal.submit')}
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>

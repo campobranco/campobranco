@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import {
+    collection,
     doc,
+    getDocs,
+    orderBy,
+    query,
     // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
     // eslint-disable-next-line no-restricted-imports
     updateDoc,
@@ -47,7 +51,15 @@ interface Congregation {
     city?: string;
     termType?: 'city' | 'neighborhood';
     category?: string;
+    code?: string;
+    circuitCode?: string;
     createdAt?: any;
+}
+
+interface CircuitOption {
+    id: string;
+    code: string;
+    region?: string | null;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -58,7 +70,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export default function CongregationsPage() {
     const { t } = useTranslation();
-    const { user, isAdminRoleGlobal, loading: authLoading, congregationId: userCongId } = useAuth();
+    const { user, isAdminRoleGlobal, isCircuitOverseer, circuitId: userCircuitId, loading: authLoading, congregationId: userCongId } = useAuth();
     const [confirmModal, setConfirmModal] = useState<{
         title: string;
         message: string;
@@ -68,6 +80,7 @@ export default function CongregationsPage() {
     const [isDeleting, setIsDeleting] = useState(false);
     const router = useRouter();
     const [congregations, setCongregations] = useState<Congregation[]>([]);
+    const [circuits, setCircuits] = useState<CircuitOption[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -80,6 +93,10 @@ export default function CongregationsPage() {
     const [newCategory, setNewCategory] = useState('');
     const [newTermType, setNewTermType] = useState<'city' | 'neighborhood'>('city');
     const [customId, setCustomId] = useState('');
+    const [newCode, setNewCode] = useState('');
+    const [newCircuitCode, setNewCircuitCode] = useState('');
+    const [circuitSearch, setCircuitSearch] = useState('');
+    const [showCircuitDropdown, setShowCircuitDropdown] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState('Todas');
 
     // View state
@@ -111,13 +128,25 @@ export default function CongregationsPage() {
     useEffect(() => {
         if (authLoading) return;
 
-        if (!isAdminRoleGlobal) {
+        if (!isAdminRoleGlobal && !isCircuitOverseer) {
             router.push('/dashboard');
             return;
         }
 
         fetchCongregations();
-    }, [authLoading, isAdminRoleGlobal, router, fetchCongregations]);
+
+        if (isAdminRoleGlobal) {
+            getDocs(query(collection(db, 'circuits'), orderBy('code')))
+                .then(snap => {
+                    setCircuits(snap.docs.map(d => ({
+                        id: d.id,
+                        code: d.data().code || d.id,
+                        region: d.data().region || null
+                    })));
+                })
+                .catch(err => console.error('Error fetching circuits:', err));
+        }
+    }, [authLoading, isAdminRoleGlobal, isCircuitOverseer, router, fetchCongregations]);
 
     const handleCreateCongregation = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -157,6 +186,17 @@ export default function CongregationsPage() {
                 }
             }
 
+            const trimmedCode = newCode.trim();
+            if (!/^\d{6}$/.test(trimmedCode)) {
+                toast.error(t('admin.congregations.modal.codeInvalid'));
+                return;
+            }
+            const trimmedCircuitCode = newCircuitCode.trim().toUpperCase();
+            if (!/^[A-Z]{2}-\d{2}$/.test(trimmedCircuitCode)) {
+                toast.error(t('admin.congregations.modal.circuitCodeInvalid'));
+                return;
+            }
+
             // Chamada para a API client-side
             const result = await saveCongregation({
                 id: editingCongregation?.id,
@@ -164,7 +204,9 @@ export default function CongregationsPage() {
                 city: newCity.trim() || null,
                 category: newCategory.trim() || null,
                 termType: newTermType,
-                customId: customId.trim() || null
+                customId: customId.trim() || null,
+                code: trimmedCode,
+                circuitCode: trimmedCircuitCode
             });
 
             if (!result.success) {
@@ -219,7 +261,8 @@ export default function CongregationsPage() {
         try {
             setLoading(true);
             await updateDoc(doc(db, 'users', user.uid), {
-                congregationId: congId
+                congregationId: congId,
+                updatedAt: new Date().toISOString()
             });
             toast.success("Congregação selecionada!");
             // Forçamos o recarregamento do perfil no AuthContext via reload
@@ -237,7 +280,8 @@ export default function CongregationsPage() {
         try {
             setLoading(true);
             await updateDoc(doc(db, 'users', user.uid), {
-                congregationId: null
+                congregationId: null,
+                updatedAt: new Date().toISOString()
             });
             toast.success("Você saiu da congregação.");
             setTimeout(() => window.location.reload(), 500);
@@ -255,11 +299,19 @@ export default function CongregationsPage() {
         setNewCategory('');
         setNewTermType('city');
         setCustomId('');
+        setNewCode('');
+        setNewCircuitCode('');
+        setCircuitSearch('');
+        setShowCircuitDropdown(false);
     };
 
-    const categories = Array.from(new Set(congregations.map(c => c.category).filter(Boolean))) as string[];
+    const scopedCongregations = congregations.filter(c =>
+        isAdminRoleGlobal || (isCircuitOverseer && !!userCircuitId && c.circuitCode === userCircuitId)
+    );
 
-    const filtered = congregations.filter(c => {
+    const categories = Array.from(new Set(scopedCongregations.map(c => c.category).filter(Boolean))) as string[];
+
+    const filtered = scopedCongregations.filter(c => {
         const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             c.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             c.category?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -279,20 +331,26 @@ export default function CongregationsPage() {
                         </Link>
                         <div>
                             <h1 className="text-xl font-bold text-main tracking-tight">{t('admin.congregations.title')}</h1>
-                            <p className="text-xs text-muted font-medium">{t('admin.congregations.subtitle')}</p>
+                            <p className="text-xs text-muted font-medium">
+                                {isCircuitOverseer && !isAdminRoleGlobal && userCircuitId
+                                    ? t('admin.congregations.circuitFilterBadge', { code: userCircuitId })
+                                    : t('admin.congregations.subtitle')}
+                            </p>
                         </div>
                     </div>
-                    <button
-                        onClick={() => {
-                            setEditingCongregation(null);
-                            resetForm();
-                            setIsCreateModalOpen(true);
-                        }}
-                        className="bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 shadow-lg shadow-primary-light/500/30 transition-all active:scale-95"
-                    >
-                        <Plus className="w-4 h-4" />
-                        {t('admin.congregations.newButton')}
-                    </button>
+                    {isAdminRoleGlobal && (
+                        <button
+                            onClick={() => {
+                                setEditingCongregation(null);
+                                resetForm();
+                                setIsCreateModalOpen(true);
+                            }}
+                            className="bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 shadow-lg shadow-primary-light/500/30 transition-all active:scale-95"
+                        >
+                            <Plus className="w-4 h-4" />
+                            {t('admin.congregations.newButton')}
+                        </button>
+                    )}
                 </div>
             </header>
 
@@ -350,7 +408,11 @@ export default function CongregationsPage() {
                 ) : filtered.length === 0 ? (
                     <div className="text-center py-12 opacity-50">
                         <Building2 className="w-16 h-16 mx-auto mb-4 text-muted" />
-                        <p className="text-muted font-medium">{t('admin.congregations.empty')}</p>
+                        <p className="text-muted font-medium">
+                            {isCircuitOverseer && !isAdminRoleGlobal && !userCircuitId
+                                ? t('admin.congregations.noCircuitAssigned')
+                                : t('admin.congregations.empty')}
+                        </p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
@@ -371,7 +433,10 @@ export default function CongregationsPage() {
                                                 )}
                                             </div>
                                             <p className="text-[10px] text-muted truncate">
-                                                {cong.city ? `${cong.city} • ` : ''}{t('admin.congregations.modeLabel')}: {cong.termType === 'neighborhood' ? t('settings.congregation.grouping.neighborhoods') : t('settings.congregations.grouping.cities')}
+                                                {cong.city ? `${cong.city} • ` : ''}
+                                                {cong.code ? `#${cong.code} • ` : ''}
+                                                {cong.circuitCode ? `${cong.circuitCode} • ` : ''}
+                                                {t('admin.congregations.modeLabel')}: {cong.termType === 'neighborhood' ? t('settings.congregation.grouping.neighborhoods') : t('settings.congregations.grouping.cities')}
                                             </p>
                                             {cong.category && (
                                                 <div className="mt-1.5">
@@ -424,22 +489,29 @@ export default function CongregationsPage() {
                                                 }}
                                             ></div>
                                             <div className="absolute right-0 top-full mt-1 w-48 bg-surface border border-surface-border rounded-xl shadow-2xl z-50 p-1 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
-                                                <DropDownItem
-                                                    icon={Pencil}
-                                                    label={t('admin.congregations.actions.edit')}
-                                                    variant="neutral"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setOpenMenuId(null);
-                                                        setEditingCongregation(cong);
-                                                        setNewName(cong.name);
-                                                        setNewCity(cong.city || '');
-                                                        setNewCategory(cong.category || 'TRADITIONAL');
-                                                        setNewTermType(cong.termType || 'city');
-                                                        setCustomId(cong.id);
-                                                        setIsCreateModalOpen(true);
-                                                    }}
-                                                />
+                                                {isAdminRoleGlobal && (
+                                                    <DropDownItem
+                                                        icon={Pencil}
+                                                        label={t('admin.congregations.actions.edit')}
+                                                        variant="neutral"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setOpenMenuId(null);
+                                                            setEditingCongregation(cong);
+                                                            setNewName(cong.name);
+                                                            setNewCity(cong.city || '');
+                                                            setNewCategory(cong.category || 'TRADITIONAL');
+                                                            setNewTermType(cong.termType || 'city');
+                                                            setCustomId(cong.id);
+                                                            setNewCode(cong.code || '');
+                                                            setNewCircuitCode(cong.circuitCode || '');
+                                                            const matchedCircuit = circuits.find(c => c.code === cong.circuitCode);
+                                                            setCircuitSearch(matchedCircuit ? (matchedCircuit.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : matchedCircuit.code) : (cong.circuitCode || ''));
+                                                            setShowCircuitDropdown(false);
+                                                            setIsCreateModalOpen(true);
+                                                        }}
+                                                    />
+                                                )}
 
                                                 {userCongId === cong.id ? (
                                                     <DropDownItem
@@ -465,23 +537,27 @@ export default function CongregationsPage() {
                                                     />
                                                 )}
 
-                                                <div className="h-px bg-surface-border my-1"></div>
+                                                {isAdminRoleGlobal && (
+                                                    <>
+                                                        <div className="h-px bg-surface-border my-1"></div>
 
-                                                <DropDownItem
-                                                    icon={Trash2}
-                                                    label={t('admin.congregations.actions.delete')}
-                                                    variant="danger"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setOpenMenuId(null);
-                                                        setConfirmModal({
-                                                            title: t('admin.congregations.deleteConfirm.title'),
-                                                            message: t('admin.congregations.deleteConfirm.message', { name: cong.name }),
-                                                            variant: 'danger',
-                                                            onConfirm: () => handleDelete(cong.id)
-                                                        });
-                                                    }}
-                                                />
+                                                        <DropDownItem
+                                                            icon={Trash2}
+                                                            label={t('admin.congregations.actions.delete')}
+                                                            variant="danger"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setOpenMenuId(null);
+                                                                setConfirmModal({
+                                                                    title: t('admin.congregations.deleteConfirm.title'),
+                                                                    message: t('admin.congregations.deleteConfirm.message', { name: cong.name }),
+                                                                    variant: 'danger',
+                                                                    onConfirm: () => handleDelete(cong.id)
+                                                                });
+                                                            }}
+                                                        />
+                                                    </>
+                                                )}
                                             </div>
                                         </>
                                     )}
@@ -504,6 +580,92 @@ export default function CongregationsPage() {
                             </div>
 
                             <form onSubmit={handleCreateCongregation} className="space-y-4">
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.codeLabel')}</label>
+                                    <input
+                                        required
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={6}
+                                        value={newCode}
+                                        onChange={e => setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                        className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted"
+                                        placeholder={t('admin.congregations.modal.codePlaceholder')}
+                                    />
+                                </div>
+                                <div className="space-y-1.5 relative">
+                                    <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.circuitCodeLabel')}</label>
+                                    <div className="relative">
+                                        <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        <input
+                                            required
+                                            type="text"
+                                            value={circuitSearch}
+                                            onChange={e => {
+                                                const val = e.target.value;
+                                                setCircuitSearch(val);
+                                                setShowCircuitDropdown(true);
+                                                if (!val.trim()) {
+                                                    setNewCircuitCode('');
+                                                } else if (newCircuitCode && !val.toUpperCase().startsWith(newCircuitCode)) {
+                                                    setNewCircuitCode('');
+                                                }
+                                            }}
+                                            onFocus={() => setShowCircuitDropdown(true)}
+                                            placeholder={t('admin.circuits.searchPlaceholder')}
+                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-9 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted"
+                                        />
+                                        {(circuitSearch || newCircuitCode) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setNewCircuitCode('');
+                                                    setCircuitSearch('');
+                                                    setShowCircuitDropdown(true);
+                                                }}
+                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-main p-0.5"
+                                                aria-label={t('admin.congregations.noCircuitOption')}
+                                            >
+                                                <X className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {showCircuitDropdown && (
+                                        <>
+                                            <div className="fixed inset-0 z-10" onClick={() => setShowCircuitDropdown(false)} />
+                                            <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-2xl z-20 max-h-52 overflow-y-auto">
+                                                {circuits
+                                                    .filter(c => {
+                                                        const term = circuitSearch.trim().toLowerCase();
+                                                        if (!term) return true;
+                                                        return c.code.toLowerCase().includes(term) || (c.region && c.region.toLowerCase().includes(term));
+                                                    })
+                                                    .map(c => (
+                                                        <button
+                                                            key={c.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setNewCircuitCode(c.code);
+                                                                setCircuitSearch(c.region ? `${c.code} — ${c.region}` : c.code);
+                                                                setShowCircuitDropdown(false);
+                                                            }}
+                                                            className={`w-full text-left px-4 py-2.5 text-sm font-bold hover:bg-background transition-colors border-b border-surface-border/50 last:border-b-0 ${newCircuitCode === c.code ? 'bg-primary/5 text-primary' : 'text-main'}`}
+                                                        >
+                                                            {c.code}{c.region ? ` — ${c.region}` : ''}
+                                                        </button>
+                                                    ))}
+                                                {circuits.filter(c => {
+                                                    const term = circuitSearch.trim().toLowerCase();
+                                                    if (!term) return true;
+                                                    return c.code.toLowerCase().includes(term) || (c.region && c.region.toLowerCase().includes(term));
+                                                }).length === 0 && (
+                                                    <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.circuits.empty')}</p>
+                                                )}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+
                                 <div className="space-y-1.5">
                                     <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.nameLabel')}</label>
                                     <input

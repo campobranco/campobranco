@@ -51,7 +51,7 @@ export default function ReportsPage() {
             if (isAdminRoleGlobal && !userCongregationId) {
                 router.replace('/admin/congregations');
             } else if (!userCongregationId) {
-                router.push('/sem-congregacao');
+                router.replace('/dashboard');
             } else if (!canViewReports) {
                 router.replace('/dashboard');
             }

@@ -102,15 +102,13 @@ export default function DashboardPage() {
         variant: 'danger' | 'warning';
     } | null>(null);
 
-    const totalNotifications = pendingMapsCount + expiringMaps.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0) + (cityCompletion && cityCompletion.percentage === 100 ? 1 : 0);
+    const totalNotifications = pendingMapsCount + expiringMaps.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0) + (cityCompletion && cityCompletion.percentage === 100 ? 1 : 0) + (!congregationId ? 1 : 0);
 
     useEffect(() => {
         if (!loading && !user) {
             router.push('/login');
-        } else if (!loading && user && !congregationId && role !== 'ADMIN' && role !== 'ANCIAO' && role !== 'SERVO') {
-            router.push('/sem-congregacao');
         }
-    }, [user, loading, congregationId, role, router]);
+    }, [user, loading, router]);
 
     // --- AUTO-RETURN: Gatilho Client-Side (Spark Nativo) ---
     // Executa returnExpiredTerritoryAssignments UMA vez por sessão de montagem do Dashboard,
@@ -120,7 +118,7 @@ export default function DashboardPage() {
     useEffect(() => {
         if (loading || !user) return;
         if (autoReturnExecutedRef.current) return;
-        if (!isServant && !can('maps.edit')) return;
+        if (!isServant || !congregationId) return;
 
         autoReturnExecutedRef.current = true;
 
@@ -600,13 +598,11 @@ export default function DashboardPage() {
                             <Building2 className="w-4 h-4 shrink-0" />
                             <span>{congregationName}</span>
                         </div>
-                    ) : (
+                    ) : role === 'ADMIN' && !congregationId ? (
                         <p className="text-muted text-sm mt-0.5">
-                            {role === 'ADMIN' && !congregationId 
-                                ? t('dashboard.globalModeHint') 
-                                : t('dashboard.roleSummaryHint')}
+                            {t('dashboard.globalModeHint')}
                         </p>
-                    )}
+                    ) : null}
                 </div>
 
                 {role === 'ADMIN' && !congregationId && (
@@ -643,6 +639,7 @@ export default function DashboardPage() {
                                 userName={profileName || user?.displayName || user?.email || 'Publicador'}
                                 pendingMapsCount={pendingMapsCount}
                                 hasPendingAnnotation={false}
+                                noCongregation={!congregationId}
                                 doNotVisitAddresses={doNotVisitAddresses}
                                 idleTerritories={idleTerritories}
                                 cityCompletion={cityCompletion}

@@ -11,7 +11,7 @@ export default function UnassignedPage() {
     const router = useRouter();
 
     useEffect(() => {
-        router.replace('/sem-congregacao');
+        router.replace('/dashboard');
     }, [router]);
 
     useEffect(() => {

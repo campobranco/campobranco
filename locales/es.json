@@ -100,6 +100,7 @@
       "noMembers": "No se encontraron miembros.",
       "roleBadges": {
         "ADMIN": "ADMIN",
+        "SC": "SUPERINTENDENTE DE CIRCUITO",
         "ANCIAO": "ANCIANO",
         "SERVO": "SIERVO",
         "PUBLICADOR": "PUBLICADOR"
@@ -117,6 +118,7 @@
         "subtitle": "Admin (Acceso Total)",
         "description": "Tienes permiso para administrar todas las congregaciones y usuarios del sistema.",
         "congregations": "Congregaciones",
+        "circuits": "Circuitos",
         "members": "Miembros",
         "orphanedData": "Datos Huérfanos",
         "bugReports": "Reportes de Errores",
@@ -145,6 +147,39 @@
     }
   },
   "admin": {
+    "circuits": {
+      "title": "Administrar Circuitos",
+      "subtitle": "Registro global de circuitos",
+      "newButton": "Nuevo Circuito",
+      "searchPlaceholder": "Buscar por código, región o superintendente...",
+      "empty": "No se encontraron circuitos.",
+      "noOverseer": "Sin superintendente",
+      "overseerBadge": "SC: {name}",
+      "deleteConfirm": {
+        "title": "¿Eliminar circuito?",
+        "message": "¿Seguro que deseas eliminar el circuito \"{name}\"? Esta acción no se puede deshacer.",
+        "confirm": "Confirmar"
+      },
+      "modal": {
+        "editTitle": "Editar Circuito",
+        "createTitle": "Nuevo Circuito",
+        "codeLabel": "Código de Circuito",
+        "codePlaceholder": "XX-00",
+        "codeInvalid": "El código del circuito debe seguir el formato XX-00 (ej.: MD-12).",
+        "codeReadOnlyHint": "El código no se puede cambiar después de la creación.",
+        "overseerLabel": "Superintendente de Circuito (Opcional)",
+        "overseerSearchPlaceholder": "Buscar usuario por nombre o correo...",
+        "noOverseerOption": "Sin superintendente",
+        "noUserFound": "No se encontró ningún usuario.",
+        "transferWarning": "Actualmente en {code} — será transferido automáticamente.",
+        "nameLabel": "Nombre del Circuito",
+        "namePlaceholder": "Ej.: Circuito MD-12",
+        "regionLabel": "Región / Ciudad (Opcional)",
+        "regionPlaceholder": "Ej.: Madrid Centro",
+        "save": "Guardar",
+        "cancel": "Cancelar"
+      }
+    },
     "congregations": {
       "title": "Administrar Congregaciones",
       "subtitle": "Control de unidades",
@@ -172,6 +207,12 @@
         "namePlaceholder": "Ej.: Congregación Central",
         "cityLabel": "Ciudad (Opcional)",
         "cityPlaceholder": "Ej.: Madrid",
+        "codeLabel": "Código de Congregación",
+        "codePlaceholder": "000000",
+        "codeInvalid": "El código de la congregación debe tener 6 dígitos numéricos (ej.: 123456).",
+        "circuitCodeLabel": "Código de Circuito",
+        "circuitCodePlaceholder": "XX-00",
+        "circuitCodeInvalid": "El código del circuito debe seguir el formato XX-00 (ej.: MD-12).",
         "typeLabel": "Tipo de congregación",
         "typePlaceholder": "Selecciona el tipo...",
         "orgModeLabel": "Modo de Organización",
@@ -180,7 +221,14 @@
         "customIdHint": "Esto definirá la URL de la congregación.",
         "customIdWarning": "¡Cambiar el ID puede romper enlaces existentes si hay datos vinculados!",
         "createButton": "Crear"
-      }
+      },
+      "circuitsTitle": "Circuitos",
+      "newCircuitPlaceholder": "Nombre del circuito (ej: ES-12)...",
+      "createCircuitBtn": "Crear Circuito",
+      "circuitLabel": "Circuito",
+      "noCircuitOption": "Sin circuito",
+      "circuitFilterBadge": "Circuito {code}",
+      "noCircuitAssigned": "Tu cuenta de Superintendente aún no está vinculada a ningún circuito."
     },
     "users": {
       "title": "Miembros",
@@ -194,7 +242,8 @@
         "ADMIN": "Admin",
         "ANCIAO": "Anciano (Superintendente de Servicio)",
         "SERVO": "Siervo (Siervo de Territorios)",
-        "PUBLICADOR": "Publicador"
+        "PUBLICADOR": "Publicador",
+        "SC": "Superintendente de Circuito"
       },
       "createModal": {
         "title": "Nuevo Miembro",
@@ -217,7 +266,9 @@
       "deleteConfirm": {
         "title": "Eliminar Miembro",
         "message": "¿Seguro que deseas eliminar a \"{name}\"? Esta acción no se puede deshacer."
-      }
+      },
+      "circuitLabel": "Circuito (para SC)",
+      "noCircuit": "Sin circuito"
     },
     "orphanedData": {
       "title": "Datos Huérfanos",
@@ -838,7 +889,10 @@
       "idleNeverBadge": "NUNCA VISITADO",
       "idleLastVisitDesc": "Esta zona de {city} no se visita desde {date}.",
       "idleNeverVisitedDesc": "Este territorio de {city} nunca ha tenido una visita registrada.",
-      "assignBtn": "ASIGNAR"
+      "assignBtn": "ASIGNAR",
+      "noCongregationTitle": "Sin Congregación",
+      "noCongregationDesc": "Su cuenta aún no está vinculada a ninguna congregación. Pida un enlace de invitación a un anciano/siervo o acepte un territorio compartido.",
+      "requestCongregationBtn": "Solicitar Congregación"
     },
     "visitsHistory": {
       "title": "Historial Reciente",

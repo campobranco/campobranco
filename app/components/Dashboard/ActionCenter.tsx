@@ -50,6 +50,7 @@ interface ActionCenterProps {
     onAssignTerritory?: (territory: IdleTerritory) => void;
     onReviewDoNotVisit?: (address: DoNotVisitAddress) => void;
     limit?: number;
+    noCongregation?: boolean;
 }
 
 export default function ActionCenter({
@@ -62,11 +63,45 @@ export default function ActionCenter({
     expiringMaps = [],
     onAssignTerritory,
     onReviewDoNotVisit,
-    limit
+    limit,
+    noCongregation = false
 }: ActionCenterProps) {
     const { t } = useTranslation();
     // Collect all notification items
     const items: React.ReactNode[] = [];
+
+    // -1. Usuário sem congregação vinculada
+    if (noCongregation) {
+        items.push(
+            <div
+                key="no-congregation"
+                className="bg-orange-50 dark:bg-orange-950/20 rounded-lg p-2.5 md:p-5 border border-orange-200 dark:border-orange-900/30 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow"
+            >
+                <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
+                    <div className="bg-white dark:bg-orange-900/40 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-orange-200 dark:border-orange-800">
+                        <AlertTriangle className="w-3.5 h-3.5 md:w-5 md:h-5 text-orange-600 dark:text-orange-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                            <h3 className="font-bold text-orange-950 dark:text-orange-200 text-xs md:text-base leading-tight">
+                                {t('dashboard.actionCenter.noCongregationTitle')}
+                            </h3>
+                        </div>
+                        <p className="text-[11px] md:text-sm text-orange-800 dark:text-orange-300 mt-0.5 leading-snug">
+                            {t('dashboard.actionCenter.noCongregationDesc')}
+                        </p>
+                    </div>
+                </div>
+                <Link
+                    href="/solicitar-congregacao"
+                    className="w-full md:w-auto md:ml-auto bg-white dark:bg-orange-900/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-200 px-2.5 py-1.5 md:px-4 md:py-2 rounded-lg text-[10px] md:text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1 md:gap-1.5 border border-orange-200 dark:border-orange-800 transition-all shrink-0 shadow-sm"
+                >
+                    {t('dashboard.actionCenter.requestCongregationBtn')}
+                    <ArrowRight className="w-3 h-3" />
+                </Link>
+            </div>
+        );
+    }
 
     // 0. Do Not Visit Addresses (Notificação prioritária para Anciãos/Servos/Admin)
     if (doNotVisitAddresses && doNotVisitAddresses.length > 0) {

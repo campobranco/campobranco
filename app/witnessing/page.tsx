@@ -42,7 +42,7 @@ export default function WitnessingPage() {
         }
 
         if (!isAdminRoleGlobal && !congregationId) {
-            router.push('/sem-congregacao');
+            router.replace('/dashboard');
             return;
         }
 

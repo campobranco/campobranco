@@ -23,11 +23,13 @@ export interface RBACContext {
 
 export const getRoleFlags = (role: string | null) => {
     const isAdminRoleGlobal = role === 'ADMIN';
-    const isElder           = role === 'ANCIAO' || isAdminRoleGlobal;
+    const isCircuitOverseer = role === 'SC';
+    const isElder           = role === 'ANCIAO' || isCircuitOverseer || isAdminRoleGlobal;
     const isServant         = role === 'SERVO'  || isElder;
 
     return {
         isAdminRoleGlobal,
+        isCircuitOverseer,
         isElder,
         isServant,
         isAdmin: isElder,

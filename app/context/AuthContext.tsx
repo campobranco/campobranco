@@ -23,6 +23,8 @@ interface AuthContextType {
     logout: () => Promise<void>;
     profileName: string | null;
     isAdminRoleGlobal: boolean;
+    isCircuitOverseer: boolean;
+    circuitId: string | null;
     isElder: boolean;
     isServant: boolean;
     isAdmin: boolean;
@@ -105,6 +107,8 @@ const AuthContext = createContext<AuthContextType>({
     logout: async () => {},
     profileName: null,
     isAdminRoleGlobal: false,
+    isCircuitOverseer: false,
+    circuitId: null,
     isElder: false,
     isServant: false,
     isAdmin: false,
@@ -140,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [role, setRole] = useState<string | null>(null);
     const [permissions, setPermissions] = useState<UserPermissions | null>(null);
     const [congregationId, setCongregationId] = useState<string | null>(null);
+    const [circuitId, setCircuitId] = useState<string | null>(null);
     const [congregationName, setCongregationName] = useState<string | null>(null);
     const [profileName, setProfileName] = useState<string | null>(null);
     const [termType, setTermType] = useState<'city' | 'neighborhood'>('city');
@@ -243,6 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
                 if (userSnap.exists() && data) {
                     setTermsAccepted(Boolean(data.termsAcceptedAt));
+                    setCircuitId(data.circuitId || null);
                     const assignedRole = isMaster ? 'ADMIN' : (data.role || 'PUBLICADOR');
                     console.log(`[AUTH] Perfil carregado -> User: ${user.email} | Role: ${assignedRole} | CongregationId: ${data.congregationId || 'NULL'}`);
                     setRole(assignedRole);
@@ -337,7 +343,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // --- FLAGS DE CARGO ---
     const roleFlags = getRoleFlags(role);
-    const { isAdminRoleGlobal, isElder, isServant, isAdmin } = roleFlags;
+    const { isAdminRoleGlobal, isCircuitOverseer, isElder, isServant, isAdmin } = roleFlags;
 
     // --- HELPER CENTRALIZADO DE PERMISSÃO ---
     const can = (perm: string): boolean => {
@@ -431,6 +437,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             profileName,
             logout,
             isAdminRoleGlobal,
+            isCircuitOverseer,
+            circuitId,
             isElder,
             isServant,
             isAdmin,

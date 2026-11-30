@@ -20,6 +20,18 @@ service cloud.firestore {
              : 'PUBLICADOR';
     }
 
+    function isGlobalAdmin() {
+      return isAuthenticated() && (
+        getAuthRole() == 'ADMIN' ||
+        getAuthRole() == 'SUPER_ADMIN' ||
+        (request.auth.token.email != null && request.auth.token.email.lower() == 'campobrancojw@gmail.com')
+      );
+    }
+
+    function isCircuitOverseer() {
+      return isAuthenticated() && getAuthRole() == 'SC';
+    }
+
     function isAdmin() {
       return isAuthenticated() && (
         getAuthRole() == 'ADMIN' || 
@@ -30,15 +42,15 @@ service cloud.firestore {
     }
 
     function isElder() {
-      return isAuthenticated() && (getAuthRole() == 'ANCIAO' || getAuthRole() == 'ADMIN');
+      return isAuthenticated() && (getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
     }
     
     function isServant() {
-      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'ADMIN');
+      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
     }
 
     function isModerator() {
-      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'ADMIN');
+      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
     }
 
     function getUserData() {
@@ -78,14 +90,28 @@ service cloud.firestore {
       );
     }
 
+    function isSameCircuit(congId) {
+      return isCircuitOverseer() &&
+             congId != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             getUserData().get('circuitId', null) != null &&
+             exists(/databases/$(database)/documents/congregations/$(congId)) &&
+             get(/databases/$(database)/documents/congregations/$(congId)).data.get('circuitCode', null) == getUserData().get('circuitId', null);
+    }
+
     // --- REGRAS POR COLEÇÃO ---
 
     // 1. Congregações
+    match /circuits/{circuitId} {
+      allow read: if isAuthenticated();
+      allow write: if isGlobalAdmin();
+    }
+
     match /congregations/{congregation_id} {
       // Leitura para usuários logados ou convidados acessando congregações com token de convite ativo (uso seguro de .get)
       allow read: if isAuthenticated() || (resource != null && resource.data.get('inviteToken', null) != null);
-      allow create, delete: if isAdmin();
-      allow update: if isAuthenticated() && (isAdmin() || (isElder() && (congregation_id == getCongId(get(/databases/$(database)/documents/users/$(request.auth.uid)).data))));
+      allow create, delete: if isGlobalAdmin();
+      allow update: if isAuthenticated() && (isGlobalAdmin() || (isElder() && (congregation_id == getCongId(getUserData()))));
     }
 
     // 2. Coleção de Usuários
@@ -107,17 +133,29 @@ service cloud.firestore {
         // Admin global pode alterar qualquer campo de qualquer usuário
         isAdmin() ||
 
-        // 1. Autoedição de Perfil: próprio usuário pode alterar nome/foto, MAS nunca role, permissions ou congregationId
+        // 1. Autoedição de Perfil: próprio usuário pode alterar nome/foto, MAS nunca role, permissions, circuitId ou congregationId
         (
           request.auth.uid == userId &&
           !('role' in request.resource.data.diff(resource.data).affectedKeys()) &&
           !('permissions' in request.resource.data.diff(resource.data).affectedKeys()) &&
+          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
           (
             !('congregationId' in request.resource.data.diff(resource.data).affectedKeys()) ||
             (
               resource.data.get('congregationId', null) == null &&
               request.resource.data.get('congregationId', null) != null
             )
+          )
+        ) ||
+
+        // 1b. Superintendente de Circuito entrando/saindo de congregações do próprio circuito
+        (
+          request.auth.uid == userId &&
+          isCircuitOverseer() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congregationId', 'updatedAt']) &&
+          (
+            request.resource.data.get('congregationId', null) == null ||
+            isSameCircuit(request.resource.data.get('congregationId', null))
           )
         ) ||
 
@@ -144,6 +182,7 @@ service cloud.firestore {
           isSameCongregation(resource.data) &&
           request.auth.uid != userId &&
           resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
+          resource.data.get('role', 'PUBLICADOR') != 'SC' &&
           (
             // Promover PUBLICADOR -> SERVO
             (resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' && request.resource.data.get('role', 'PUBLICADOR') == 'SERVO') ||
@@ -171,17 +210,43 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congregationId', 'role', 'permissions', 'updatedAt'])
         ) ||
 
-        // 5. Servo da mesma congregação editando campos cadastrais básicos (sem permissão de tocar em role, permissions ou congregação)
+        // 5. Servo da mesma congregação editando campos cadastrais básicos (sem permissão de tocar em role, permissions, circuitId ou congregação)
         (
           isServant() &&
           isSameCongregation(resource.data) &&
           request.auth.uid != userId &&
           !('role' in request.resource.data.diff(resource.data).affectedKeys()) &&
           !('permissions' in request.resource.data.diff(resource.data).affectedKeys()) &&
+          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
           !('congregationId' in request.resource.data.diff(resource.data).affectedKeys())
+        ) ||
+
+        // 6. Superintendente de Circuito gerenciando membros dentro da congregação do seu circuito em que entrou
+        (
+          isCircuitOverseer() &&
+          isSameCongregation(resource.data) &&
+          isSameCircuit(getCongId(resource.data)) &&
+          request.auth.uid != userId &&
+          resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
+          resource.data.get('role', 'PUBLICADOR') != 'SC' &&
+          request.resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
+          request.resource.data.get('role', 'PUBLICADOR') != 'SC' &&
+          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
+          (
+            request.resource.data.get('congregationId', null) == getCongId(resource.data) ||
+            request.resource.data.get('congregationId', null) == null
+          )
         )
       );
-      allow delete: if isAdmin() || (isAuthenticated() && request.auth.uid == userId);
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && request.auth.uid == userId) ||
+        (
+          isCircuitOverseer() &&
+          isSameCongregation(resource.data) &&
+          isSameCircuit(getCongId(resource.data)) &&
+          resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
+          resource.data.get('role', 'PUBLICADOR') != 'SC'
+        );
     }
 
     // 3. Cidades
@@ -321,7 +386,7 @@ service cloud.firestore {
     match /reports/{id} {
       allow get: if true;
       allow list: if isAdmin() || isServant() || hasPermission('reports', 'view');
-      allow write: if isAdmin();
+      allow write: if isAdmin() || isCircuitOverseer();
     }
 
     match /bug_reports/{reportId} {
@@ -329,7 +394,7 @@ service cloud.firestore {
                     && request.resource.data.description is string
                     && request.resource.data.description.size() > 0
                     && request.resource.data.description.size() <= 5000;
-      allow read, update: if isAdmin();
+      allow read, update: if isGlobalAdmin();
     }
 
     match /error_reports/{reportId} {
@@ -337,32 +402,32 @@ service cloud.firestore {
                     && request.resource.data.description is string
                     && request.resource.data.description.size() > 0
                     && request.resource.data.description.size() <= 5000;
-      allow read, update: if isAdmin();
+      allow read, update: if isGlobalAdmin();
     }
 
     match /settings/{id} {
       allow get: if true;
       allow list: if isAdmin() || isServant();
-      allow write: if isAdmin();
+      allow write: if isAdmin() || isCircuitOverseer();
     }
 
     match /security_logs/{id} {
       allow create: if isAuthenticated(); // Requer autenticação (Prevenção de Spam/DoW)
-      allow read, update: if isAdmin();
+      allow read, update: if isGlobalAdmin();
     }
 
     match /lgpd_logs/{id} {
-      allow read, write: if isAdmin();
+      allow read, write: if isGlobalAdmin();
     }
 
     match /lgpd_requests/{id} {
       allow create: if isAuthenticated();
-      allow read, update: if isAdmin();
+      allow read, update: if isGlobalAdmin();
     }
 
     match /system_logs/{id} {
       allow create, read: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow update, delete: if isGlobalAdmin();
     }
 
     // Fallback: Bloqueia tudo que não foi explicitamente permitido

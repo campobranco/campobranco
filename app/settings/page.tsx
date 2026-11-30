@@ -88,6 +88,7 @@ export default function SettingsPage() {
         user, 
         isAdmin, 
         isAdminRoleGlobal, 
+        isCircuitOverseer,
         isElder, 
         isServant, 
         congregationId, 
@@ -452,6 +453,7 @@ const [uploading, setUploading] = useState(false);
     const [confirmEmail, setConfirmEmail] = useState('');
     const [confirmCongName, setConfirmCongName] = useState('');
     const [actualCongName, setActualCongName] = useState<string | null>(null);
+    const [actualCongCode, setActualCongCode] = useState<string>('');
     const [congNameInput, setCongNameInput] = useState('');
     const [congCategoryInput, setCongCategoryInput] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE'>('TRADITIONAL');
     const [actualCongCategory, setActualCongCategory] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE'>('TRADITIONAL');
@@ -469,12 +471,7 @@ const [uploading, setUploading] = useState(false);
         return () => window.removeEventListener('click', handleClickOutside);
     }, [openMenuId]);
 
-    // Redirect Unassigned Users
-    useEffect(() => {
-        if (!loading && user && !congregationId && !isAdminRoleGlobal) {
-            router.push('/sem-congregacao');
-        }
-    }, [user, loading, congregationId, isAdminRoleGlobal, router]);
+    // Usuários sem congregação podem acessar Configurações para gerenciar perfil/tema/idioma/sair
 
     // Fetch Actual Congregation Name from Firestore: congregations/[id].name
     useEffect(() => {
@@ -491,6 +488,7 @@ const [uploading, setUploading] = useState(false);
                             : 'TRADITIONAL';
                         const termTypeVal = congData.termType === 'neighborhood' ? 'neighborhood' : 'city';
                         setActualCongName(nameVal || null);
+                        setActualCongCode(congData.code || '');
                         setCongNameInput(nameVal);
                         setActualCongCategory(catVal);
                         setCongCategoryInput(catVal);
@@ -498,6 +496,7 @@ const [uploading, setUploading] = useState(false);
                         setCongTermTypeInput(termTypeVal);
                     } else {
                         setActualCongName(null);
+                        setActualCongCode('');
                         setCongNameInput('');
                         setActualCongCategory('TRADITIONAL');
                         setCongCategoryInput('TRADITIONAL');
@@ -507,9 +506,11 @@ const [uploading, setUploading] = useState(false);
                 } catch (error) {
                     console.error("Error fetching cong name:", error);
                     setActualCongName(null);
+                    setActualCongCode('');
                 }
             } else {
                 setActualCongName(null);
+                setActualCongCode('');
                 setCongNameInput('');
                 setActualCongCategory('TRADITIONAL');
                 setCongCategoryInput('TRADITIONAL');
@@ -1119,20 +1120,17 @@ const [uploading, setUploading] = useState(false);
                                 </div>
 
                                 <div>
-                                    <label htmlFor="cong-slug-input" className="block text-xs font-bold text-muted uppercase tracking-wider mb-1.5">
-                                        {t('settings.congregation.slugLabel')}
+                                    <label htmlFor="cong-code-input" className="block text-xs font-bold text-muted uppercase tracking-wider mb-1.5">
+                                        {t('admin.congregations.modal.codeLabel')}
                                     </label>
                                     <input
-                                        id="cong-slug-input"
+                                        id="cong-code-input"
                                         type="text"
-                                        value={congregationId}
+                                        value={actualCongCode || '—'}
                                         disabled
                                         readOnly
                                         className="w-full bg-background/60 border border-surface-border rounded-lg px-3.5 py-2.5 text-sm font-mono text-muted cursor-not-allowed opacity-75"
                                     />
-                                    <p className="text-[11px] text-muted mt-1">
-                                        {t('settings.congregation.slugHint')}
-                                    </p>
                                 </div>
 
                                 <div>
@@ -1328,8 +1326,8 @@ const [uploading, setUploading] = useState(false);
                                 </div>
                             </div>
 
-                            {/* Admin - All Congregations */}
-                            {isAdminRoleGlobal && (
+                            {/* Admin & Circuit Overseer - Congregations */}
+                            {(isAdminRoleGlobal || isCircuitOverseer) && (
                                 <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border mb-6 relative overflow-hidden group">
                                     <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
                                         <Building2 className="w-24 h-24 text-primary" />
@@ -1352,6 +1350,15 @@ const [uploading, setUploading] = useState(false);
                                             <Building2 className="w-4 h-4" />
                                             {t('settings.admin.global.congregations')}
                                         </Link>
+                                        {isAdminRoleGlobal && (
+                                            <Link
+                                                href="/admin/circuits"
+                                                className="inline-block bg-background hover:bg-primary-light/50 dark:hover:bg-primary-dark/30 text-primary border border-surface-border font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
+                                            >
+                                                <Globe className="w-4 h-4" />
+                                                {t('settings.admin.global.circuits')}
+                                            </Link>
+                                        )}
                                         <Link
                                             href="/admin/users"
                                             className="inline-block bg-background hover:bg-primary-light/50 dark:hover:bg-primary-dark/30 text-primary border border-surface-border font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"

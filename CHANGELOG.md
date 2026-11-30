@@ -1,3 +1,17 @@
+## 1.0.56 - 2026-11-30
+
+- **Superintendente de Circuito (`SC`) & Gestão de Circuitos**:
+  - Adicionado papel `SC` com acesso equivalente ao de Ancião nas congregações do próprio circuito, sem acesso a áreas técnicas (`bug_reports`, `error_reports`, `security_logs`, `lgpd_logs`, `system_logs`, dados órfãos).
+  - Criada tela `/admin/circuits` para `ADMIN` global gerenciar circuitos (`XX-00` e região) com associação 1:1 bidirecional a um usuário (promovendo automaticamente para `SC`, transferindo entre circuitos e revertendo o anterior para `ANCIAO`/`PUBLICADOR` ao desvincular).
+  - Sincronização bidirecional também em `/admin/users` (seletor de circuito para `SC` + scroll corrigido nos modais).
+  - Em `/admin/congregations`: código da congregação (`000000`) e código do circuito (`XX-00` com dropdown pesquisável) obrigatórios no topo do modal; usuários `SC` visualizam apenas congregações do próprio circuito e só podem entrar/sair delas.
+  - Regras `firestore.rules` atualizadas e implantadas em `campobrancodev`, além de suíte unitária `__tests__/circuit-overseer-sync.test.ts`.
+- **Acesso e Estabilidade**:
+  - Usuários sem congregação agora acessam `/dashboard` e `/settings` com notificação de pendência (removidos bloqueios residuais para `/sem-congregacao`).
+  - Correção no `[AutoReturn]` do Dashboard para executar apenas para `isServant` com `congregationId` definido.
+  - Exibição do código da congregação em Configurações no lugar do slug.
+  - Chaves de i18n atualizadas com 100% de paridade (`1452/1452` em `pt-BR`, `en`, `es`).
+
 ## 1.0.49 - 2026-11-27
 
 - Internationalization (pt-BR, en, es): translated settings, admin panels, reports, registry (S-13-E), map card (S-12-E), dashboard, login, notifications, witnessing, my-maps, shared list, visit report/history modals, reference points, share setup, legal pages (terms, privacy, data usage, user commitment, open source, about, contact), no-congregation and request-congregation screens.

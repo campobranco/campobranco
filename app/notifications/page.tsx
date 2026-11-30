@@ -280,6 +280,7 @@ export default function NotificationsPage() {
                         userName={profileName || 'Publicador'}
                         pendingMapsCount={pendingMapsCount}
                         hasPendingAnnotation={false}
+                        noCongregation={!congregationId}
                         doNotVisitAddresses={isElder || isServant || role === 'ADMIN' ? doNotVisitAddresses : []}
                         idleTerritories={isElder || isServant || role === 'ADMIN' ? idleTerritories : []}
                         cityCompletion={cityCompletion}

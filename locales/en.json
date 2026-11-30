@@ -100,6 +100,7 @@
       "noMembers": "No members found.",
       "roleBadges": {
         "ADMIN": "ADMIN",
+        "SC": "CIRCUIT OVERSEER",
         "ANCIAO": "ELDER",
         "SERVO": "SERVANT",
         "PUBLICADOR": "PUBLISHER"
@@ -117,6 +118,7 @@
         "subtitle": "Admin (Full Access)",
         "description": "You have permission to manage all congregations and users in the system.",
         "congregations": "Congregations",
+        "circuits": "Circuits",
         "members": "Members",
         "orphanedData": "Orphaned Data",
         "bugReports": "Bug Reports",
@@ -145,6 +147,39 @@
     }
   },
   "admin": {
+    "circuits": {
+      "title": "Manage Circuits",
+      "subtitle": "Global circuit registry",
+      "newButton": "New Circuit",
+      "searchPlaceholder": "Search by code, region, or overseer...",
+      "empty": "No circuits found.",
+      "noOverseer": "No overseer",
+      "overseerBadge": "CO: {name}",
+      "deleteConfirm": {
+        "title": "Delete circuit?",
+        "message": "Are you sure you want to delete the circuit \"{name}\"? This action cannot be undone.",
+        "confirm": "Confirm"
+      },
+      "modal": {
+        "editTitle": "Edit Circuit",
+        "createTitle": "New Circuit",
+        "codeLabel": "Circuit Code",
+        "codePlaceholder": "XX-00",
+        "codeInvalid": "Circuit code must follow the XX-00 format (e.g., NY-12).",
+        "codeReadOnlyHint": "The code cannot be changed after creation.",
+        "overseerLabel": "Circuit Overseer (Optional)",
+        "overseerSearchPlaceholder": "Search user by name or email...",
+        "noOverseerOption": "No overseer",
+        "noUserFound": "No user found.",
+        "transferWarning": "Currently in {code} — will be transferred automatically.",
+        "nameLabel": "Circuit Name",
+        "namePlaceholder": "e.g., Circuit NY-12",
+        "regionLabel": "Region / City (Optional)",
+        "regionPlaceholder": "e.g., New York Metro",
+        "save": "Save",
+        "cancel": "Cancel"
+      }
+    },
     "congregations": {
       "title": "Manage Congregations",
       "subtitle": "Unit management",
@@ -172,6 +207,12 @@
         "namePlaceholder": "e.g., Central Congregation",
         "cityLabel": "City (Optional)",
         "cityPlaceholder": "e.g., New York",
+        "codeLabel": "Congregation Code",
+        "codePlaceholder": "000000",
+        "codeInvalid": "Congregation code must be 6 numeric digits (e.g., 123456).",
+        "circuitCodeLabel": "Circuit Code",
+        "circuitCodePlaceholder": "XX-00",
+        "circuitCodeInvalid": "Circuit code must follow the XX-00 format (e.g., NY-12).",
         "typeLabel": "Congregation Type",
         "typePlaceholder": "Select type...",
         "orgModeLabel": "Organization Mode",
@@ -180,7 +221,14 @@
         "customIdHint": "This will define the congregation URL.",
         "customIdWarning": "Changing the ID may break existing links if there is linked data!",
         "createButton": "Create"
-      }
+      },
+      "circuitsTitle": "Circuits",
+      "newCircuitPlaceholder": "Circuit name (e.g. NY-12)...",
+      "createCircuitBtn": "Create Circuit",
+      "circuitLabel": "Circuit",
+      "noCircuitOption": "No circuit",
+      "circuitFilterBadge": "Circuit {code}",
+      "noCircuitAssigned": "Your Circuit Overseer account is not linked to any circuit yet."
     },
     "users": {
       "title": "Members",
@@ -194,7 +242,8 @@
         "ADMIN": "Admin",
         "ANCIAO": "Elder (Service Overseer)",
         "SERVO": "Servant (Territory Servant)",
-        "PUBLICADOR": "Publisher"
+        "PUBLICADOR": "Publisher",
+        "SC": "Circuit Overseer"
       },
       "createModal": {
         "title": "New Member",
@@ -217,7 +266,9 @@
       "deleteConfirm": {
         "title": "Delete Member",
         "message": "Are you sure you want to remove \"{name}\"? This action cannot be undone."
-      }
+      },
+      "circuitLabel": "Circuit (for CO)",
+      "noCircuit": "No circuit"
     },
     "orphanedData": {
       "title": "Orphaned Data",
@@ -838,7 +889,10 @@
       "idleNeverBadge": "NEVER VISITED",
       "idleLastVisitDesc": "This area of {city} has not been visited since {date}.",
       "idleNeverVisitedDesc": "This territory of {city} has never had a recorded visit.",
-      "assignBtn": "ASSIGN"
+      "assignBtn": "ASSIGN",
+      "noCongregationTitle": "No Congregation",
+      "noCongregationDesc": "Your account is not linked to any congregation yet. Ask an elder/servant for an invite link or accept a shared territory.",
+      "requestCongregationBtn": "Request Congregation"
     },
     "visitsHistory": {
       "title": "Recent History",
