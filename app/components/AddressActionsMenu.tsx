@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { 
     Plus, 
     Upload, 
-    ChevronDown,
+    MoreVertical,
     ExternalLink,
     Copy,
     Share2,
@@ -22,6 +22,7 @@ import { Capacitor } from '@capacitor/core';
 import { getAppBaseUrl } from '@/lib/config';
 import CSVImportModal from './CSVImportModal';
 import DropDownItem from './DropDownItem';
+import ActionSheetModal from './ActionSheetModal';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { exportDataToCSV } from '@/lib/services/export';
@@ -137,136 +138,97 @@ export default function AddressActionsMenu({
     };
 
     return (
-        <div className="flex items-center gap-1.5">
-            {/* Ponto de Referência Button */}
-            {onReferencePointsClick && (
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onReferencePointsClick();
-                    }}
-                    className="p-2.5 rounded-xl transition-all shadow-sm border bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 border-orange-100 dark:border-orange-900/30 hover:bg-orange-100 dark:hover:bg-orange-900/40 flex items-center justify-center"
-                    title="Pontos de Referência"
-                >
-                    <Compass className="w-5 h-5" />
-                </button>
-            )}
+        <div className="flex items-center">
+            <button
+                onClick={(e) => {
+                    e.stopPropagation();
+                    setIsShareMenuOpen(!isShareMenuOpen);
+                }}
+                className="p-2.5 bg-surface border border-surface-border text-main hover:bg-background rounded-xl shadow-sm transition-all flex items-center justify-center"
+                title={t('addressActions.shareOptionsTitle')}
+                aria-label={t('addressActions.shareOptionsTitle')}
+            >
+                <MoreVertical className="w-5 h-5" />
+            </button>
 
-            {/* 1. Share Menu */}
-            <div className="relative">
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setIsShareMenuOpen(!isShareMenuOpen);
-                        setIsCSVMenuOpen(false);
-                    }}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm border flex items-center gap-1 ${
-                        isShareMenuOpen 
-                        ? 'bg-green-600 text-white border-green-600' 
-                        : 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border-green-100 dark:border-green-900/30 hover:bg-green-100 dark:hover:bg-green-900/40'
-                    }`}
-                    title={t('addressActions.shareOptionsTitle')}
-                >
-                    <Share2 className="w-5 h-5" />
-                    <ChevronDown className={`w-3 h-3 transition-transform ${isShareMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isShareMenuOpen && (
-                    <div 
-                        className="absolute right-0 top-full mt-2 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-surface-border dark:border-slate-700 p-1.5 z-50 min-w-[220px] animate-in fade-in slide-in-from-top-2 duration-200"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="px-3 py-2">
-                             <p className="text-[10px] font-black text-muted uppercase tracking-[0.15em] opacity-50">{t('addressActions.distributionHeader')}</p>
-                        </div>
-
-                        <DropDownItem 
-                            icon={ExternalLink} 
-                            label={t('addressActions.open')} 
-                            variant="success" 
-                            onClick={handleOpenShareSetup} 
-                        />
-                        <DropDownItem 
-                            icon={Copy} 
-                            label={t('addressActions.copyLink')} 
-                            variant="primary" 
-                            onClick={handleCopyLink} 
-                        />
-                        <DropDownItem 
-                            icon={Share2} 
-                            label={t('addressActions.share')} 
-                            variant="success" 
-                            onClick={handleNativeShare} 
-                        />
-                    </div>
+            <ActionSheetModal
+                isOpen={isShareMenuOpen}
+                onClose={() => setIsShareMenuOpen(false)}
+                title={t('addressActions.shareOptionsTitle')}
+            >
+                {canCreateMaps && (
+                    <DropDownItem
+                        size="lg"
+                        icon={Plus}
+                        label={t('addressActions.newAddressTitle')}
+                        variant="success"
+                        onClick={() => {
+                            setIsShareMenuOpen(false);
+                            onCreateClick();
+                        }}
+                    />
                 )}
-            </div>
 
-            {/* 2. CSV Menu (Movidi para o meio) */}
-            <div className="relative">
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setIsCSVMenuOpen(!isCSVMenuOpen);
-                        setIsShareMenuOpen(false);
-                    }}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm border flex items-center gap-1 ${
-                        isCSVMenuOpen 
-                        ? 'bg-blue-600 text-white border-blue-600' 
-                        : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/40'
-                    }`}
-                    title={t('addressActions.csvOptionsTitle')}
-                >
-                    <Upload className="w-5 h-5" />
-                    <ChevronDown className={`w-3 h-3 transition-transform ${isCSVMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isCSVMenuOpen && (
-                    <div 
-                        className="absolute right-0 top-full mt-2 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-surface-border dark:border-slate-700 p-1.5 z-50 min-w-[220px] animate-in fade-in slide-in-from-top-2 duration-200"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="px-3 py-2">
-                             <p className="text-[10px] font-black text-muted uppercase tracking-[0.15em] opacity-50">{t('addressActions.dataAndCsvHeader')}</p>
-                        </div>
-
-                        {canCreateMaps && (
-                            <DropDownItem 
-                                icon={Upload} 
-                                label={t('addressActions.importCsv')} 
-                                variant="primary" 
-                                onClick={() => {
-                                    setIsImportModalOpen(true);
-                                    setIsCSVMenuOpen(false);
-                                }} 
-                            />
-                        )}
-                        <DropDownItem 
-                            icon={Download} 
-                            label={t('addressActions.exportCsv')} 
-                            variant="indigo" 
-                            onClick={handleExport} 
-                        />
-                        <DropDownItem 
-                            icon={FileSpreadsheet} 
-                            label={t('addressActions.templateSheet')} 
-                            variant="success" 
-                            onClick={downloadTemplate} 
-                        />
-                    </div>
+                {onReferencePointsClick && (
+                    <DropDownItem
+                        size="lg"
+                        icon={Compass}
+                        label="Pontos de Referência"
+                        variant="orange"
+                        onClick={() => {
+                            setIsShareMenuOpen(false);
+                            onReferencePointsClick();
+                        }}
+                    />
                 )}
-            </div>
 
-            {/* 3. Create Button (Verde sólido solicitado #16A34A) */}
-            {canCreateMaps && (
-                <button
-                    onClick={onCreateClick}
-                    className="p-2.5 bg-[#16A34A] text-white rounded-xl hover:bg-[#15803d] hover:scale-105 active:scale-95 transition-all shadow-md border border-[#16A34A]"
-                    title={t('addressActions.newAddressTitle')}
-                >
-                    <Plus className="w-5 h-5" />
-                </button>
-            )}
+                <div className="h-px bg-surface-border my-1" />
+
+                <DropDownItem
+                    size="lg"
+                    icon={Share2}
+                    label={t('addressActions.share')}
+                    variant="success"
+                    onClick={handleOpenShareSetup}
+                />
+
+                <div className="hidden lg:block space-y-1.5">
+                    <div className="h-px bg-surface-border my-1" />
+
+                    {canCreateMaps && (
+                        <DropDownItem
+                            size="lg"
+                            icon={Upload}
+                            label={t('addressActions.importCsv')}
+                            variant="primary"
+                            onClick={() => {
+                                setIsImportModalOpen(true);
+                                setIsShareMenuOpen(false);
+                            }}
+                        />
+                    )}
+                    <DropDownItem
+                        size="lg"
+                        icon={Download}
+                        label={t('addressActions.exportCsv')}
+                        variant="indigo"
+                        onClick={() => {
+                            setIsShareMenuOpen(false);
+                            handleExport();
+                        }}
+                    />
+                    <DropDownItem
+                        size="lg"
+                        icon={FileSpreadsheet}
+                        label={t('addressActions.templateSheet')}
+                        variant="success"
+                        onClick={() => {
+                            setIsShareMenuOpen(false);
+                            downloadTemplate();
+                        }}
+                    />
+                </div>
+            </ActionSheetModal>
 
             <CSVImportModal
                 isOpen={isImportModalOpen}

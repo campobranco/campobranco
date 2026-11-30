@@ -64,6 +64,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getServiceYear, getServiceYearLabel, getServiceYearRange } from '@/lib/serviceYearUtils';
 import CSVActionButtons from '@/app/components/CSVActionButtons';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 
 interface City {
     id: string;
@@ -452,7 +453,7 @@ function CityListContent() {
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main">
             {/* Header */}
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-[0_4px_20px_rgba(0,0,0,0.02)] dark:shadow-none">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-[0_4px_20px_rgba(0,0,0,0.02)] dark:shadow-none">
                 <div className="flex items-center gap-3">
                     <div className="bg-primary p-2 rounded-xl text-white shadow-primary-light/20 dark:shadow-primary-dark/20 shadow-md hidden sm:block">
                         <MapIcon className="w-5 h-5 fill-current" />
@@ -533,7 +534,7 @@ function CityListContent() {
                     )}
 
                     {/* Search */}
-                    <div className="px-6 pt-6 pb-2 sticky top-0 bg-surface z-10 transition-colors">
+                    <div className="px-3 sm:px-6 pt-4 sm:pt-6 pb-2 sticky top-0 bg-surface z-10 transition-colors">
                         <div className="relative group">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted w-5 h-5 group-focus-within:text-primary transition-colors" />
 
@@ -551,7 +552,7 @@ function CityListContent() {
                         {/* Legend removed by simplified view */}
                     </div>
 
-                    <main className="px-6 py-4">
+                    <main className="px-3 sm:px-6 py-4">
                         {loading ? (
                             <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4" role="status" aria-busy="true">
                                 <span className="sr-only">{t('myMaps.city.loading')}</span>
@@ -623,9 +624,9 @@ function CityListContent() {
                                             className="group bg-background rounded-lg p-4 border border-surface-border shadow-sm hover:shadow-md hover:border-primary-light/50 dark:hover:border-primary-light/20 transition-all flex items-center gap-4"
                                         >
 
-                                            <Link href={`/my-maps/territory?congregationId=${congregationId}&cityId=${city.id}`} prefetch={false} className="flex-[2] flex items-center gap-4 min-w-0">
-                                                <div className="w-10 h-10 bg-surface dark:bg-surface-highlight rounded-lg flex items-center justify-center text-muted shrink-0 shadow-sm border border-surface-border">
-                                                    <MapIcon className="w-5 h-5" />
+                                            <Link href={`/my-maps/territory?congregationId=${congregationId}&cityId=${city.id}`} prefetch={false} className="flex-[2] flex items-center gap-3 min-w-0">
+                                                <div className="w-8 h-8 bg-surface dark:bg-surface-highlight rounded-lg flex items-center justify-center text-muted shrink-0 shadow-sm border border-surface-border">
+                                                    <MapIcon className="w-4 h-4" />
                                                 </div>
                                                 <div className="flex-1 min-w-0 flex flex-col">
                                                     <div className="flex items-center justify-between mb-1">
@@ -697,52 +698,48 @@ function CityListContent() {
                                                             <MoreVertical className="w-5 h-5" />
                                                         </button>
 
-                                                        {openMenuId === city.id && (
-                                                            <>
-                                                                <div
-                                                                    className="fixed inset-0 z-10"
-                                                                    onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }}
+                                                        <ActionSheetModal
+                                                            isOpen={openMenuId === city.id}
+                                                            onClose={() => setOpenMenuId(null)}
+                                                            title={city.name}
+                                                        >
+                                                            <DropDownItem
+                                                                size="lg"
+                                                                icon={ArrowRight}
+                                                                label={t('myMaps.city.manageMaps')}
+                                                                variant="primary"
+                                                                onClick={() => router.push(`/my-maps/territory?congregationId=${congregationId}&cityId=${city.id}`)}
+                                                            />
+                                                            {canEditMaps && (
+                                                                <DropDownItem
+                                                                    size="lg"
+                                                                    icon={Pencil}
+                                                                    label={t('myMaps.city.edit')}
+                                                                    variant="neutral"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setEditingCity(city);
+                                                                        setIsEditModalOpen(true);
+                                                                        setOpenMenuId(null);
+                                                                    }}
                                                                 />
-                                                                <div className="absolute right-0 mt-2 w-48 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-20 animate-in fade-in zoom-in-95 duration-200">
-                                                                    <DropDownItem 
-                                                                        icon={ArrowRight} 
-                                                                        label={t('myMaps.city.manageMaps')} 
-                                                                        variant="primary" 
-                                                                        onClick={() => router.push(`/my-maps/territory?congregationId=${congregationId}&cityId=${city.id}`)} 
-                                                                    />
-                                                                    {canEditMaps && (
-                                                                        <DropDownItem 
-                                                                            icon={Pencil} 
-                                                                            label={t('myMaps.city.edit')} 
-                                                                            variant="neutral" 
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                setEditingCity(city);
-                                                                                setIsEditModalOpen(true);
-                                                                                setOpenMenuId(null);
-                                                                            }} 
-                                                                        />
-                                                                    )}
-                                                                    {canDeleteMaps && (
-                                                                        <DropDownItem 
-                                                                            icon={Trash2} 
-                                                                            label={t('myMaps.city.delete')} 
-                                                                            variant="danger" 
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                handleDeleteCity(city.id, city.name);
-                                                                                setOpenMenuId(null);
-                                                                            }} 
-                                                                        />
-                                                                    )}
-                                                                </div>
-                                                            </>
-                                                        )}
+                                                            )}
+                                                            {canDeleteMaps && (
+                                                                <DropDownItem
+                                                                    size="lg"
+                                                                    icon={Trash2}
+                                                                    label={t('myMaps.city.delete')}
+                                                                    variant="danger"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleDeleteCity(city.id, city.name);
+                                                                        setOpenMenuId(null);
+                                                                    }}
+                                                                />
+                                                            )}
+                                                        </ActionSheetModal>
                                                     </div>
                                                 )}
-                                                <Link href={`/my-maps/territory?congregationId=${congregationId}&cityId=${city.id}`} prefetch={false} className="p-2">
-                                                    <ArrowRight className="w-4 h-4 text-gray-300" />
-                                                </Link>
                                             </div>
                                         </div>
                                     );
@@ -804,7 +801,7 @@ function CityListContent() {
             {
                 isCreateModalOpen && canCreateMaps && (
                     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800">
+                        <div className="bg-white dark:bg-slate-900 rounded-xl p-6 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800">
                             <button
                                 onClick={() => setIsCreateModalOpen(false)}
                                 className="absolute top-4 right-4 p-2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-full transition-colors"
@@ -894,7 +891,7 @@ function CityListContent() {
             {
                 isEditModalOpen && editingCity && (
                     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800">
+                        <div className="bg-white dark:bg-slate-900 rounded-xl p-6 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800">
                             <button
                                 onClick={() => setIsEditModalOpen(false)}
                                 className="absolute top-4 right-4 p-2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-full transition-colors"

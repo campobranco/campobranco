@@ -78,7 +78,30 @@ export async function reportVisit(shareId: string, visitData: any) {
             }
         });
 
-        const docRef = await addDoc(collection(db, TABLE), finalVisitData);
+        let docId: string;
+        if (visitData.addressId) {
+            const existingQ = query(
+                collection(db, TABLE),
+                where('sharedListId', '==', shareId),
+                where('addressId', '==', visitData.addressId)
+            );
+            const existingSnap = await getDocs(existingQ);
+            if (!existingSnap.empty) {
+                const existingDoc = existingSnap.docs[0];
+                const { createdAt: _ignoredCreatedAt, ...updateFields } = finalVisitData;
+                await updateDoc(existingDoc.ref, {
+                    ...updateFields,
+                    updatedAt: serverTimestamp(),
+                });
+                docId = existingDoc.id;
+            } else {
+                const docRef = await addDoc(collection(db, TABLE), finalVisitData);
+                docId = docRef.id;
+            }
+        } else {
+            const docRef = await addDoc(collection(db, TABLE), finalVisitData);
+            docId = docRef.id;
+        }
 
         // Atualiza ativamente o documento do endereço correspondente com o status
         if (visitData.addressId) {
@@ -95,7 +118,7 @@ export async function reportVisit(shareId: string, visitData: any) {
             await syncSnapshotVisitStatus(shareId, visitData.addressId, visitData.status);
         }
 
-        return { success: true, id: docRef.id };
+        return { success: true, id: docId };
     } catch (error: any) {
         console.error('Error reporting visit:', error);
         return { success: false, error: error.message };

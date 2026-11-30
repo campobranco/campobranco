@@ -36,6 +36,7 @@ const EditPointModal = dynamic(() => import('@/app/components/Witnessing/EditPoi
 import AssignedUserBadge from '@/app/components/AssignedUserBadge';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { collection, query, where, orderBy, onSnapshot, doc, getDoc, updateDoc, deleteField, serverTimestamp } from 'firebase/firestore';
@@ -455,7 +456,7 @@ function WitnessingPointListContent() {
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main">
             {/* Header */}
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-sm">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-sm">
                 <div className="flex items-center gap-3">
                     <Link href={`/witnessing/congregation?congregationId=${congregationId}`} className="bg-gray-100 dark:bg-gray-800 p-2 rounded-lg text-muted hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                         <ArrowRight className="w-5 h-5 rotate-180" />
@@ -502,7 +503,7 @@ function WitnessingPointListContent() {
             {/* Scrollable Content */}
             <div className="pb-20">
                 {/* Search & List */}
-                <div className="px-6 pt-6 space-y-4">
+                <div className="px-3 sm:px-6 pt-4 sm:pt-6 space-y-4">
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted w-5 h-5 group-focus-within:text-amber-500 transition-colors" />
                         <input
@@ -584,70 +585,74 @@ function WitnessingPointListContent() {
                                                     <MoreVertical className="w-5 h-5" />
                                                 </button>
 
-                                                {openMenuId === point.id && (
-                                                    <>
-                                                        <div className="fixed inset-0 z-40" onClick={() => setOpenMenuId(null)} />
-                                                        <div className="absolute right-0 top-full mt-2 w-48 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
-                                                            {point.googleMapsLink && (
-                                                                <DropDownItem
-                                                                    icon={() => <img src="/icons/google-maps.svg" alt="Google Maps" className="w-4 h-4 object-contain" />}
-                                                                    label="Google Maps"
-                                                                    variant="neutral"
-                                                                    onClick={() => {
-                                                                        const safeUrl = sanitizeUrl(point.googleMapsLink);
-                                                                        if (safeUrl) window.open(safeUrl, '_blank');
-                                                                        setOpenMenuId(null);
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {point.wazeLink && (
-                                                                <DropDownItem
-                                                                    icon={() => <img src="/icons/waze.svg" alt="Waze" className="w-4 h-4 object-contain" />}
-                                                                    label="Waze"
-                                                                    variant="neutral"
-                                                                    onClick={() => {
-                                                                        const safeUrl = sanitizeUrl(point.wazeLink);
-                                                                        if (safeUrl) window.open(safeUrl, '_blank');
-                                                                        setOpenMenuId(null);
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {!point.googleMapsLink && !point.wazeLink && (
-                                                                <DropDownItem
-                                                                    icon={Navigation}
-                                                                    label={t('witnessing.navigate')}
-                                                                    variant="neutral"
-                                                                    onClick={() => {
-                                                                        handleOpenPointMap(point);
-                                                                        setOpenMenuId(null);
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {canEditWitnessing && (
-                                                                <DropDownItem
-                                                                    icon={Pencil}
-                                                                    label={t('witnessing.edit')}
-                                                                    variant="primary"
-                                                                    onClick={() => {
-                                                                        handleEditClick(point);
-                                                                        setOpenMenuId(null);
-                                                                    }}
-                                                                />
-                                                            )}
-                                                            {canDeleteWitnessing && (
-                                                                <DropDownItem
-                                                                    icon={Trash2}
-                                                                    label={t('witnessing.delete')}
-                                                                    variant="danger"
-                                                                    onClick={() => {
-                                                                        handleDeletePoint(point.id, point.name);
-                                                                        setOpenMenuId(null);
-                                                                    }}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    </>
-                                                )}
+                                                <ActionSheetModal
+                                                    isOpen={openMenuId === point.id}
+                                                    onClose={() => setOpenMenuId(null)}
+                                                    title={point.name}
+                                                >
+                                                    {point.googleMapsLink && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={() => <img src="/icons/google-maps.svg" alt="Google Maps" className="w-5 h-5 object-contain" />}
+                                                            label="Google Maps"
+                                                            variant="neutral"
+                                                            onClick={() => {
+                                                                const safeUrl = sanitizeUrl(point.googleMapsLink);
+                                                                if (safeUrl) window.open(safeUrl, '_blank');
+                                                                setOpenMenuId(null);
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {point.wazeLink && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={() => <img src="/icons/waze.svg" alt="Waze" className="w-5 h-5 object-contain" />}
+                                                            label="Waze"
+                                                            variant="neutral"
+                                                            onClick={() => {
+                                                                const safeUrl = sanitizeUrl(point.wazeLink);
+                                                                if (safeUrl) window.open(safeUrl, '_blank');
+                                                                setOpenMenuId(null);
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {!point.googleMapsLink && !point.wazeLink && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={Navigation}
+                                                            label={t('witnessing.navigate')}
+                                                            variant="neutral"
+                                                            onClick={() => {
+                                                                handleOpenPointMap(point);
+                                                                setOpenMenuId(null);
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {canEditWitnessing && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={Pencil}
+                                                            label={t('witnessing.edit')}
+                                                            variant="primary"
+                                                            onClick={() => {
+                                                                handleEditClick(point);
+                                                                setOpenMenuId(null);
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {canDeleteWitnessing && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={Trash2}
+                                                            label={t('witnessing.delete')}
+                                                            variant="danger"
+                                                            onClick={() => {
+                                                                handleDeletePoint(point.id, point.name);
+                                                                setOpenMenuId(null);
+                                                            }}
+                                                        />
+                                                    )}
+                                                </ActionSheetModal>
                                             </div>
                                         </div>
 

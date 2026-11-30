@@ -6,8 +6,10 @@ import {
     Search,
     Store,
     ArrowRight,
-    AlertCircle
+    AlertCircle,
+    MoreVertical
 } from 'lucide-react';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import Link from 'next/link';
@@ -34,6 +36,7 @@ function WitnessingCityListContent() {
     const [loading, setLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
 
     useEffect(() => {
         if (authLoading) return;
@@ -118,7 +121,7 @@ function WitnessingCityListContent() {
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main">
             {/* Header */}
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
                 <div className="flex items-center gap-3">
                     <div className="bg-amber-500 p-2 rounded-lg text-white shadow-md">
                         <Store className="w-5 h-5 fill-current" />
@@ -131,27 +134,52 @@ function WitnessingCityListContent() {
                     </div>
                 </div>
                 {congregationId && (
-                    <div className="bg-gray-100 dark:bg-slate-800 p-1 rounded-lg flex items-center border border-gray-200 dark:border-slate-700">
-                        <button
-                            disabled
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm"
-                        >
-                            <Store className="w-3.5 h-3.5" />
-                            <span>{termType === 'neighborhood' ? t('witnessing.neighborhoods') : t('witnessing.cities')}</span>
-                        </button>
-                        <Link
-                            href={`/witnessing/city?congregationId=${congregationId}`}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-gray-500 hover:text-gray-900 dark:hover:text-gray-300"
-                        >
-                            <MapIcon className="w-3.5 h-3.5" />
-                            <span>{t('witnessing.all')}</span>
-                        </Link>
-                    </div>
+                    <>
+                        <div className="hidden md:flex bg-gray-100 dark:bg-slate-800 p-1 rounded-lg items-center border border-gray-200 dark:border-slate-700">
+                            <button
+                                disabled
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm"
+                            >
+                                <Store className="w-3.5 h-3.5" />
+                                <span>{termType === 'neighborhood' ? t('witnessing.neighborhoods') : t('witnessing.cities')}</span>
+                            </button>
+                            <Link
+                                href={`/witnessing/city?congregationId=${congregationId}`}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-gray-500 hover:text-gray-900 dark:hover:text-gray-300"
+                            >
+                                <MapIcon className="w-3.5 h-3.5" />
+                                <span>{t('witnessing.all')}</span>
+                            </Link>
+                        </div>
+                        <div className="md:hidden">
+                            <button
+                                onClick={() => setIsMenuOpen(true)}
+                                className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                aria-label="Opções"
+                            >
+                                <MoreVertical className="w-5 h-5" />
+                            </button>
+                            <ActionSheetModal
+                                isOpen={isMenuOpen}
+                                onClose={() => setIsMenuOpen(false)}
+                                title={t('witnessing.selectForPublic')}
+                            >
+                                <Link
+                                    href={`/witnessing/city?congregationId=${congregationId}`}
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-main hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                                >
+                                    <MapIcon className="w-4 h-4 text-amber-500" />
+                                    <span>{t('witnessing.all')}</span>
+                                </Link>
+                            </ActionSheetModal>
+                        </div>
+                    </>
                 )}
             </header>
 
             {/* Search */}
-            <div className="px-6 pt-6 pb-2">
+            <div className="px-3 sm:px-6 pt-4 sm:pt-6 pb-2">
                 <div className="relative group">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted w-5 h-5 group-focus-within:text-amber-500 transition-colors" />
                     <input
@@ -165,7 +193,7 @@ function WitnessingCityListContent() {
             </div>
 
             {/* List */}
-            <main className="px-6 py-4 grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+            <main className="px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {loading ? (
                     <div className="col-span-full grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4" role="status" aria-busy="true">
                         <span className="sr-only">{t('witnessing.loading')}</span>

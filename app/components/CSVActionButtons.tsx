@@ -145,7 +145,7 @@ export default function CSVActionButtons({
     };
 
     return (
-        <div className={`relative ${className}`}>
+        <div className={`hidden lg:block relative ${className}`}>
             <button
                 onClick={(e) => {
                     e.stopPropagation();

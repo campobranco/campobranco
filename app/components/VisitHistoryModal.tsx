@@ -243,9 +243,9 @@ export default function VisitHistoryModal({
     if (!addressId || !isMounted) return null;
 
     return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface rounded-lg w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[80vh]">
-                <div className="flex justify-between items-center mb-6 shrink-0">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-surface rounded-lg w-full max-w-sm p-4 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]">
+                <div className="flex justify-between items-center mb-4 shrink-0">
                     <div>
                         <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('visitHistory.title')}</h2>
                         {address && <p className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate max-w-[200px]">{address}</p>}
@@ -255,7 +255,7 @@ export default function VisitHistoryModal({
                     </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+                <div className="flex-1 overflow-y-auto pr-1 space-y-2.5">
                     {loading ? (
                         <div className="flex justify-center py-8"><Loader2 className="w-8 h-8 animate-spin text-primary-light/500" /></div>
                     ) : accessState === 'unauthenticated' ? (
@@ -299,7 +299,7 @@ export default function VisitHistoryModal({
                         </div>
                     ) : (
                         visits.map((visit) => (
-                            <div key={visit.id} className="bg-gray-50 dark:bg-slate-800/50 p-4 rounded-lg border border-gray-200 dark:border-slate-700">
+                            <div key={visit.id} className="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-lg border border-gray-200 dark:border-slate-700">
                                 <div className="flex justify-between items-start mb-2">
                                     <div className="flex items-center gap-2">
                                         <div className={`p-1.5 rounded-lg bg-white dark:bg-slate-800 shadow-sm border border-gray-100 dark:border-slate-700`}>
@@ -312,10 +312,12 @@ export default function VisitHistoryModal({
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-1 text-[10px] bg-white dark:bg-slate-800 px-2 py-1 rounded-full text-gray-500 dark:text-gray-400 font-bold border border-gray-200 dark:border-slate-700">
-                                        <User className="w-3 h-3" />
-                                        <span className="truncate max-w-[80px] uppercase tracking-wider">{visit.displayName}</span>
-                                    </div>
+                                    {visit.displayName && (
+                                        <div className="flex items-center gap-1 text-[10px] bg-white dark:bg-slate-800 px-2 py-1 rounded-full text-gray-500 dark:text-gray-400 font-bold border border-gray-200 dark:border-slate-700">
+                                            <User className="w-3 h-3" />
+                                            <span className="truncate max-w-[80px] uppercase tracking-wider">{visit.displayName}</span>
+                                        </div>
+                                    )}
                                 </div>
                                 {visit.notes && (
                                     <p className="text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 p-2 rounded-lg border border-gray-200 dark:border-slate-700 mt-2 italic">

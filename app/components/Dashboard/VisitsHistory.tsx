@@ -34,6 +34,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import ConfirmationModal from "@/app/components/ConfirmationModal";
 import DropDownItem from "@/app/components/DropDownItem";
+import ActionSheetModal from "@/app/components/ActionSheetModal";
 import { VisitsHistoryCardSkeleton } from "@/app/components/Skeleton";
 import { useTranslation } from "@/app/context/I18nContext";
 export default function VisitsHistory({ scope = 'all', showViewAll = true }: { scope?: 'mine' | 'all', showViewAll?: boolean }) {
@@ -49,7 +50,9 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
     // Edit Form State
     const [editForm, setEditForm] = useState({
         observations: '',
-        status: ''
+        status: '',
+        visitDate: '',
+        publisherName: ''
     });
 
     const [confirmModal, setConfirmModal] = useState<{
@@ -125,20 +128,24 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                     chunkedUserIds.push(userIds.slice(i, i + 30));
                 }
 
-                await Promise.all(chunkedUserIds.map(async (chunk) => {
-                    const qUser = query(
-                        collection(db, 'users'), 
-                        where(documentId(), 'in', chunk)
-                    );
-                    const userSnap = await getDocs(qUser);
-                    userSnap.forEach(docSnap => {
-                        const data = docSnap.data();
-                        const fetchedName = data.name || data.profileName;
-                        if (fetchedName) {
-                            userMap[docSnap.id] = fetchedName;
-                        }
-                    });
-                }));
+                try {
+                    await Promise.all(chunkedUserIds.map(async (chunk) => {
+                        const qUser = query(
+                            collection(db, 'users'), 
+                            where(documentId(), 'in', chunk)
+                        );
+                        const userSnap = await getDocs(qUser);
+                        userSnap.forEach(docSnap => {
+                            const data = docSnap.data();
+                            const fetchedName = data.name || data.profileName;
+                            if (fetchedName) {
+                                userMap[docSnap.id] = fetchedName;
+                            }
+                        });
+                    }));
+                } catch (userErr) {
+                    console.warn("Não foi possível resolver nomes na coleção users:", userErr);
+                }
             }
 
             const mergedVisits = filteredVisits.map((v: any) => {
@@ -234,30 +241,46 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
 
     const startEdit = (visit: any) => {
         setEditingId(visit.id);
+        const d = visit.date instanceof Date && !isNaN(visit.date.getTime()) ? visit.date : new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const localDateTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
         setEditForm({
             observations: visit.observations || '',
-            status: visit.status || ''
+            status: visit.status || '',
+            visitDate: localDateTime,
+            publisherName: visit.userName || visit.publisherName || ''
         });
     };
 
     const cancelEdit = () => {
         setEditingId(null);
-        setEditForm({ observations: '', status: '' });
+        setEditForm({ observations: '', status: '', visitDate: '', publisherName: '' });
     };
 
     const saveEdit = async (visit: any) => {
         try {
+            const isoDate = editForm.visitDate ? new Date(editForm.visitDate).toISOString() : undefined;
+            const trimmedPublisher = editForm.publisherName.trim();
             const res = await updateVisitHistoryMutation({
                 visitId: visit.id,
                 notes: editForm.observations,
-                status: editForm.status
+                status: editForm.status,
+                visitDate: isoDate,
+                publisherName: trimmedPublisher
             });
             if (!res.success) throw new Error(res.message);
 
             // Update State
             setVisits(prev => prev.map(v => {
                 if (v.id === visit.id) {
-                    return { ...v, observations: editForm.observations, status: editForm.status };
+                    return {
+                        ...v,
+                        observations: editForm.observations,
+                        status: editForm.status,
+                        date: editForm.visitDate ? new Date(editForm.visitDate) : v.date,
+                        userName: trimmedPublisher,
+                        publisherName: trimmedPublisher
+                    };
                 }
                 return v;
             }));
@@ -314,25 +337,25 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
     // if (visits.length === 0) return null; // MOVED: Render empty state inside return
 
     return (
-        <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border">
-            <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2">
-                    <History className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                    <h3 className="font-bold text-main">{t('dashboard.visitsHistory.title')}</h3>
+        <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border">
+            <div className="flex items-center justify-between gap-2 mb-6">
+                <div className="flex items-center gap-2 min-w-0">
+                    <History className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                        <h3 className="font-bold text-main leading-tight">{t('dashboard.visitsHistory.title')}</h3>
+                        {visits.length > 0 && showViewAll && (
+                            <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">{t('dashboard.visitsHistory.last4')}</span>
+                        )}
+                    </div>
                 </div>
-                <div className="flex items-center gap-4">
-                    {visits.length > 0 && showViewAll && (
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t('dashboard.visitsHistory.last4')}</span>
-                    )}
-                    {showViewAll && (
-                        <Link
-                            href={`/dashboard/history?scope=${scope}`}
-                            className="text-[10px] font-extrabold text-purple-600 uppercase tracking-widest hover:text-purple-700 transition-colors bg-purple-50 px-3 py-1.5 rounded-full"
-                        >
-                            {t('dashboard.visitsHistory.viewAll')}
-                        </Link>
-                    )}
-                </div>
+                {showViewAll && (
+                    <Link
+                        href={`/dashboard/history?scope=${scope}`}
+                        className="text-[10px] font-extrabold text-purple-600 uppercase tracking-widest hover:text-purple-700 transition-colors bg-purple-50 px-3 py-1.5 rounded-full text-center whitespace-nowrap shrink-0"
+                    >
+                        {t('dashboard.visitsHistory.viewAll')}
+                    </Link>
+                )}
             </div>
 
             {visits.length === 0 ? (
@@ -383,6 +406,27 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                                         />
                                     </div>
 
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="text-[10px] font-bold text-muted uppercase">Data e Hora</label>
+                                            <input
+                                                type="datetime-local"
+                                                className="w-full mt-1 p-2 rounded-lg border border-surface-border text-sm bg-surface text-main"
+                                                value={editForm.visitDate}
+                                                onChange={e => setEditForm({ ...editForm, visitDate: e.target.value })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold text-muted uppercase">Responsável pela Visita</label>
+                                            <input
+                                                type="text"
+                                                className="w-full mt-1 p-2 rounded-lg border border-surface-border text-sm bg-surface text-main"
+                                                value={editForm.publisherName}
+                                                onChange={e => setEditForm({ ...editForm, publisherName: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+
                                     <button
                                         onClick={() => saveEdit(visit)}
                                         className="w-full bg-purple-600 text-white font-bold text-xs py-2 rounded-lg flex items-center justify-center gap-2"
@@ -426,31 +470,32 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                                                 <MoreVertical className="w-4 h-4" />
                                             </button>
 
-                                            {openMenuId === visit.id && menuPosition && (
-                                                <>
-                                                    <div className="fixed inset-0 z-[199]" onClick={() => setOpenMenuId(null)} />
-                                                    <div className="fixed w-48 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-[200] animate-in fade-in zoom-in-95 duration-200 origin-top-right" style={{ top: menuPosition.top, right: menuPosition.right }}>
-                                                        <DropDownItem
-                                                            icon={Pencil}
-                                                            label={t('dashboard.visitsHistory.editRecord')}
-                                                            variant="primary"
-                                                            onClick={() => {
-                                                                startEdit(visit);
-                                                                setOpenMenuId(null);
-                                                            }}
-                                                        />
-                                                        <DropDownItem
-                                                            icon={Trash2}
-                                                            label={t('dashboard.visitsHistory.deleteRecord')}
-                                                            variant="danger"
-                                                            onClick={() => {
-                                                                handleDelete(visit);
-                                                                setOpenMenuId(null);
-                                                            }}
-                                                        />
-                                                    </div>
-                                                </>
-                                            )}
+                                            <ActionSheetModal
+                                                isOpen={openMenuId === visit.id}
+                                                onClose={() => setOpenMenuId(null)}
+                                                title={visit.addressStreet || visit.street || t('dashboard.visitsHistory.title')}
+                                            >
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={Pencil}
+                                                    label={t('dashboard.visitsHistory.editRecord')}
+                                                    variant="primary"
+                                                    onClick={() => {
+                                                        startEdit(visit);
+                                                        setOpenMenuId(null);
+                                                    }}
+                                                />
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={Trash2}
+                                                    label={t('dashboard.visitsHistory.deleteRecord')}
+                                                    variant="danger"
+                                                    onClick={() => {
+                                                        handleDelete(visit);
+                                                        setOpenMenuId(null);
+                                                    }}
+                                                />
+                                            </ActionSheetModal>
                                         </div>
                                     </div>
 

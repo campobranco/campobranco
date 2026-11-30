@@ -3,6 +3,8 @@
 import { useState, useEffect, Suspense, Fragment, useCallback } from 'react';
 import {
     Plus,
+    LayoutGrid,
+    Table2,
     Link as LinkIcon,
     Link2,
     X,
@@ -34,6 +36,7 @@ const TerritoryHistoryModal = dynamic(() => import('@/app/components/TerritoryHi
 const TerritoryAssignmentsModal = dynamic(() => import('@/app/components/TerritoryAssignmentsModal'));
 import AssignedUserBadge from '@/app/components/AssignedUserBadge';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 import {
     doc,
     getDoc,
@@ -122,6 +125,9 @@ function TerritoryListContent() {
 
     // Data State
     const [addressCounts, setAddressCounts] = useState<Record<string, number>>({});
+    const [completedAddressCounts, setCompletedAddressCounts] = useState<Record<string, number>>({});
+    const [territoryCompletedCount, setTerritoryCompletedCount] = useState<Record<string, number>>({});
+    const [territoryLastCompletedAt, setTerritoryLastCompletedAt] = useState<Record<string, string>>({});
     const [territorySearchIndex, setTerritorySearchIndex] = useState<Record<string, string>>({});
     const [allAddresses, setAllAddresses] = useState<any[]>([]);
 
@@ -266,11 +272,15 @@ function TerritoryListContent() {
             const addressesToProcess = dataFromService || [];
 
             const counts: Record<string, number> = {};
+            const completedCounts: Record<string, number> = {};
             const searchIndex: Record<string, string> = {};
 
             addressesToProcess.forEach((addr: any) => {
                 if (addr.territoryId && addr.isActive !== false) {
                     counts[addr.territoryId] = (counts[addr.territoryId] || 0) + 1;
+                    if ((addr.visitStatus && addr.visitStatus !== 'none') || addr.lastVisitedAt) {
+                        completedCounts[addr.territoryId] = (completedCounts[addr.territoryId] || 0) + 1;
+                    }
 
                     const searchString = `${addr.street || ''} ${addr.observations || ''}`.toLowerCase();
                     searchIndex[addr.territoryId] = (searchIndex[addr.territoryId] || '') + ' ' + searchString;
@@ -278,6 +288,7 @@ function TerritoryListContent() {
             });
 
             setAddressCounts(counts);
+            setCompletedAddressCounts(completedCounts);
             setTerritorySearchIndex(searchIndex);
             setAllAddresses(addressesToProcess);
         } catch (error) {
@@ -314,6 +325,13 @@ function TerritoryListContent() {
 
                 const assignmentsMap: Record<string, any[]> = {};
                 const sharedMap: Record<string, boolean> = {};
+                const completedCountMap: Record<string, number> = {};
+                const lastCompletedRawMap: Record<string, number> = {};
+
+                const now = new Date();
+                const serviceYearStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+                const serviceYearStartMs = new Date(serviceYearStartYear, 8, 1, 0, 0, 0, 0).getTime();
+                const serviceYearEndMs = new Date(serviceYearStartYear + 1, 7, 31, 23, 59, 59, 999).getTime();
 
                 querySnapshot.docs.forEach((docSnap) => {
                     const list = docSnap.data();
@@ -337,12 +355,37 @@ function TerritoryListContent() {
                                     });
                                 }
                             });
+                        } else if (list.status === 'completed') {
+                            const rawDate = list.returnedAt || list.completedAt || list.updatedAt;
+                            const ms = rawDate?.toDate ? rawDate.toDate().getTime() : (rawDate ? new Date(rawDate).getTime() : 0);
+                            const isInCurrentServiceYear = ms >= serviceYearStartMs && ms <= serviceYearEndMs;
+                            list.items.forEach((tId: string) => {
+                                if (isInCurrentServiceYear) {
+                                    completedCountMap[tId] = (completedCountMap[tId] || 0) + 1;
+                                }
+                                if (ms && ms > (lastCompletedRawMap[tId] || 0)) {
+                                    lastCompletedRawMap[tId] = ms;
+                                }
+                            });
                         }
+                    }
+                });
+
+                const lastCompletedFormatted: Record<string, string> = {};
+                Object.entries(lastCompletedRawMap).forEach(([tId, ms]) => {
+                    if (ms > 0) {
+                        lastCompletedFormatted[tId] = new Date(ms).toLocaleDateString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                        });
                     }
                 });
 
                 setTerritoryAssignments(assignmentsMap);
                 setSharingStatusMap(sharedMap);
+                setTerritoryCompletedCount(completedCountMap);
+                setTerritoryLastCompletedAt(lastCompletedFormatted);
             } catch (error) {
                 console.error("Error fetching shared lists:", error);
             }
@@ -491,7 +534,7 @@ function TerritoryListContent() {
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main transition-colors duration-300">
             {/* ... Header ... */}
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-sm dark:shadow-none transition-colors">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-sm dark:shadow-none transition-colors">
                 <div className="flex items-center gap-3">
                     <Link href={`/my-maps/city?congregationId=${congregationId}`} className="bg-gray-100 dark:bg-gray-800 p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" title={t('myMaps.territory.backTo', { target: localTermType === 'neighborhood' ? t('myMaps.city.neighborhoods') : t('myMaps.city.cities') })}>
                         <ArrowRight className="w-5 h-5 rotate-180" />
@@ -502,27 +545,60 @@ function TerritoryListContent() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <RoleBasedSwitcher />
-                    {canCreateMaps && (
-                        <>
-                            <CSVActionButtons
-                                congregationId={congregationId}
-                                cityId={cityId}
-                                onImportSuccess={fetchTerritories}
-                            />
-                            <button
-                                onClick={() => setIsCreateModalOpen(true)}
-                                className="bg-gray-900 border-gray-900 border hover:bg-black dark:bg-surface-highlight dark:hover:bg-slate-800 text-white dark:text-main dark:border-surface-border p-2 rounded-lg shadow-lg transition-all active:scale-95"
-                            >
-                                <Plus className="w-5 h-5" />
-                            </button>
-                        </>
-                    )}
+                    <div className="hidden md:flex items-center gap-2">
+                        {canCreateMaps && (
+                            <>
+                                <CSVActionButtons
+                                    congregationId={congregationId}
+                                    cityId={cityId}
+                                    onImportSuccess={fetchTerritories}
+                                />
+                                <button
+                                    onClick={() => setIsCreateModalOpen(true)}
+                                    className="bg-gray-900 border-gray-900 border hover:bg-black dark:bg-surface-highlight dark:hover:bg-slate-800 text-white dark:text-main dark:border-surface-border p-2 rounded-lg shadow-lg transition-all active:scale-95"
+                                >
+                                    <Plus className="w-5 h-5" />
+                                </button>
+                            </>
+                        )}
+                    </div>
+                    <div className="md:hidden relative" onClick={(e) => e.stopPropagation()}>
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                setMenuPosition({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+                                setActiveMenu(activeMenu === '__header__' ? null : '__header__');
+                            }}
+                            className={`p-2 rounded-lg transition-colors ${activeMenu === '__header__' ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}`}
+                            aria-label="Opções"
+                        >
+                            <MoreVertical className="w-5 h-5" />
+                        </button>
+                        <ActionSheetModal
+                            isOpen={activeMenu === '__header__'}
+                            onClose={() => setActiveMenu(null)}
+                            title={cityName || 'Opções'}
+                        >
+                            {canCreateMaps && (
+                                <button
+                                    onClick={() => {
+                                        setActiveMenu(null);
+                                        setIsCreateModalOpen(true);
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-main hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                                >
+                                    <Plus className="w-4 h-4 text-primary" />
+                                    <span>{t('myMaps.territory.newTerritoryTitle')}</span>
+                                </button>
+                            )}
+                        </ActionSheetModal>
+                    </div>
                 </div>
             </header>
 
 
-            <div className="px-6 pt-6 space-y-4">
+            <div className="px-3 sm:px-6 pt-4 sm:pt-6 space-y-4">
                 {error && (
                     <div className={`border p-4 rounded-lg flex items-start gap-3 animate-in zoom-in-95 ${error.includes('building') ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'}`}>
                         {error.includes('building') ? (
@@ -564,19 +640,8 @@ function TerritoryListContent() {
                         placeholder={t('myMaps.territory.searchTerritory')}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-surface border border-transparent dark:border-surface-border text-main text-sm font-medium rounded-lg py-4 pl-12 pr-36 shadow-sm dark:shadow-none focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all placeholder:text-muted"
+                        className="w-full bg-surface border border-transparent dark:border-surface-border text-main text-sm font-medium rounded-lg py-4 pl-12 pr-4 shadow-sm dark:shadow-none focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all placeholder:text-muted"
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={searchInItems}
-                                onChange={(e) => setSearchInItems(e.target.checked)}
-                                className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 bg-surface dark:bg-surface text-primary hover:text-primary-dark transition-colors"
-                            />
-                            <span className="text-xs font-bold text-gray-400 dark:text-gray-500 select-none hover:text-primary transition-colors">{t('myMaps.territory.searchItems')}</span>
-                        </label>
-                    </div>
                 </div>
 
                 {loading ? (
@@ -716,68 +781,72 @@ function TerritoryListContent() {
                                                                                                         >
                                                                                                             <MoreVertical className="w-3 h-3" />
                                                                                                         </button>
-                                                                                                        {activeMenu === `addr-${addr.id}` && (
-                                                                            <>
-                                                                                <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
-                                                                                <div className="absolute right-0 top-full mt-2 w-48 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
-                                                                                    {addr.googleMapsLink && (
-                                                                                        <DropDownItem
-                                                                                            icon="/icons/google-maps.svg"
-                                                                                            label="Google Maps"
-                                                                                            variant="primary"
-                                                                                            onClick={() => {
-                                                                                                const safeUrl = sanitizeUrl(addr.googleMapsLink);
-                                                                                                if (safeUrl) window.open(safeUrl, '_blank');
-                                                                                                setActiveMenu(null);
-                                                                                            }}
-                                                                                        />
-                                                                                    )}
-                                                                                    {addr.wazeLink && (
-                                                                                        <DropDownItem
-                                                                                            icon={Navigation}
-                                                                                            label="Waze"
-                                                                                            variant="warning"
-                                                                                            onClick={() => {
-                                                                                                const safeUrl = sanitizeUrl(addr.wazeLink);
-                                                                                                if (safeUrl) window.open(safeUrl, '_blank');
-                                                                                                setActiveMenu(null);
-                                                                                            }}
-                                                                                        />
-                                                                                    )}
-                                                                                    <DropDownItem
-                                                                                        icon={History}
-                                                                                        label="Histórico"
-                                                                                        variant="indigo"
-                                                                                        onClick={() => {
-                                                                                            setActiveMenu(null);
-                                                                                            toast.info("Histórico do endereço em desenvolvimento");
-                                                                                        }}
-                                                                                    />
-                                                                                    {canEditMaps && (
-                                                                                        <DropDownItem
-                                                                                            icon={Pencil}
-                                                                                            label="Editar"
-                                                                                            variant="neutral"
-                                                                                            onClick={() => {
-                                                                                                setActiveMenu(null);
-                                                                                                router.push(`/my-maps/address?congregationId=${congregationId}&cityId=${cityId}&territoryId=${t.id}&edit=${addr.id}`);
-                                                                                            }}
-                                                                                        />
-                                                                                    )}
-                                                                                    {canDeleteMaps && (
-                                                                                        <DropDownItem
-                                                                                            icon={Trash2}
-                                                                                            label="Excluir"
-                                                                                            variant="danger"
-                                                                                            onClick={() => {
-                                                                                                setActiveMenu(null);
-                                                                                                toast.info("Exclusão de endereço em desenvolvimento");
-                                                                                            }}
-                                                                                        />
-                                                                                    )}
-                                                                                </div>
-                                                                            </>
-                                                                        )}
+                                                                                                        <ActionSheetModal
+                                                                            isOpen={activeMenu === `addr-${addr.id}`}
+                                                                            onClose={() => setActiveMenu(null)}
+                                                                            title={addr.street || 'Endereço'}
+                                                                        >
+                                                                            {addr.googleMapsLink && (
+                                                                                <DropDownItem
+                                                                                    size="lg"
+                                                                                    icon="/icons/google-maps.svg"
+                                                                                    label="Google Maps"
+                                                                                    variant="primary"
+                                                                                    onClick={() => {
+                                                                                        const safeUrl = sanitizeUrl(addr.googleMapsLink);
+                                                                                        if (safeUrl) window.open(safeUrl, '_blank');
+                                                                                        setActiveMenu(null);
+                                                                                    }}
+                                                                                />
+                                                                            )}
+                                                                            {addr.wazeLink && (
+                                                                                <DropDownItem
+                                                                                    size="lg"
+                                                                                    icon={Navigation}
+                                                                                    label="Waze"
+                                                                                    variant="warning"
+                                                                                    onClick={() => {
+                                                                                        const safeUrl = sanitizeUrl(addr.wazeLink);
+                                                                                        if (safeUrl) window.open(safeUrl, '_blank');
+                                                                                        setActiveMenu(null);
+                                                                                    }}
+                                                                                />
+                                                                            )}
+                                                                            <DropDownItem
+                                                                                size="lg"
+                                                                                icon={History}
+                                                                                label="Histórico"
+                                                                                variant="indigo"
+                                                                                onClick={() => {
+                                                                                    setActiveMenu(null);
+                                                                                    toast.info("Histórico do endereço em desenvolvimento");
+                                                                                }}
+                                                                            />
+                                                                            {canEditMaps && (
+                                                                                <DropDownItem
+                                                                                    size="lg"
+                                                                                    icon={Pencil}
+                                                                                    label="Editar"
+                                                                                    variant="neutral"
+                                                                                    onClick={() => {
+                                                                                        setActiveMenu(null);
+                                                                                        router.push(`/my-maps/address?congregationId=${congregationId}&cityId=${cityId}&territoryId=${t.id}&edit=${addr.id}`);
+                                                                                    }}
+                                                                                />
+                                                                            )}
+                                                                            {canDeleteMaps && (
+                                                                                <DropDownItem
+                                                                                    size="lg"
+                                                                                    icon={Trash2}
+                                                                                    label="Excluir"
+                                                                                    variant="danger"
+                                                                                    onClick={() => {
+                                                                                        setActiveMenu(null);
+                                                                                        toast.info("Exclusão de endereço em desenvolvimento");
+                                                                                    }}
+                                                                                />
+                                                                            )}
+                                                                        </ActionSheetModal>
                                                                                                     </>
                                                                                                 ) : (
                                                                                                     // Para publicadores, apenas ícones simples
@@ -853,25 +922,58 @@ function TerritoryListContent() {
 
                                         <Link
                                             href={`/my-maps/address?congregationId=${congregationId}&cityId=${cityId}&territoryId=${terr.id}`}
-                                            className="flex-1 min-w-0 flex flex-col gap-1.5 pb-1"
+                                            className="flex-1 min-w-0 flex flex-col gap-2"
                                         >
-                                            <div className="flex items-start gap-3">
-                                                <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${terr.status === 'OCUPADO' ? 'bg-primary-light/50 dark:bg-primary-dark/20 text-primary dark:text-primary-light' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500'}`}>
-                                                    <MapIcon className="w-4.5 h-4.5" />
-                                                </div>
-                                                <div className="min-w-0 flex-1 pt-0.5">
-                                                    <h3 className="font-bold text-main text-base leading-tight truncate pr-1">{terr.name}</h3>
-                                                    <p className="text-xs text-muted font-medium line-clamp-2 mt-0.5 leading-snug">{terr.notes || terr.description || t('myMaps.territory.noDescription')}</p>
-                                                </div>
-                                            </div>
+                                            {(() => {
+                                                const totalAddr = addressCounts[terr.id] || 0;
+                                                const doneAddr = completedAddressCounts[terr.id] || 0;
+                                                const percent = totalAddr > 0 ? Math.min(100, Math.round((doneAddr / totalAddr) * 100)) : 0;
+                                                const timesCompleted = territoryCompletedCount[terr.id] || 0;
+                                                const lastCompleted = territoryLastCompletedAt[terr.id];
+                                                const desc = terr.notes || terr.description || t('myMaps.territory.noDescription');
 
-                                            <div className="flex flex-wrap items-center gap-2 pl-0.5">
-                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap ${!addressCounts[terr.id] ? 'text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-400' : 'text-primary bg-primary-light/50 dark:bg-primary-dark/30 dark:text-primary-light'}`}>
-                                                    {(addressCounts[terr.id] || 0) === 1
-                                                        ? t('myMaps.territory.addressSingular', { count: addressCounts[terr.id] || 0 })
-                                                        : t('myMaps.territory.addressPlural', { count: addressCounts[terr.id] || 0 })}
-                                                </span>
-                                            </div>
+                                                return (
+                                                    <>
+                                                        <div className="flex items-center gap-2.5">
+                                                            <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${terr.status === 'OCUPADO' ? 'bg-primary-light/50 dark:bg-primary-dark/20 text-primary dark:text-primary-light' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500'}`}>
+                                                                <MapIcon className="w-3.5 h-3.5" />
+                                                            </div>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex items-baseline gap-1.5 flex-wrap">
+                                                                    <h3 className="font-bold text-main text-sm leading-tight shrink-0">{terr.name}</h3>
+                                                                    <span className="text-xs text-muted font-medium leading-snug">{desc}</span>
+                                                                </div>
+                                                                {lastCompleted && (
+                                                                    <p className="text-[10px] text-muted font-medium mt-0.5">
+                                                                        Última conclusão: {lastCompleted}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="space-y-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className={`flex-1 ${percent === 0 ? 'bg-gray-200 dark:bg-gray-700' : 'bg-emerald-50 dark:bg-emerald-900/10'} rounded-full h-1.5 overflow-hidden flex relative border border-transparent ${percent === 0 ? 'dark:border-gray-600' : ''}`}>
+                                                                    <div className="h-full bg-emerald-500 transition-all duration-500 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.3)]" style={{ width: `${percent}%` }} />
+                                                                </div>
+                                                                <span className={`text-[10px] font-bold whitespace-nowrap shrink-0 ${percent === 100 ? 'text-green-700 dark:text-green-400' : 'text-primary dark:text-primary-light'}`}>
+                                                                    {percent}%
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex items-center justify-between gap-2 text-[10px]">
+                                                                <span className="text-muted font-medium">
+                                                                    {doneAddr}/{totalAddr} {totalAddr === 1 ? 'endereço' : 'endereços'}
+                                                                </span>
+                                                                {timesCompleted > 0 && (
+                                                                    <span className="text-green-600 dark:text-green-400 font-bold">
+                                                                        +{timesCompleted}x
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </>
+                                                );
+                                            })()}
                                         </Link>
 
                                         <div className="flex flex-col items-end gap-2 shrink-0">
@@ -892,47 +994,50 @@ function TerritoryListContent() {
                                                     >
                                                         <MoreVertical className="w-4.5 h-4.5" />
                                                     </button>
-                                                    {activeMenu === terr.id && menuPosition && (
-                                                        <>
-                                                            <div className="fixed inset-0 z-[199]" onClick={() => setActiveMenu(null)} />
-                                                            <div className="fixed w-52 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-[200] animate-in fade-in zoom-in-95 duration-200" style={{ top: menuPosition.top, right: menuPosition.right }}>
-                                                                <DropDownItem 
-                                                                    icon={ArrowRight} 
-                                                                    label={t('myMaps.territory.openTerritory')} 
-                                                                    variant="primary" 
-                                                                    onClick={() => router.push(`/my-maps/address?congregationId=${congregationId}&cityId=${cityId}&territoryId=${terr.id}`)} 
-                                                                />
-                                                                <DropDownItem 
-                                                                    icon={History} 
-                                                                    label={t('myMaps.territory.viewHistory')} 
-                                                                    variant="indigo" 
-                                                                    onClick={() => { setSelectedTerritoryForHistory({ id: terr.id, name: terr.name }); setActiveMenu(null); }} 
-                                                                />
-                                                                {canEditMaps && (
-                                                                    <DropDownItem 
-                                                                        icon={Pencil} 
-                                                                        label={t('myMaps.territory.editSettings')} 
-                                                                        variant="neutral" 
-                                                                        onClick={() => {
-                                                                            setEditingTerritory(terr);
-                                                                            setEditName(terr.name);
-                                                                            setEditDescription(terr.notes || terr.description || '');
-                                                                            setIsEditModalOpen(true);
-                                                                            setActiveMenu(null);
-                                                                        }} 
-                                                                    />
-                                                                )}
-                                                                {canDeleteMaps && (
-                                                                    <DropDownItem 
-                                                                        icon={Trash2} 
-                                                                        label={t('myMaps.territory.deleteTerritory')} 
-                                                                        variant="danger" 
-                                                                        onClick={() => { handleDeleteTerritory(terr.id, terr.name); setActiveMenu(null); }} 
-                                                                    />
-                                                                )}
-                                                            </div>
-                                                        </>
-                                                    )}
+                                                    <ActionSheetModal
+                                                        isOpen={activeMenu === terr.id}
+                                                        onClose={() => setActiveMenu(null)}
+                                                        title={terr.name}
+                                                    >
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={ArrowRight}
+                                                            label={t('myMaps.territory.openTerritory')}
+                                                            variant="primary"
+                                                            onClick={() => router.push(`/my-maps/address?congregationId=${congregationId}&cityId=${cityId}&territoryId=${terr.id}`)}
+                                                        />
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={History}
+                                                            label={t('myMaps.territory.viewHistory')}
+                                                            variant="indigo"
+                                                            onClick={() => { setSelectedTerritoryForHistory({ id: terr.id, name: terr.name }); setActiveMenu(null); }}
+                                                        />
+                                                        {canEditMaps && (
+                                                            <DropDownItem
+                                                                size="lg"
+                                                                icon={Pencil}
+                                                                label={t('myMaps.territory.editSettings')}
+                                                                variant="neutral"
+                                                                onClick={() => {
+                                                                    setEditingTerritory(terr);
+                                                                    setEditName(terr.name);
+                                                                    setEditDescription(terr.notes || terr.description || '');
+                                                                    setIsEditModalOpen(true);
+                                                                    setActiveMenu(null);
+                                                                }}
+                                                            />
+                                                        )}
+                                                        {canDeleteMaps && (
+                                                            <DropDownItem
+                                                                size="lg"
+                                                                icon={Trash2}
+                                                                label={t('myMaps.territory.deleteTerritory')}
+                                                                variant="danger"
+                                                                onClick={() => { handleDeleteTerritory(terr.id, terr.name); setActiveMenu(null); }}
+                                                            />
+                                                        )}
+                                                    </ActionSheetModal>
                                                 </div>
                                             )}
 

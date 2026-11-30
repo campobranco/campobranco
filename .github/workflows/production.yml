@@ -48,3 +48,12 @@ jobs:
           NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_PROD }}
           NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+      - name: Deploy Firestore Rules (Production)
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPO_BRANCO }}
+        run: |
+          echo "$SA_JSON" > "$RUNNER_TEMP/sa-prod.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-prod.json"
+          npx firebase-tools deploy --only firestore:rules --project campo-branco --non-interactive
+          rm -f "$RUNNER_TEMP/sa-prod.json"

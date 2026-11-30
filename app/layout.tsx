@@ -71,7 +71,7 @@ export default function RootLayout({
           // Inicialização síncrona do tema antes do render da página (previne FOUC / flash de tema)
           try {
             const savedPrefs = localStorage.getItem('app-preferences');
-            let mode = 'system';
+            let mode = 'auto';
             if (savedPrefs) {
               const parsed = JSON.parse(savedPrefs);
               if (parsed.themeMode) mode = parsed.themeMode;

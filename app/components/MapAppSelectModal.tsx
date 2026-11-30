@@ -50,7 +50,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
             onClick={onClose}
         >
             <div
-                className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800"
+                className="bg-white dark:bg-slate-900 rounded-xl p-6 w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 border border-transparent dark:border-slate-800"
                 onClick={e => e.stopPropagation()}
             >
                 <div className="mb-6 text-center pt-2">
@@ -62,25 +62,6 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                 </div>
 
                 <div className="flex flex-col gap-3 mb-4">
-                    {/* Botão Waze */}
-                    <button
-                        onClick={() => {
-                            if (wazeLink) { const safe = sanitizeUrl(wazeLink); if (safe) window.open(safe, '_blank'); }
-                            onClose();
-                        }}
-                        disabled={!wazeLink}
-                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl transition-all shadow-sm group active:scale-[0.98] border-2 ${wazeLink
-                                ? 'bg-sky-50 hover:bg-sky-100 dark:bg-sky-900/10 dark:hover:bg-sky-900/20 border-sky-100 dark:border-sky-800/30 hover:border-sky-300 dark:hover:border-sky-600'
-                                : 'bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700 opacity-50 cursor-not-allowed'
-                            }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <img src="/icons/waze.svg" alt="Waze" className="w-10 h-10 rounded-xl group-hover:scale-105 transition-transform object-cover" />
-                            <span className="font-extrabold text-sky-600 dark:text-sky-400 tracking-wide text-sm">Waze</span>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-sky-500/60" />
-                    </button>
-
                     {/* Botão Google Maps */}
                     <button
                         onClick={() => {
@@ -88,7 +69,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                             onClose();
                         }}
                         disabled={!googleLink}
-                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl transition-all shadow-sm group active:scale-[0.98] border-2 ${googleLink
+                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl transition-all shadow-sm group active:scale-[0.98] border-2 ${googleLink
                                 ? 'bg-gray-50 hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 border-gray-100 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500'
                                 : 'bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700 opacity-50 cursor-not-allowed'
                             }`}
@@ -99,11 +80,30 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                         </div>
                         <ChevronRight className="w-4 h-4 text-muted/60" />
                     </button>
+
+                    {/* Botão Waze */}
+                    <button
+                        onClick={() => {
+                            if (wazeLink) { const safe = sanitizeUrl(wazeLink); if (safe) window.open(safe, '_blank'); }
+                            onClose();
+                        }}
+                        disabled={!wazeLink}
+                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl transition-all shadow-sm group active:scale-[0.98] border-2 ${wazeLink
+                                ? 'bg-gray-50 hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 border-gray-100 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500'
+                                : 'bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700 opacity-50 cursor-not-allowed'
+                            }`}
+                    >
+                        <div className="flex items-center gap-3">
+                            <img src="/icons/waze.svg" alt="Waze" className="w-10 h-10 rounded-xl group-hover:scale-105 transition-transform object-cover" />
+                            <span className="font-extrabold text-main text-sm">Waze</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-muted/60" />
+                    </button>
                 </div>
 
                 <button
                     onClick={onClose}
-                    className="w-full bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 font-bold py-3.5 rounded-2xl transition-colors text-sm"
+                    className="w-full bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 font-bold py-3.5 rounded-xl transition-colors text-sm"
                 >
                     {t('mapAppModal.cancel')}
                 </button>

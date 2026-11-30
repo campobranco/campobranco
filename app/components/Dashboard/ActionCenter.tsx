@@ -9,7 +9,8 @@ import {
     ArrowRight,
     PenLine,
     AlertTriangle,
-    Hand
+    Hand,
+    MapPin
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/context/I18nContext';
@@ -39,6 +40,13 @@ export interface DoNotVisitAddress {
     markedAt?: any;
 }
 
+export interface ActiveWitnessingCheckIn {
+    id: string;
+    name: string;
+    congregationId?: string;
+    cityId?: string;
+}
+
 interface ActionCenterProps {
     userName: string;
     pendingMapsCount: number;
@@ -47,6 +55,7 @@ interface ActionCenterProps {
     doNotVisitAddresses?: DoNotVisitAddress[];
     cityCompletion?: { cityName: string; percentage: number }; // Mock
     expiringMaps?: { id: string, title: string, daysLeft: number }[];
+    activeWitnessingPoints?: ActiveWitnessingCheckIn[];
     onAssignTerritory?: (territory: IdleTerritory) => void;
     onReviewDoNotVisit?: (address: DoNotVisitAddress) => void;
     limit?: number;
@@ -61,6 +70,7 @@ export default function ActionCenter({
     doNotVisitAddresses = [],
     cityCompletion,
     expiringMaps = [],
+    activeWitnessingPoints = [],
     onAssignTerritory,
     onReviewDoNotVisit,
     limit,
@@ -102,6 +112,32 @@ export default function ActionCenter({
             </div>
         );
     }
+
+    // 0. Permanência ativa em ponto de Testemunho Público
+    activeWitnessingPoints.forEach((point) => {
+        const href = `/witnessing/city?congregationId=${point.congregationId || ''}${point.cityId ? `&cityId=${point.cityId}` : ''}`;
+        items.push(
+            <Link
+                key={`witnessing-active-${point.id}`}
+                href={href}
+                className="bg-emerald-50 dark:bg-emerald-950/20 rounded-lg p-2.5 md:p-5 border border-emerald-200 dark:border-emerald-900/30 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer"
+            >
+                <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
+                    <div className="bg-white dark:bg-emerald-900/40 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-emerald-200 dark:border-emerald-800">
+                        <MapPin className="w-4 h-4 md:w-5 md:h-5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-emerald-950 dark:text-emerald-200 text-xs md:text-base leading-tight">
+                            {t('dashboard.actionCenter.witnessingActiveTitle')}
+                        </h3>
+                        <p className="text-[11px] md:text-sm text-emerald-800 dark:text-emerald-300 mt-0.5 leading-snug">
+                            {t('dashboard.actionCenter.witnessingActiveDesc', { point: point.name })}
+                        </p>
+                    </div>
+                </div>
+            </Link>
+        );
+    });
 
     // 0. Do Not Visit Addresses (Notificação prioritária para Anciãos/Servos/Admin)
     if (doNotVisitAddresses && doNotVisitAddresses.length > 0) {
@@ -195,7 +231,7 @@ export default function ActionCenter({
     // 2. Pending Maps
     if (pendingMapsCount > 0) {
         items.push(
-            <div key="pending-maps" className="bg-green-50 dark:bg-green-900/10 rounded-lg p-2.5 md:p-5 border border-green-100 dark:border-green-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow">
+            <a key="pending-maps" href="/dashboard#meus-cartoes" className="bg-green-50 dark:bg-green-900/10 rounded-lg p-2.5 md:p-5 border border-green-100 dark:border-green-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
                 <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
                     <div className="bg-white dark:bg-green-900/30 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-green-100 dark:border-green-900/20">
                         <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6 text-green-500 dark:text-green-400" />
@@ -218,14 +254,14 @@ export default function ActionCenter({
                             : t('dashboard.actionCenter.pendingMapsPluralDesc', { count: pendingMapsCount })}
                     </p>
                 </div>
-            </div>
+            </a>
         );
     }
 
     // 3. Expiring Maps Notification
     expiringMaps.forEach(map => {
         items.push(
-            <div key={`expire-${map.id}`} className="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-2.5 md:p-5 border border-orange-100 dark:border-orange-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow">
+            <a key={`expire-${map.id}`} href="/dashboard#meus-cartoes" className="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-2.5 md:p-5 border border-orange-100 dark:border-orange-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
                 <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
                     <div className="bg-white dark:bg-orange-900/30 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-orange-100 dark:border-orange-900/20">
                         <AlertCircle className="w-5 h-5 md:w-6 md:h-6 text-orange-500 dark:text-orange-400" />
@@ -248,7 +284,7 @@ export default function ActionCenter({
                             : t('dashboard.actionCenter.expiringDescPlural', { title: map.title, days: map.daysLeft })}
                     </p>
                 </div>
-            </div>
+            </a>
         );
     });
 
@@ -277,9 +313,9 @@ export default function ActionCenter({
                     </p>
                 </div>
                 <div className="pl-9 md:pl-0 w-full md:w-auto mt-1 md:mt-0">
-                    <button className="w-full md:w-auto bg-white dark:bg-surface text-main border border-primary-light dark:border-primary-dark/50 font-bold text-[10px] md:text-xs py-1.5 md:py-3 px-4 md:px-6 rounded-md flex items-center justify-center gap-2 hover:bg-primary-light/50 dark:hover:bg-primary-dark/40 transition-colors shadow-sm whitespace-nowrap">
+                    <Link href="/reports" className="w-full md:w-auto bg-white dark:bg-surface text-main border border-primary-light dark:border-primary-dark/50 font-bold text-[10px] md:text-xs py-1.5 md:py-3 px-4 md:px-6 rounded-md flex items-center justify-center gap-2 hover:bg-primary-light/50 dark:hover:bg-primary-dark/40 transition-colors shadow-sm whitespace-nowrap">
                         {t('dashboard.actionCenter.viewReportBtn')} <ArrowRight className="w-3 h-3 md:w-3.5 md:h-3.5" />
-                    </button>
+                    </Link>
                 </div>
             </div>
         );
@@ -310,7 +346,7 @@ export default function ActionCenter({
                         <div className="flex-1 md:hidden pt-0.5">
                             <h3 className={`font-bold ${titleColor} flex items-center gap-2 text-sm`}>
                                 <MapIcon className="w-3.5 h-3.5" />
-                                {territory.name}{territory.description ? ` • ${territory.description}` : ''}
+                                {territory.name}{(territory.description || (territory as any).notes) ? ` • ${territory.description || (territory as any).notes}` : ''}
                             </h3>
                         </div>
                     </div>
@@ -318,7 +354,7 @@ export default function ActionCenter({
                     <div className="flex-1 -mt-1 md:mt-0 pl-9 md:pl-0">
                         <h3 className={`hidden md:flex font-bold ${titleColor} items-center gap-2 mb-1`}>
                             <MapIcon className="w-4 h-4" />
-                            {territory.name}{territory.description ? ` • ${territory.description}` : ''}
+                            {territory.name}{(territory.description || (territory as any).notes) ? ` • ${territory.description || (territory as any).notes}` : ''}
                         </h3>
                         {/* Mobile Title Replacement for Desktop Context */}
                         <p className={`md:hidden text-[9px] font-bold uppercase tracking-wider opacity-60 mb-0.5 ${titleColor}`}>

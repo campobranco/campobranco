@@ -29,7 +29,10 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
+import { CheckCircle2 } from 'lucide-react';
 import VisitReportModal from '@/app/components/VisitReportModal';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
+import DropDownItem from '@/app/components/DropDownItem';
 import VisitHistoryModal from '@/app/components/VisitHistoryModal';
 import LoginRequestModal from '@/app/components/LoginRequestModal';
 import AccessDeniedModal from '@/app/components/AccessDeniedModal';
@@ -276,13 +279,6 @@ function SharedPreviewContent() {
         fetchData();
     }, [fetchData]);
 
-    // Close dropdown when complying with effect
-    useEffect(() => {
-        const handleClickOutside = () => setActiveDropdownId(null);
-        document.addEventListener('click', handleClickOutside);
-        return () => document.removeEventListener('click', handleClickOutside);
-    }, []);
-
     const handleSaveVisit = async (data: any) => {
         if (!selectedAddressForReport || !shareId) return;
 
@@ -428,13 +424,8 @@ function SharedPreviewContent() {
 
             // For territory (addresses):
             e.preventDefault(); // Stop default navigation (if any)
-
-            if (user) {
-                setSelectedAddressForReport(item);
-            } else {
-                setLoginRequestMessage(undefined);
-                setShowLoginRequest(true);
-            }
+            e.stopPropagation();
+            setActiveDropdownId(item.id);
         };
 
         const handleHistoryClick = (e: React.MouseEvent, itemId: string) => {
@@ -607,47 +598,53 @@ function SharedPreviewContent() {
 
                         {/* 3. Actions Section */}
                         {type === 'territory' && (
-                            <div className="relative">
-                                <button
-                                    onClick={(e) => toggleDropdown(e, item.id)}
-                                    className={`p-2 rounded-full transition-colors ${activeDropdownId === item.id ? 'bg-primary-light/50 dark:bg-primary-dark/30 text-primary-dark dark:text-primary-light' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-                                >
-                                    <MoreVertical className="w-5 h-5" />
-                                </button>
-
-                                {activeDropdownId === item.id && (
-                                    <div className="absolute right-0 top-10 bg-surface rounded-xl shadow-xl border border-surface-border p-1 z-20 min-w-[160px] animate-in fade-in zoom-in-95 duration-200">
-
-                                        {/* Dropdown Options */}
-                                        {Boolean(
-                                            (item.googleMapsLink && item.googleMapsLink.trim() !== '' && item.googleMapsLink !== 'undefined') ||
-                                            (item.wazeLink && item.wazeLink.trim() !== '' && item.wazeLink !== 'undefined') ||
-                                            (item.lat && item.lng) ||
-                                            (item.street && item.street.trim() !== '')
-                                        ) && (
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleOpenMap(item);
-                                                    setActiveDropdownId(null);
-                                                }}
-                                                className="flex items-center gap-2 px-3 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg transition-colors w-full text-left"
-                                            >
-                                                <Navigation className="w-4 h-4" />
-                                                Ir para
-                                            </button>
-                                        )}
-
-                                        <button
-                                            onClick={(e) => handleHistoryClick(e, item.id)}
-                                            className="flex items-center gap-2 px-3 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 hover:text-purple-600 dark:hover:text-purple-400 rounded-lg transition-colors w-full text-left"
-                                        >
-                                            <HistoryIcon className="w-4 h-4" />
-                                            Abrir Histórico
-                                        </button>
-                                    </div>
+                            <ActionSheetModal
+                                isOpen={activeDropdownId === item.id}
+                                onClose={() => setActiveDropdownId(null)}
+                                title={item.street || item.name || 'Opções'}
+                            >
+                                {Boolean(
+                                    (item.googleMapsLink && item.googleMapsLink.trim() !== '' && item.googleMapsLink !== 'undefined') ||
+                                    (item.wazeLink && item.wazeLink.trim() !== '' && item.wazeLink !== 'undefined') ||
+                                    (item.lat && item.lng) ||
+                                    (item.street && item.street.trim() !== '')
+                                ) && (
+                                    <DropDownItem
+                                        size="lg"
+                                        icon={Navigation}
+                                        label="Ir para"
+                                        variant="primary"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleOpenMap(item);
+                                            setActiveDropdownId(null);
+                                        }}
+                                    />
                                 )}
-                            </div>
+                                <DropDownItem
+                                    size="lg"
+                                    icon={CheckCircle2}
+                                    label="Registrar Visita"
+                                    variant="success"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveDropdownId(null);
+                                        if (user) {
+                                            setSelectedAddressForReport(item);
+                                        } else {
+                                            setLoginRequestMessage(undefined);
+                                            setShowLoginRequest(true);
+                                        }
+                                    }}
+                                />
+                                <DropDownItem
+                                    size="lg"
+                                    icon={HistoryIcon}
+                                    label="Ver Histórico"
+                                    variant="indigo"
+                                    onClick={(e) => handleHistoryClick(e, item.id)}
+                                />
+                            </ActionSheetModal>
                         )}
 
                         {/* Arrow for City */}
@@ -666,7 +663,7 @@ function SharedPreviewContent() {
     return (
         <div className="bg-background min-h-screen font-sans pb-10 text-main">
             {/* Header */}
-            <header className="px-6 py-6 bg-surface border-b border-surface-border flex items-center gap-4 sticky top-0 z-20">
+            <header className="px-6 py-6 bg-surface border-b border-surface-border flex items-center gap-4">
                 <button onClick={() => window.history.back()} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
                     <ArrowLeft className="w-5 h-5 text-muted hover:text-main" />
                 </button>
@@ -720,7 +717,7 @@ function SharedPreviewContent() {
 
             {/* Map View for Territory */}
             {type === 'territory' && items.length > 0 && (
-                <div className="h-[40vh] w-full relative border-t border-surface-border mt-4">
+                <div className="aspect-square w-full max-h-[520px] relative border-t border-surface-border mt-4">
                     <MapView
                         center={cityMapCenter || undefined}
                         isTraditional={isTraditional}

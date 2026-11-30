@@ -359,14 +359,14 @@ export default function ReportsPage() {
 
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main">
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex items-center justify-between shadow-sm">
-                <div className="flex items-center gap-3">
-                    <div className="bg-purple-600 p-2 rounded-lg text-white shadow-lg shadow-purple-500/20">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-3 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2 shadow-sm">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div className="bg-purple-600 p-2 rounded-lg text-white shadow-lg shadow-purple-500/20 shrink-0">
                         <BarChart3 className="w-5 h-5" />
                     </div>
-                    <div>
-                        <h1 className="font-bold text-lg text-main tracking-tight leading-tight">{t('reports.title')}</h1>
-                        <p className="text-[10px] text-muted font-bold uppercase tracking-widest">{t('reports.subtitle')}</p>
+                    <div className="min-w-0">
+                        <h1 className="font-bold text-lg text-main tracking-tight leading-tight truncate">{t('reports.title')}</h1>
+                        <p className="hidden sm:block text-[10px] text-muted font-bold uppercase tracking-widest">{t('reports.subtitle')}</p>
                     </div>
                 </div>
 
@@ -393,7 +393,7 @@ export default function ReportsPage() {
 
 
 
-            <main className="max-w-4xl mx-auto p-6 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <main className="max-w-4xl mx-auto px-3 py-4 sm:p-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 {error && (
                     <div className={`border p-4 rounded-lg flex items-start gap-3 animate-in zoom-in-95 ${error.includes('building') ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'}`}>
                         {error.includes('building') ? (
@@ -434,9 +434,9 @@ export default function ReportsPage() {
                 ) : (
                     <>
                         {/* KPI Cards Row */}
-                        <div className="grid grid-cols-3 gap-4 mb-2">
+                        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-2">
                             {/* Card 1: Total Maps */}
-                            <div className="bg-surface p-4 sm:p-5 rounded-lg shadow-sm border border-surface-border flex flex-col items-center">
+                            <div className="bg-surface p-3 sm:p-5 rounded-lg shadow-sm border border-surface-border flex flex-col items-center">
                                 <div className="flex items-center gap-2 mb-3 text-primary dark:text-primary-light font-bold">
                                     <MapIcon className="w-5 h-5" />
                                 </div>
@@ -445,7 +445,7 @@ export default function ReportsPage() {
                             </div>
 
                             {/* Card 2: Coverage */}
-                            <div className="bg-surface p-4 sm:p-5 rounded-lg shadow-sm border border-surface-border flex flex-col items-center">
+                            <div className="bg-surface p-3 sm:p-5 rounded-lg shadow-sm border border-surface-border flex flex-col items-center">
                                 <div className="flex items-center gap-2 mb-3 text-primary dark:text-primary-light">
                                     <TrendingUp className="w-5 h-5" />
                                 </div>
@@ -454,7 +454,7 @@ export default function ReportsPage() {
                             </div>
 
                             {/* Card 3: Rotation (Alert if high) */}
-                            <div className={`p-4 sm:p-5 rounded-lg shadow-sm border flex flex-col items-center ${kpis.avgRotationDays > 120 ? 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/30' : 'bg-surface border-surface-border'}`}>
+                            <div className={`p-3 sm:p-5 rounded-lg shadow-sm border flex flex-col items-center ${kpis.avgRotationDays > 120 ? 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/30' : 'bg-surface border-surface-border'}`}>
                                 <div className={`flex items-center gap-2 mb-3 ${kpis.avgRotationDays > 120 ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                     <Clock className="w-5 h-5" />
                                     {kpis.avgRotationDays > 120 && <AlertTriangle className="w-4 h-4" />}
@@ -467,13 +467,13 @@ export default function ReportsPage() {
                         </div>
 
                         {/* Visits by Period */}
-                        <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border mb-6">
+                        <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border mb-4 sm:mb-6">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="font-bold text-main">{t('reports.visitsByPeriod')}</h2>
                                 <Clock className="w-5 h-5 text-muted" />
                             </div>
-                            <div className="grid grid-cols-3 gap-3">
-                                <div className="bg-orange-500/5 dark:bg-orange-500/10 p-4 rounded-lg border border-surface-border flex flex-col items-center">
+                            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                                <div className="bg-orange-500/5 dark:bg-orange-500/10 p-2.5 sm:p-4 rounded-lg border border-surface-border flex flex-col items-center">
                                     <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-1">{t('reports.morning')}</span>
                                     <span className="text-2xl font-black text-orange-500">{visitPeriods.morning.total}</span>
                                     <div className="flex items-center gap-1 mt-1">
@@ -513,10 +513,10 @@ export default function ReportsPage() {
                         </div>
 
                         {/* Chart Section */}
-                        <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border">
-                            <div className="flex items-center justify-between mb-6">
-                                <h2 className="font-bold text-main">{t('reports.workHistory')}</h2>
-                                <span className="text-xs font-bold text-muted bg-surface-border text-primary dark:text-primary-light px-2 py-1 rounded-full">
+                        <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border">
+                            <div className="flex items-center justify-between gap-2 mb-6">
+                                <h2 className="text-sm sm:text-base font-bold text-main leading-tight">{t('reports.workHistory')}</h2>
+                                <span className="text-[10px] sm:text-xs font-bold text-muted bg-surface-border text-primary dark:text-primary-light px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
                                     {t('reports.serviceYear', { year: getServiceYearLabel(selectedServiceYear) })}
                                 </span>
                             </div>
@@ -639,7 +639,7 @@ export default function ReportsPage() {
                             <div>
                                 <h2 className="font-bold text-main text-lg mb-4 px-1">{t('reports.recordsTitle')}</h2>
                                 <div className="flex flex-col gap-4">
-                                    <Link prefetch={false} href="/reports/registry" className="block bg-surface p-6 rounded-lg shadow-sm border border-surface-border hover:border-primary-light dark:hover:border-primary-dark transition-all group">
+                                    <Link prefetch={false} href="/reports/registry" className="block bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border hover:border-primary-light dark:hover:border-primary-dark transition-all group">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 bg-primary-light/50 rounded-lg text-primary dark:bg-primary-dark/30 dark:text-primary-light group-hover:scale-110 transition-transform">
@@ -656,7 +656,7 @@ export default function ReportsPage() {
                                         </div>
                                     </Link>
 
-                                    <Link prefetch={false} href="/map-card" className="block bg-surface p-6 rounded-lg shadow-sm border border-surface-border hover:border-primary-light dark:hover:border-primary-dark transition-all group">
+                                    <Link prefetch={false} href="/map-card" className="block bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border hover:border-primary-light dark:hover:border-primary-dark transition-all group">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500 dark:bg-amber-500/20 dark:text-amber-400 group-hover:scale-110 transition-transform">

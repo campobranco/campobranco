@@ -51,10 +51,11 @@ import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
 import { useRouter } from 'next/navigation';
 import Link from "next/link";
 import BottomNav from "@/app/components/BottomNav";
-import ActionCenter, { DoNotVisitAddress } from "@/app/components/Dashboard/ActionCenter";
+import ActionCenter, { DoNotVisitAddress, ActiveWitnessingCheckIn } from "@/app/components/Dashboard/ActionCenter";
 import VisitsHistory from "@/app/components/Dashboard/VisitsHistory";
 import ConfirmationModal from "@/app/components/ConfirmationModal";
 import DropDownItem from "@/app/components/DropDownItem";
+import ActionSheetModal from "@/app/components/ActionSheetModal";
 import { ActionCenterSkeleton, DashboardSkeleton, Skeleton } from "@/app/components/Skeleton";
 import { useTranslation } from "@/app/context/I18nContext";
 
@@ -82,6 +83,7 @@ export default function DashboardPage() {
         cities: 0,
         maps: 0,
         addresses: 0,
+        residents: 0,
         visits: 0,
         revisits: 0,
         pubs: 0,
@@ -92,6 +94,7 @@ export default function DashboardPage() {
     const [pendingMapsCount, setPendingMapsCount] = useState(0);
     const [idleTerritories, setIdleTerritories] = useState<any[]>([]);
     const [doNotVisitAddresses, setDoNotVisitAddresses] = useState<DoNotVisitAddress[]>([]);
+    const [activeWitnessingPoints, setActiveWitnessingPoints] = useState<ActiveWitnessingCheckIn[]>([]);
     const [cityCompletion, setCityCompletion] = useState<{ cityName: string; percentage: number } | undefined>();
     const [expiringMaps, setExpiringMaps] = useState<{ id: string, title: string, daysLeft: number }[]>([]);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -102,7 +105,7 @@ export default function DashboardPage() {
         variant: 'danger' | 'warning';
     } | null>(null);
 
-    const totalNotifications = pendingMapsCount + expiringMaps.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0) + (cityCompletion && cityCompletion.percentage === 100 ? 1 : 0) + (!congregationId ? 1 : 0);
+    const totalNotifications = pendingMapsCount + expiringMaps.length + activeWitnessingPoints.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0) + (cityCompletion && cityCompletion.percentage === 100 ? 1 : 0) + (!congregationId ? 1 : 0);
 
     useEffect(() => {
         if (!loading && !user) {
@@ -204,12 +207,18 @@ export default function DashboardPage() {
     }, [openMenuId]);
 
     const roleLabel = role === 'ADMIN' ? 'ADMIN' :
-        role === 'ANCIAO' ? 'Superintendente de Serviço' :
-            role === 'SERVO' ? 'Servo de Territórios' :
-                'Publicador';
+        role === 'SC' ? t('settings.admin.roleBadges.SC') :
+            role === 'ANCIAO' ? 'Superintendente de Serviço' :
+                role === 'SERVO' ? 'Servo de Territórios' :
+                    'Publicador';
 
     const fetchSharedHistory = useCallback(async () => {
         if (!congregationId && role !== 'ADMIN') return;
+        if (!isElder && !isServant && role !== 'ADMIN') {
+            setSharedHistory([]);
+            setHistoryLoading(false);
+            return;
+        }
         setHistoryLoading(true);
         try {
             const listsRef = collection(db, 'shared_lists');
@@ -262,15 +271,38 @@ export default function DashboardPage() {
     }, [congregationId, role, isElder, isServant, user, profileName]);
 
     useEffect(() => {
-        if (!congregationId && role !== 'ADMIN') return;
+        if (!congregationId && role !== 'ADMIN') {
+            setStatsLoading(false);
+            return;
+        }
         const fetchStats = async () => {
             setStatsLoading(true);
             try {
                 const targetCong = congregationId;
+                const pointsRef = collection(db, 'witnessing_points');
+                const qPoints = targetCong ? query(pointsRef, where('congregationId', '==', targetCong)) : query(pointsRef, limit(100));
+
+                if (!isElder && !isServant && role !== 'ADMIN') {
+                    const pointsSnap = await getDocs(qPoints);
+                    const currentUserName = profileName || user?.displayName || '';
+                    const activePoints: ActiveWitnessingCheckIn[] = pointsSnap.docs
+                        .map(d => ({ id: d.id, ...(d.data() as any) }))
+                        .filter(p => Array.isArray(p.activeUsers) && p.activeUsers.some((u: any) =>
+                            u.uid === user?.uid || (!u.uid && currentUserName && u.name === currentUserName)
+                        ))
+                        .map(p => ({
+                            id: p.id,
+                            name: p.name || 'Ponto de Testemunho',
+                            congregationId: p.congregationId || targetCong || undefined,
+                            cityId: p.cityId || undefined
+                        }));
+                    setActiveWitnessingPoints(activePoints);
+                    return;
+                }
+
                 const citiesRef = collection(db, 'cities');
                 const territoriesRef = collection(db, 'territories');
                 const addressesRef = collection(db, 'addresses');
-                const pointsRef = collection(db, 'witnessing_points');
                 const visitsRef = collection(db, 'visits');
                 const historyRef = collection(db, 'shared_lists');
 
@@ -280,7 +312,6 @@ export default function DashboardPage() {
                     ? query(addressesRef, and(where('congregationId', '==', targetCong), where('isActive', '==', true)))
                     : query(addressesRef, where('isActive', '==', true), limit(500));
 
-                const qPoints = targetCong ? query(pointsRef, where('congregationId', '==', targetCong)) : query(pointsRef, limit(100));
                 const qVisits = targetCong ? query(visitsRef, where('congregationId', '==', targetCong)) : query(visitsRef, limit(300));
                 const qHistory = targetCong ? query(historyRef, where('congregationId', '==', targetCong)) : query(historyRef, limit(100));
                 const qDnvAddresses = targetCong
@@ -375,9 +406,34 @@ export default function DashboardPage() {
 
                 setDoNotVisitAddresses(dnvList);
 
+                const currentUserName = profileName || user?.displayName || '';
+                const activePoints: ActiveWitnessingCheckIn[] = pointsSnap.docs
+                    .map(d => ({ id: d.id, ...(d.data() as any) }))
+                    .filter(p => Array.isArray(p.activeUsers) && p.activeUsers.some((u: any) =>
+                        u.uid === user?.uid || (!u.uid && currentUserName && u.name === currentUserName)
+                    ))
+                    .map(p => ({
+                        id: p.id,
+                        name: p.name || 'Ponto de Testemunho',
+                        congregationId: p.congregationId || targetCong || undefined,
+                        cityId: p.cityId || undefined
+                    }));
+                setActiveWitnessingPoints(activePoints);
+
+                const totalResidents = addressesSnap.docs.reduce((sum, docSnap) => {
+                    const d = docSnap.data() as any;
+                    if (typeof d.residentsCount === 'number' && d.residentsCount > 0) {
+                        return sum + d.residentsCount;
+                    }
+                    if (String(d.gender || '').toUpperCase() === 'CASAL') {
+                        return sum + 2;
+                    }
+                    return sum + 1;
+                }, 0);
+
                 setStats({
                     congregations: congregationId ? 1 : 0, cities: citiesData.length, maps: validTerritories.length,
-                    visits: visitsSnap.size, addresses: addressesSnap.size, publicWitnessing: pointsSnap.size,
+                    visits: visitsSnap.size, addresses: addressesSnap.size, residents: totalResidents, publicWitnessing: pointsSnap.size,
                     revisits: 0, pubs: 0, coverage: validTerritories.length > 0 ? Math.floor((coveredCount / validTerritories.length) * 100) : 0
                 });
                 if (coveredCount >= validTerritories.length && validTerritories.length > 0) setCityCompletion({ cityName: "Território Completo", percentage: 100 });
@@ -462,7 +518,7 @@ export default function DashboardPage() {
         const limit = 4;
         const visibleItems = items.slice(0, limit);
         return (
-            <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border">
+            <div id={isMine ? 'meus-cartoes' : undefined} className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border scroll-mt-20">
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-2">
                         <Icon className="w-5 h-5 text-primary" />
@@ -481,23 +537,36 @@ export default function DashboardPage() {
                             </div>
                         ))
                     ) : items.length === 0 ? (
-                        <div className="py-12 text-center border-2 border-dashed border-surface-border rounded-xl bg-background/50">
+                        <div className="py-12 px-6 text-center border-2 border-dashed border-surface-border rounded-xl bg-background/50">
                             <Icon className="w-8 h-8 text-muted/30 mx-auto mb-3" />
-                            <p className="text-xs font-bold text-muted uppercase tracking-widest">{t('dashboard.noCardsFound')}</p>
+                            <p className="text-xs font-bold text-muted uppercase tracking-wider leading-relaxed break-words">{t('dashboard.noCardsFound')}</p>
                         </div>
                     ) : (
                         visibleItems.map((list) => (
                             <div key={list.id} className="p-4 rounded-lg bg-background border border-surface-border hover:border-primary/30 transition-colors group relative">
-                                <div className="flex items-start justify-between mb-2">
-                                    <div className="min-w-0">
-                                        <h4 className="font-bold text-main text-sm truncate">{list.context?.territoryName || list.title || t('dashboard.territoryCardFallback')}</h4>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                    <div className="min-w-0 flex-1">
+                                        <h4 className="font-bold text-main text-sm leading-snug break-words">{list.context?.territoryName || list.title || t('dashboard.territoryCardFallback')}</h4>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <User className="w-3 h-3 text-muted" />
                                             <span className="text-[10px] font-bold text-muted truncate">{list.responsibleName || list.assignedName}</span>
                                         </div>
                                     </div>
                                     <div className="shrink-0 pt-1 flex items-center gap-2">
-                                        {list.status === 'completed' ? <span className="bg-green-100 text-green-700 text-[9px] font-black px-2 py-0.5 rounded-lg uppercase">{t('dashboard.statusCompleted')}</span> : <span className="bg-primary/20 text-primary text-[9px] font-black px-2 py-0.5 rounded-lg uppercase">{t('dashboard.statusActive')}</span>}
+                                        {(() => {
+                                            const pct = list.status === 'completed'
+                                                ? 100
+                                                : typeof list.progress === 'number'
+                                                    ? Math.min(100, Math.max(0, Math.round(list.progress)))
+                                                    : (Array.isArray(list.items) && list.items.length > 0)
+                                                        ? Math.round((list.items.filter((i: any) => i.visitStatus && i.visitStatus !== 'none').length / list.items.length) * 100)
+                                                        : 0;
+                                            return (
+                                                <span className={`${pct === 100 ? 'bg-green-100 text-green-700' : 'bg-primary/20 text-primary'} text-[9px] font-black px-2 py-0.5 rounded-lg uppercase whitespace-nowrap`}>
+                                                    {pct}%
+                                                </span>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                                 <div className="flex items-center justify-between pt-2 border-t border-surface-border">
@@ -517,39 +586,42 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="relative">
                                         <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === list.id ? null : list.id); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
-                                        {openMenuId === list.id && (
-                                            <>
-                                                <div className="fixed inset-0 z-[199]" onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} />
-                                                <div className="absolute right-0 top-full mt-1 w-52 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-[200] animate-in fade-in zoom-in-95 duration-200">
-                                                    <DropDownItem 
-                                                        icon={ExternalLink} 
-                                                        label={t('dashboard.open')} 
-                                                        variant="primary" 
-                                                        onClick={() => { router.push(`/share?id=${list.id}`); setOpenMenuId(null); }} 
-                                                    />
-                                                    <DropDownItem 
-                                                        icon={Copy} 
-                                                        label={t('dashboard.copyLink')} 
-                                                        variant="neutral" 
-                                                        onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }} 
-                                                    />
-                                                    {(isElder || isServant || role === 'ADMIN') && (
-                                                        <DropDownItem 
-                                                            icon={UserMinus} 
-                                                            label={t('dashboard.removeResponsible')} 
-                                                            variant="orange" 
-                                                            onClick={() => { setConfirmModal({ title: t('dashboard.removeConfirmTitle'), message: t('dashboard.removeConfirmMessage'), variant: 'warning', onConfirm: () => handleRemoveResponsible(list.id) }); setOpenMenuId(null); }} 
-                                                        />
-                                                    )}
-                                                    <DropDownItem 
-                                                        icon={Trash2} 
-                                                        label={t('dashboard.deleteCard')} 
-                                                        variant="danger" 
-                                                        onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }} 
-                                                    />
-                                                </div>
-                                            </>
-                                        )}
+                                        <ActionSheetModal
+                                            isOpen={openMenuId === list.id}
+                                            onClose={() => setOpenMenuId(null)}
+                                            title={list.title || list.territoryName || t('dashboard.myCards')}
+                                        >
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={ExternalLink}
+                                                label={t('dashboard.open')}
+                                                variant="primary"
+                                                onClick={() => { router.push(`/share?id=${list.id}`); setOpenMenuId(null); }}
+                                            />
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Copy}
+                                                label={t('dashboard.copyLink')}
+                                                variant="neutral"
+                                                onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
+                                            />
+                                            {(isElder || isServant || role === 'ADMIN') && (
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={UserMinus}
+                                                    label={t('dashboard.removeResponsible')}
+                                                    variant="orange"
+                                                    onClick={() => { setConfirmModal({ title: t('dashboard.removeConfirmTitle'), message: t('dashboard.removeConfirmMessage'), variant: 'warning', onConfirm: () => handleRemoveResponsible(list.id) }); setOpenMenuId(null); }}
+                                                />
+                                            )}
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Trash2}
+                                                label={t('dashboard.deleteCard')}
+                                                variant="danger"
+                                                onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }}
+                                            />
+                                        </ActionSheetModal>
                                     </div>
                                 </div>
                             </div>
@@ -575,12 +647,6 @@ export default function DashboardPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                    <span 
-                        className={`px-2.5 py-1 text-[10px] font-bold rounded-full uppercase flex items-center gap-1.5 shrink-0 ${isElder ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : isServant ? 'bg-primary-light text-primary dark:bg-primary-dark/40' : 'bg-surface-border text-muted'}`}
-                    >
-                        <Shield className="w-3 h-3 shrink-0" />
-                        <span>{roleLabel}</span>
-                    </span>
                     <Link href="/notifications" className="relative p-1.5 text-muted hover:text-primary transition-colors shrink-0">
                         <Bell className="w-5 h-5" />
                         {totalNotifications > 0 && <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center border-2 border-surface">{totalNotifications}</span>}
@@ -588,12 +654,12 @@ export default function DashboardPage() {
                 </div>
             </header>
 
-            <main className="px-6 py-6 max-w-xl mx-auto space-y-10">
+            <main className="px-3 sm:px-6 py-4 sm:py-6 max-w-xl mx-auto space-y-10">
                 <div>
                     <h1 className="text-2xl font-bold text-main tracking-tight">
                         {t('dashboard.greeting', { name: (profileName || user?.displayName || user?.email)?.split(' ')[0] || t('dashboard.brotherFallback') })}
                     </h1>
-                    {congregationName ? (
+                    {congregationId && congregationName ? (
                         <div className="flex items-center gap-1.5 text-sm font-semibold text-primary mt-0.5">
                             <Building2 className="w-4 h-4 shrink-0" />
                             <span>{congregationName}</span>
@@ -602,7 +668,11 @@ export default function DashboardPage() {
                         <p className="text-muted text-sm mt-0.5">
                             {t('dashboard.globalModeHint')}
                         </p>
-                    ) : null}
+                    ) : (
+                        <p className="text-muted text-sm mt-0.5">
+                            {t('dashboard.noCongregationLinked')}
+                        </p>
+                    )}
                 </div>
 
                 {role === 'ADMIN' && !congregationId && (
@@ -631,35 +701,34 @@ export default function DashboardPage() {
 
                 <section className="space-y-6">
                     <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-primary rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.ministrySection')}</h2></div>
-                    {(isElder || isServant || role === 'ADMIN') && (
-                        statsLoading || assignmentsLoading ? (
-                            <ActionCenterSkeleton cards={2} showViewAll={true} />
-                        ) : (
-                            <ActionCenter
-                                userName={profileName || user?.displayName || user?.email || 'Publicador'}
-                                pendingMapsCount={pendingMapsCount}
-                                hasPendingAnnotation={false}
-                                noCongregation={!congregationId}
-                                doNotVisitAddresses={doNotVisitAddresses}
-                                idleTerritories={idleTerritories}
-                                cityCompletion={cityCompletion}
-                                expiringMaps={expiringMaps}
-                                onAssignTerritory={(t) => router.push(`/share-setup?ids=${t.id}&returnUrl=/dashboard`)}
-                                onReviewDoNotVisit={(addr) => {
-                                    if (addr.territoryId) {
-                                        const params = new URLSearchParams();
-                                        if (addr.congregationId) params.set('congregationId', addr.congregationId);
-                                        if (addr.cityId) params.set('cityId', addr.cityId);
-                                        params.set('territoryId', addr.territoryId);
-                                        params.set('highlight', addr.id);
-                                        router.push(`/my-maps/address?${params.toString()}`);
-                                    } else {
-                                        router.push('/my-maps');
-                                    }
-                                }}
-                                limit={4}
-                            />
-                        )
+                    {statsLoading || assignmentsLoading ? (
+                        <ActionCenterSkeleton cards={2} showViewAll={true} />
+                    ) : (
+                        <ActionCenter
+                            userName={profileName || user?.displayName || user?.email || 'Publicador'}
+                            pendingMapsCount={pendingMapsCount}
+                            hasPendingAnnotation={false}
+                            noCongregation={!congregationId}
+                            doNotVisitAddresses={(isElder || isServant || role === 'ADMIN') ? doNotVisitAddresses : []}
+                            idleTerritories={(isElder || isServant || role === 'ADMIN') ? idleTerritories : []}
+                            cityCompletion={(isElder || isServant || role === 'ADMIN') ? cityCompletion : undefined}
+                            expiringMaps={expiringMaps}
+                            activeWitnessingPoints={activeWitnessingPoints}
+                            onAssignTerritory={(t) => router.push(`/share-setup?ids=${t.id}&returnUrl=/dashboard`)}
+                            onReviewDoNotVisit={(addr) => {
+                                if (addr.territoryId) {
+                                    const params = new URLSearchParams();
+                                    if (addr.congregationId) params.set('congregationId', addr.congregationId);
+                                    if (addr.cityId) params.set('cityId', addr.cityId);
+                                    params.set('territoryId', addr.territoryId);
+                                    params.set('highlight', addr.id);
+                                    router.push(`/my-maps/address?${params.toString()}`);
+                                } else {
+                                    router.push('/my-maps');
+                                }
+                            }}
+                            limit={4}
+                        />
                     )}
                     <SharedHistoryListComponent title={t('dashboard.myCards')} items={myAssignments} icon={User} isLoading={assignmentsLoading} isMine={true} />
                     <VisitsHistory scope="mine" />
@@ -688,6 +757,12 @@ export default function DashboardPage() {
                             </div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statMaps')}</p><p className="text-2xl font-bold text-main">{stats.maps}</p></div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statAddresses')}</p><p className="text-2xl font-bold text-main">{stats.addresses}</p></div>
+                            {(congregationType === 'SIGN_LANGUAGE' || congregationType === 'FOREIGN_LANGUAGE') && (
+                                <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border">
+                                    <p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statResidents')}</p>
+                                    <p className="text-2xl font-bold text-main">{stats.residents}</p>
+                                </div>
+                            )}
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statVisits')}</p><p className="text-2xl font-bold text-main">{stats.visits}</p></div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statCoverage')}</p><p className="text-2xl font-bold text-main">{stats.coverage}%</p></div>
                         </div>

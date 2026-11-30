@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import DropDownItem from "@/app/components/DropDownItem";
+import ActionSheetModal from "@/app/components/ActionSheetModal";
 
 function CardsContent() {
     const searchParams = useSearchParams();
@@ -502,58 +503,65 @@ function CardsContent() {
                                             </button>
                                         )}
 
-                                        {openMenuId === list.id && (
-                                            <div className="absolute right-0 top-8 w-52 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right">
-                                                <DropDownItem 
-                                                    icon={ExternalLink} 
-                                                    label="Abrir Link" 
-                                                    variant="primary" 
-                                                    onClick={() => { handleOpenLink(list.id); setOpenMenuId(null); }} 
-                                                />
-                                                <DropDownItem 
-                                                    icon={Copy} 
-                                                    label="Copiar Link" 
-                                                    variant="neutral" 
-                                                    onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }} 
-                                                />
-                                                <DropDownItem 
-                                                    icon={Share2} 
-                                                    label="Enviar Link" 
-                                                    variant="neutral" 
-                                                    onClick={() => { handleShareLink(list.id, list.title); setOpenMenuId(null); }} 
-                                                />
-                                                {(isElder || isServant || role === 'ADMIN') && (
-                                                    <DropDownItem 
-                                                        icon={UserMinus} 
-                                                        label="Remover Responsável" 
-                                                        variant="orange" 
-                                                        onClick={() => {
-                                                            setConfirmModal({
-                                                                title: 'Remover Responsável?',
-                                                                message: 'Tem certeza que deseja remover o responsável?',
-                                                                variant: 'warning',
-                                                                onConfirm: () => handleRemoveResponsible(list.id)
-                                                            });
-                                                            setOpenMenuId(null);
-                                                        }} 
-                                                    />
-                                                )}
-                                                <DropDownItem 
-                                                    icon={Trash2} 
-                                                    label="Excluir" 
-                                                    variant="danger" 
+                                        <ActionSheetModal
+                                            isOpen={openMenuId === list.id}
+                                            onClose={() => setOpenMenuId(null)}
+                                            title={list.title || list.territoryName || 'Cartão'}
+                                        >
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={ExternalLink}
+                                                label="Abrir Link"
+                                                variant="primary"
+                                                onClick={() => { handleOpenLink(list.id); setOpenMenuId(null); }}
+                                            />
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Copy}
+                                                label="Copiar Link"
+                                                variant="neutral"
+                                                onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
+                                            />
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Share2}
+                                                label="Enviar Link"
+                                                variant="neutral"
+                                                onClick={() => { handleShareLink(list.id, list.title); setOpenMenuId(null); }}
+                                            />
+                                            {(isElder || isServant || role === 'ADMIN') && (
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={UserMinus}
+                                                    label="Remover Responsável"
+                                                    variant="orange"
                                                     onClick={() => {
                                                         setConfirmModal({
-                                                            title: 'Excluir Cartão?',
-                                                            message: 'Tem certeza que deseja excluir? O link deixará de funcionar.',
-                                                            variant: 'danger',
-                                                            onConfirm: () => handleDeleteShare(list.id)
+                                                            title: 'Remover Responsável?',
+                                                            message: 'Tem certeza que deseja remover o responsável?',
+                                                            variant: 'warning',
+                                                            onConfirm: () => handleRemoveResponsible(list.id)
                                                         });
                                                         setOpenMenuId(null);
-                                                    }} 
+                                                    }}
                                                 />
-                                            </div>
-                                        )}
+                                            )}
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Trash2}
+                                                label="Excluir"
+                                                variant="danger"
+                                                onClick={() => {
+                                                    setConfirmModal({
+                                                        title: 'Excluir Cartão?',
+                                                        message: 'Tem certeza que deseja excluir? O link deixará de funcionar.',
+                                                        variant: 'danger',
+                                                        onConfirm: () => handleDeleteShare(list.id)
+                                                    });
+                                                    setOpenMenuId(null);
+                                                }}
+                                            />
+                                        </ActionSheetModal>
                                     </div>
                                 </div>
                             </div>

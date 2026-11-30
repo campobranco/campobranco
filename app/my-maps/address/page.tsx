@@ -7,7 +7,7 @@ import {
     Loader2, ArrowLeft, Home, GripVertical, MoreVertical,
     X, CheckCircle, MousePointer2, History as HistoryIcon,
     FileText,
-    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Map as MapIcon, Plus, User
+    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Map as MapIcon, Plus, User, Users
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -83,6 +83,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import CSVActionButtons from '@/app/components/CSVActionButtons';
 import AddressActionsMenu from '@/app/components/AddressActionsMenu';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 
 interface Address {
     id: string;
@@ -1017,7 +1018,7 @@ function AddressListContent() {
                         handleEditAddress(addr);
                     }
                 }}
-                className={`group bg-surface rounded-md p-4 border border-surface-border shadow-md hover:shadow-md transition-all ${(isSelectionMode || canEditMaps || isElder || isServant) ? 'cursor-pointer' : ''} 
+                className={`group bg-surface rounded-md p-2.5 sm:p-4 border border-surface-border shadow-md hover:shadow-md transition-all ${(isSelectionMode || canEditMaps || isElder || isServant) ? 'cursor-pointer' : ''} 
                     ${isHighlighted ? 'ring-4 ring-red-500/80 ring-offset-2 animate-pulse shadow-xl' : ''}
                     ${(addr.visitStatus === 'moved') ? 'bg-blue-50/30 dark:bg-blue-950/20' :
                         (addr.visitStatus === 'doNotVisit') ? 'bg-red-50/30 dark:bg-red-950/20' :
@@ -1027,15 +1028,15 @@ function AddressListContent() {
                     ${draggedId === addr.id ? 'opacity-20 transition-none scale-95' : ''} 
                     ${openMenuId === addr.id ? 'relative z-20 ring-1 ring-primary-100 dark:ring-primary-900' : ''}`}
             >
-                <div className="flex items-center gap-3">
-                    <div className={`flex items-center gap-3 flex-1 min-w-0 ${active === false ? 'opacity-60 grayscale' : ''}`}>
+                <div className="flex items-center gap-2 sm:gap-3">
+                    <div className={`flex items-center gap-2 sm:gap-3 flex-1 min-w-0 ${active === false ? 'opacity-60 grayscale' : ''}`}>
                         {/* Drag Handle */}
                         {!isSelectionMode && (
                             <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="cursor-grab active:cursor-grabbing text-muted hover:text-primary-500 transition-colors"
+                                className="cursor-grab active:cursor-grabbing text-muted hover:text-primary-500 transition-colors shrink-0"
                             >
-                                <GripVertical className="w-5 h-5" />
+                                <GripVertical className="w-4 h-4" />
                             </div>
                         )}
 
@@ -1059,30 +1060,6 @@ function AddressListContent() {
                                 lastVisitFormatted = `Última visita: ${lvDate.toLocaleDateString()}`;
                             }
 
-                            // Mudou-se Highlight - Blue Home Icon
-                            if (addr.visitStatus === 'moved') {
-                                return (
-                                    <div
-                                        title="Morador Mudou-se"
-                                        className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-sm border bg-blue-500 text-white border-blue-600 transition-colors"
-                                    >
-                                        <Home className="w-6 h-6" />
-                                    </div>
-                                );
-                            }
-
-                            // Não Visitar Highlight - Red Hand Icon
-                            if (addr.visitStatus === 'doNotVisit') {
-                                return (
-                                    <div
-                                        title="Não Visitar"
-                                        className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-sm border bg-red-500 text-white border-red-600 transition-colors opacity-50"
-                                    >
-                                        <Hand className="w-6 h-6" />
-                                    </div>
-                                );
-                            }
-
                             // Gender Mode (Sign Language / Foreign)
                             if (!isTraditional && addr.gender) {
                                 let badgeStyles = "bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700";
@@ -1097,7 +1074,7 @@ function AddressListContent() {
                                 return (
                                     <div
                                         title={lastVisitFormatted}
-                                        className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-sm border transition-colors ${badgeStyles}`}
+                                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm border transition-colors ${badgeStyles}`}
                                     >
                                         {addr.gender === 'CASAL' ? (
                                             <div className="flex -space-x-1.5">
@@ -1123,15 +1100,15 @@ function AddressListContent() {
                             return (
                                 <div
                                     title={lastVisitFormatted}
-                                    className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 shadow-sm border transition-colors ${defaultStyles}`}
+                                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 shadow-sm border transition-colors ${defaultStyles}`}
                                 >
-                                    <span className="text-sm font-bold">{index + 1}</span>
+                                    <span className="text-xs sm:text-sm font-bold">{index + 1}</span>
                                 </div>
                             );
                         })()}
 
                         <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-main text-base truncate">
+                            <h3 className="font-bold text-main text-base leading-snug break-words">
                                 {addr.street}
                             </h3>
 
@@ -1152,24 +1129,12 @@ function AddressListContent() {
                                         <Hand className="w-3 h-3" /> Pediu para não ser visitado
                                     </span>
                                 )}
-                                {!isTraditional && addr.gender && (
-                                    <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase ${
-                                        addr.gender === 'HOMEM' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
-                                        addr.gender === 'MULHER' ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400' :
-                                        'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                                    }`}>
-                                        {addr.gender === 'CASAL' ? (
-                                            <div className="flex -space-x-1">
-                                                <User className="w-2.5 h-2.5 fill-current" />
-                                                <User className="w-2.5 h-2.5 fill-current" />
-                                            </div>
-                                        ) : (
-                                            <User className="w-3 h-3 fill-current" />
-                                        )}
-                                        {addr.gender === 'HOMEM' ? 'Homem' : addr.gender === 'MULHER' ? 'Mulher' : 'Casal'}
-                                    </span>
-                                )}
                             </div>
+                            {addr.lastVisitedAt && (
+                                <p className="mt-1 text-[10px] font-medium text-muted">
+                                    Última visita: {new Date(addr.lastVisitedAt).toLocaleDateString()}
+                                </p>
+                            )}
 
                             {addr.observations && (
                                 <div className="flex items-center gap-1 mt-1 text-xs text-muted">
@@ -1177,36 +1142,37 @@ function AddressListContent() {
                                     <p className="truncate">{addr.observations}</p>
                                 </div>
                             )}
+                            {addr.isActive !== false && addr.visitStatus === 'doNotVisit' && (isElder || isServant) && (
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setConfirmModal({
+                                            isOpen: true,
+                                            title: "Pedido de Não Visitar",
+                                            message: "Este morador solicitou não ser visitado. O que deseja fazer?",
+                                            variant: 'danger',
+                                            confirmText: "Inativar Endereço",
+                                            cancelText: "Remover Marcação",
+                                            onConfirm: () => {
+                                                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                                                handleApproveDNV(addr);
+                                            },
+                                            onCancel: () => {
+                                                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                                                handleRemoveDNVMark(addr);
+                                            }
+                                        });
+                                    }}
+                                    className="mt-2 inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-2.5 py-1.5 rounded-full shadow-sm transition-colors"
+                                >
+                                    <Hand className="w-3 h-3 shrink-0" />
+                                    <span>Gerenciar Solicitação</span>
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                    <div onClick={(e) => e.stopPropagation()} className="relative flex items-center gap-2">
-                        {addr.isActive !== false && addr.visitStatus === 'doNotVisit' && (isElder || isServant) && (
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setConfirmModal({
-                                        isOpen: true,
-                                        title: "Pedido de Não Visitar",
-                                        message: "Este morador solicitou não ser visitado. O que deseja fazer?",
-                                        variant: 'danger',
-                                        confirmText: "Inativar Endereço",
-                                        cancelText: "Remover Marcação",
-                                        onConfirm: () => {
-                                            setConfirmModal(prev => ({ ...prev, isOpen: false }));
-                                            handleApproveDNV(addr);
-                                        },
-                                        onCancel: () => {
-                                            setConfirmModal(prev => ({ ...prev, isOpen: false }));
-                                            handleRemoveDNVMark(addr);
-                                        }
-                                    });
-                                }}
-                                className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm transition-colors flex items-center gap-1 animate-pulse"
-                            >
-                                <Hand className="w-3 h-3" /> Gerenciar Solicitação
-                            </button>
-                        )}
+                    <div onClick={(e) => e.stopPropagation()} className="relative flex items-center gap-2 shrink-0">
                         {(isElder || isServant) ? (
                             <button
                                 onClick={(e) => {
@@ -1229,75 +1195,79 @@ function AddressListContent() {
                             </button>
                         )}
 
-                        {openMenuId === addr.id && (
-                            <>
-                                <div className="fixed inset-0 z-40" onClick={() => setOpenMenuId(null)} />
-                                <div className="absolute right-0 top-10 bg-surface rounded-2xl shadow-2xl border border-surface-border p-1.5 z-50 min-w-[200px] animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 overflow-hidden">
-                                    {((addr.googleMapsLink && addr.googleMapsLink.trim() !== '' && addr.googleMapsLink !== 'undefined') || (addr.wazeLink && addr.wazeLink.trim() !== '' && addr.wazeLink !== 'undefined')) && (
-                                        <DropDownItem 
-                                            icon="/icons/google-maps.svg" 
-                                            label={t('myMaps.address.openOnMap')} 
-                                            variant="primary" 
-                                            onClick={(e) => { e.stopPropagation(); handleOpenMap(addr); setOpenMenuId(null); }} 
-                                        />
-                                    )}
+                        <ActionSheetModal
+                            isOpen={openMenuId === addr.id}
+                            onClose={() => setOpenMenuId(null)}
+                            title={addr.street || 'Endereço'}
+                        >
+                            {((addr.googleMapsLink && addr.googleMapsLink.trim() !== '' && addr.googleMapsLink !== 'undefined') || (addr.wazeLink && addr.wazeLink.trim() !== '' && addr.wazeLink !== 'undefined')) && (
+                                <DropDownItem
+                                    size="lg"
+                                    icon="/icons/google-maps.svg"
+                                    label={t('myMaps.address.openOnMap')}
+                                    variant="primary"
+                                    onClick={(e) => { e.stopPropagation(); handleOpenMap(addr); setOpenMenuId(null); }}
+                                />
+                            )}
 
-                                    <DropDownItem 
-                                        icon={HistoryIcon} 
-                                        label={t('myMaps.address.openHistory')} 
-                                        variant="indigo" 
-                                        onClick={() => { setHistoryAddressId(addr.id); setOpenMenuId(null); }} 
-                                    />
+                            <DropDownItem
+                                size="lg"
+                                icon={HistoryIcon}
+                                label={t('myMaps.address.openHistory')}
+                                variant="indigo"
+                                onClick={() => { setHistoryAddressId(addr.id); setOpenMenuId(null); }}
+                            />
 
-                                    {isServant && (
-                                        <DropDownItem 
-                                            icon={Pencil} 
-                                            label={t('myMaps.address.editData')} 
-                                            variant="neutral" 
-                                            onClick={() => { handleEditAddress(addr); setOpenMenuId(null); }} 
-                                        />
-                                    )}
+                            {isServant && (
+                                <DropDownItem
+                                    size="lg"
+                                    icon={Pencil}
+                                    label={t('myMaps.address.editData')}
+                                    variant="neutral"
+                                    onClick={() => { handleEditAddress(addr); setOpenMenuId(null); }}
+                                />
+                            )}
 
-                                    {(isElder || isServant) && (
-                                        <DropDownItem 
-                                            icon={addr.isActive === false ? CheckCircle : X} 
-                                            label={addr.isActive === false ? t('myMaps.address.activateCard') : t('myMaps.address.deactivateCard')} 
-                                            variant={addr.isActive === false ? 'success' : 'orange'} 
-                                            onClick={() => {
-                                                setConfirmModal({
-                                                    isOpen: true,
-                                                    title: addr.isActive === false ? t('myMaps.address.reactivateAddressTitle') : t('myMaps.address.deactivateAddressTitle'),
-                                                    message: addr.isActive === false
-                                                        ? t('myMaps.address.reactivateAddressConfirm')
-                                                        : t('myMaps.address.deactivateAddressConfirm'),
-                                                    variant: addr.isActive === false ? 'info' : 'danger',
-                                                    confirmText: addr.isActive === false ? t('myMaps.address.reactivateBtn') : t('myMaps.address.deactivateBtn'),
-                                                    cancelText: t('myMaps.address.cancelBtn'),
-                                                    onConfirm: () => {
-                                                        setConfirmModal(prev => ({ ...prev, isOpen: false }));
-                                                        handleToggleActive(addr);
-                                                    },
-                                                    onCancel: undefined
-                                                });
-                                                setOpenMenuId(null);
-                                            }} 
-                                        />
-                                    )}
+                            {(isElder || isServant) && (
+                                <DropDownItem
+                                    size="lg"
+                                    icon={addr.isActive === false ? CheckCircle : X}
+                                    label={addr.isActive === false ? t('myMaps.address.activateCard') : t('myMaps.address.deactivateCard')}
+                                    variant={addr.isActive === false ? 'success' : 'orange'}
+                                    onClick={() => {
+                                        setConfirmModal({
+                                            isOpen: true,
+                                            title: addr.isActive === false ? t('myMaps.address.reactivateAddressTitle') : t('myMaps.address.deactivateAddressTitle'),
+                                            message: addr.isActive === false
+                                                ? t('myMaps.address.reactivateAddressConfirm')
+                                                : t('myMaps.address.deactivateAddressConfirm'),
+                                            variant: addr.isActive === false ? 'info' : 'danger',
+                                            confirmText: addr.isActive === false ? t('myMaps.address.reactivateBtn') : t('myMaps.address.deactivateBtn'),
+                                            cancelText: t('myMaps.address.cancelBtn'),
+                                            onConfirm: () => {
+                                                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                                                handleToggleActive(addr);
+                                            },
+                                            onCancel: undefined
+                                        });
+                                        setOpenMenuId(null);
+                                    }}
+                                />
+                            )}
 
-                                    {(isElder || isServant) && (
-                                        <DropDownItem 
-                                            icon={Trash2} 
-                                            label={t('myMaps.address.deletePermanent')} 
-                                            variant="danger" 
-                                            onClick={() => {
-                                                handleDeleteAddress(addr.id);
-                                                setOpenMenuId(null);
-                                            }} 
-                                        />
-                                    )}
-                                </div>
-                            </>
-                        )}
+                            {(isElder || isServant) && (
+                                <DropDownItem
+                                    size="lg"
+                                    icon={Trash2}
+                                    label={t('myMaps.address.deletePermanent')}
+                                    variant="danger"
+                                    onClick={() => {
+                                        handleDeleteAddress(addr.id);
+                                        setOpenMenuId(null);
+                                    }}
+                                />
+                            )}
+                        </ActionSheetModal>
                     </div>
                 </div>
             </div>
@@ -1309,7 +1279,7 @@ function AddressListContent() {
     return (
         <div className="bg-background min-h-screen pb-24 font-sans text-main">
             {/* Header */}
-            <header className="bg-surface sticky top-0 z-30 px-6 py-4 border-b border-surface-border flex justify-between items-center shadow-sm">
+            <header className="bg-surface sticky top-0 z-30 px-3 sm:px-6 py-3 sm:py-4 border-b border-surface-border flex justify-between items-center shadow-sm">
                 <div className="flex items-center gap-3">
                     <Link
                         href={effectiveCongregationId && effectiveCityId ? `/my-maps/territory?congregationId=${effectiveCongregationId}&cityId=${effectiveCityId}&territoryId=${territoryId}` : `/my-maps`}
@@ -1369,7 +1339,7 @@ function AddressListContent() {
                     </div>
 
                     {loading ? (
-                        <div className="px-6 pb-6 space-y-3 max-w-6xl mx-auto" role="status" aria-busy="true">
+                        <div className="px-3 sm:px-6 pb-6 space-y-3 max-w-6xl mx-auto" role="status" aria-busy="true">
                             <span className="sr-only">{t('myMaps.address.loading')}</span>
                             {Array.from({ length: 4 }).map((_, idx) => (
                                 <div key={idx} className="bg-surface rounded-lg p-4 border border-surface-border space-y-2.5">
@@ -1384,7 +1354,7 @@ function AddressListContent() {
                             <p className="text-gray-400 font-medium">{t('myMaps.address.empty')}</p>
                         </div>
                     ) : (
-                        <div className="px-6 pb-6 space-y-3 max-w-6xl mx-auto">
+                        <div className="px-3 sm:px-6 pb-6 space-y-3 max-w-6xl mx-auto">
                             {activeAddresses.map((addr, idx) => renderAddressCard(addr, idx))}
 
                             {inactiveAddresses.length > 0 && (
@@ -1413,7 +1383,7 @@ function AddressListContent() {
                 </div>
 
                 {/* Bottom: Map View */}
-                <div className="w-full h-96 border-t border-gray-200 relative z-0">
+                <div className="w-full aspect-square max-h-[520px] border-t border-gray-200 relative z-0">
                     <MapView
                         center={cityMapCenter || undefined}
                         onGeocodeSuccess={handleGeocodeSuccess}
@@ -1656,18 +1626,20 @@ function AddressListContent() {
                                         <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">{t('myMaps.address.genderOptionalLabel')}</label>
                                         <div className="flex gap-2">
                                             {[
-                                                { id: 'HOMEM' as const, label: t('myMaps.address.genderMan'), activeClass: 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' },
-                                                { id: 'MULHER' as const, label: t('myMaps.address.genderWoman'), activeClass: 'border-pink-500 bg-pink-50 dark:bg-pink-900/30 text-pink-700 dark:text-pink-400' },
-                                                { id: 'CASAL' as const, label: t('myMaps.address.genderCouple'), activeClass: 'border-purple-500 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400' },
+                                                { id: 'HOMEM' as const, label: t('myMaps.address.genderMan'), icon: User, activeClass: 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' },
+                                                { id: 'MULHER' as const, label: t('myMaps.address.genderWoman'), icon: User, activeClass: 'border-pink-500 bg-pink-50 dark:bg-pink-900/30 text-pink-700 dark:text-pink-400' },
+                                                { id: 'CASAL' as const, label: t('myMaps.address.genderCouple'), icon: Users, activeClass: 'border-purple-500 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400' },
                                             ].map(opt => {
                                                 const isSelected = gender === opt.id;
+                                                const Icon = opt.icon;
                                                 return (
                                                     <button
                                                         key={opt.id}
                                                         type="button"
                                                         onClick={() => setGender(isSelected ? '' : opt.id)}
-                                                        className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase transition-all border-2 ${isSelected ? opt.activeClass : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 dark:text-gray-500 hover:border-gray-200 dark:hover:border-gray-600'}`}
+                                                        className={`flex-1 px-2 py-2 rounded-lg text-[11px] font-bold uppercase transition-all border-2 flex items-center justify-center gap-1 ${isSelected ? opt.activeClass : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 dark:text-gray-500 hover:border-gray-200 dark:hover:border-gray-600'}`}
                                                     >
+                                                        <Icon className="w-3.5 h-3.5 shrink-0" />
                                                         {opt.label}
                                                     </button>
                                                 );

@@ -55,6 +55,8 @@ export interface UpdateVisitHistoryInput {
     visitId: string;
     notes: string;
     status: string;
+    visitDate?: string;
+    publisherName?: string;
 }
 
 export async function updateVisitHistoryMutation(input: UpdateVisitHistoryInput): Promise<MutationResult> {
@@ -62,11 +64,19 @@ export async function updateVisitHistoryMutation(input: UpdateVisitHistoryInput)
 
     try {
         const visitRef = doc(db, 'visits', input.visitId);
-        await updateDoc(visitRef, {
+        const payload: Record<string, any> = {
             notes: input.notes,
             status: input.status,
             updatedAt: serverTimestamp()
-        });
+        };
+        if (input.visitDate !== undefined) {
+            payload.visitDate = input.visitDate;
+        }
+        if (input.publisherName !== undefined) {
+            payload.publisherName = input.publisherName;
+            payload.userName = input.publisherName;
+        }
+        await updateDoc(visitRef, payload);
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };

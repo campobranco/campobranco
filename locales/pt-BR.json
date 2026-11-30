@@ -819,6 +819,7 @@
     "greeting": "Olá, {name}",
     "brotherFallback": "Irmão",
     "globalModeHint": "Você está em modo de gestão global (sem congregação vinculada).",
+    "noCongregationLinked": "Sem congregação vinculada",
     "roleSummaryHint": "Aqui está o resumo para sua função.",
     "initialSetupTitle": "Configuração Inicial",
     "initialSetupDesc": "Como administrador, você pode gerenciar todas as unidades ou escolher uma para trabalhar.",
@@ -834,6 +835,7 @@
     "statCities": "Cidades",
     "statMaps": "Mapas",
     "statAddresses": "Endereços",
+    "statResidents": "Residentes",
     "statVisits": "Visitas",
     "statCoverage": "Cobertura",
     "viewAll": "Ver Tudo",
@@ -892,7 +894,9 @@
       "assignBtn": "DESIGNAR",
       "noCongregationTitle": "Sem Congregação",
       "noCongregationDesc": "Sua conta ainda não está vinculada a nenhuma congregação. Peça um link de convite ao ancião/servo ou aceite um território compartilhado.",
-      "requestCongregationBtn": "Solicitar Congregação"
+      "requestCongregationBtn": "Solicitar Congregação",
+      "witnessingActiveTitle": "Testemunho Público Ativo",
+      "witnessingActiveDesc": "Você está em \"{point}\". Lembre-se de clicar em Check-out quando sair."
     },
     "visitsHistory": {
       "title": "Histórico Recente",

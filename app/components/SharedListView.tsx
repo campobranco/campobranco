@@ -5,6 +5,8 @@ import { useEffect, useState, Suspense } from 'react';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/services/shared_lists';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
 import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation } from '@/lib/contracts/mutations/visitMutations';
 import { sanitizeUrl } from '@/lib/validation';
@@ -39,6 +41,7 @@ import VisitHistoryModal from '@/app/components/VisitHistoryModal';
 import TerritoryHistoryModal from '@/app/components/TerritoryHistoryModal';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -254,6 +257,10 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                         setProcessedCounts(procCounts);
                     }
                     setGlobalStats(stats);
+                    const computedProgress = stats.total > 0 ? Math.round((stats.processed / stats.total) * 100) : 0;
+                    if (stats.total > 0 && list.progress !== computedProgress && list.status !== 'completed') {
+                        updateDoc(doc(db, 'shared_lists', id), { progress: computedProgress }).catch(() => {});
+                    }
                 }
             } catch (err) {
                 console.error("Fetch Shared List Error:", err);
@@ -567,7 +574,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
     return (
         <div className="bg-background min-h-screen font-sans pb-10 text-main">
-            <header className="px-6 py-6 bg-surface border-b border-surface-border flex items-center justify-center sticky top-0 z-20">
+            <header className="px-6 py-6 bg-surface border-b border-surface-border flex items-center justify-center">
                 <div className="flex items-center gap-2">
                     <div className="w-8 h-8 text-primary bg-primary-light/50 dark:bg-primary-dark/30 rounded-lg flex items-center justify-center shadow-md shadow-primary-light/10 dark:shadow-none">
                         <Share2 className="w-4 h-4" />
@@ -576,12 +583,12 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 </div>
             </header>
 
-            <main className="max-w-xl mx-auto px-5 py-8 space-y-6">
+            <main className="max-w-xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
                 {listData?.type === 'territory' && (
-                    <div className="bg-surface rounded-lg p-6 shadow-xl shadow-primary-light/5 space-y-6 border border-surface-border relative overflow-hidden">
-                        <div className="flex flex-col gap-1">
-                            <h2 className="text-2xl font-bold text-main">{t('sharedList.coverageTitle')}</h2>
-                            <p className="text-muted text-sm">
+                    <div className="bg-surface rounded-lg p-4 sm:p-5 shadow-xl shadow-primary-light/5 space-y-3 border border-surface-border relative overflow-hidden">
+                        <div className="flex flex-col gap-0.5">
+                            <h2 className="text-lg sm:text-xl font-bold text-main leading-tight">{t('sharedList.coverageTitle')}</h2>
+                            <p className="text-muted text-xs">
                                 {globalStats.total > 0 && globalStats.processed === globalStats.total
                                     ? (listData?.status === 'completed' ? t('sharedList.coverageReturned') : t('sharedList.coverageAllWorked'))
                                     : t('sharedList.coveragePrompt')}
@@ -599,8 +606,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                             </div>
                         )}
                         {globalStats.total > 0 && (
-                            <div className="space-y-2">
-                                <div className="h-4 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden flex">
+                            <div className="space-y-1.5">
+                                <div className="h-2.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden flex">
                                     <div style={{ width: `${(globalStats.contacted / globalStats.total) * 100}%` }} className="bg-green-600 h-full transition-all duration-500" title={`${t('sharedList.legendCompleted')}: ${globalStats.contacted}`} />
                                     <div style={{ width: `${(globalStats.partial / globalStats.total) * 100}%` }} className="bg-yellow-500 h-full transition-all duration-500" title={`${t('sharedList.legendPartial')}: ${globalStats.partial}`} />
                                     {congregationType !== 'TRADITIONAL' && (
@@ -615,7 +622,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                     <span>{t('sharedList.visitsProgress', { processed: globalStats.processed, total: globalStats.total })}</span>
                                     <span>{Math.round((globalStats.processed / globalStats.total) * 100)}%</span>
                                 </div>
-                                <div className="flex flex-wrap gap-3 pt-2">
+                                <div className="flex flex-wrap gap-x-2.5 gap-y-1 pt-1">
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2 h-2 rounded-full bg-green-600" />
                                         <span className="text-[10px] text-muted font-bold uppercase">
@@ -639,24 +646,24 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                 </div>
                             </div>
                         )}
-                        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                        <div className="grid grid-cols-2 gap-2 pt-1">
                             <button
                                 onClick={handleReturnMap}
                                 disabled={returning || listData?.status === 'completed' || !canReturn}
-                                className={`flex-1 px-6 py-3.5 rounded-lg text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg ${listData?.status === 'completed' ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed' : !canReturn ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed opacity-50' : 'bg-green-600 hover:bg-green-700 text-white shadow-green-500/20'}`}
+                                className={`px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-lg ${listData?.status === 'completed' ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed' : !canReturn ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed opacity-50' : 'bg-green-600 hover:bg-green-700 text-white shadow-green-500/20'}`}
                             >
-                                {returning ? <Loader2 className="w-4 h-4 animate-spin" /> : (listData?.status === 'completed' ? <CheckCircle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />)}
-                                {listData?.status === 'completed' ? t('sharedList.mapReturnedBtn') : t('sharedList.returnMapBtn')}
+                                {returning ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : (listData?.status === 'completed' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />)}
+                                <span className="truncate">{listData?.status === 'completed' ? t('sharedList.mapReturnedBtn') : t('sharedList.returnMapBtn')}</span>
                             </button>
                             <button
                                 onClick={() => {
                                     navigator.clipboard.writeText(window.location.href);
                                     toast.success(t('sharedList.linkCopied'));
                                 }}
-                                className="flex-1 bg-surface hover:bg-background text-primary dark:text-primary-light active:scale-95 transition-all px-6 py-3.5 rounded-lg text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 border border-surface-border shadow-sm"
+                                className="bg-surface hover:bg-background text-primary dark:text-primary-light active:scale-95 transition-all px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-surface-border shadow-sm"
                             >
-                                <Share2 className="w-4 h-4" />
-                                <span className="uppercase text-xs font-bold tracking-wider">{t('sharedList.copyLinkBtn')}</span>
+                                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                                <span className="uppercase text-xs font-bold tracking-wider truncate">{t('sharedList.copyLinkBtn')}</span>
                             </button>
                         </div>
                     </div>
@@ -704,7 +711,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                     <div
                                         onClick={() => {
                                             if (listData?.type === 'address') {
-                                                setVisitingItem(item);
+                                                setOpenMenuId(item.id);
                                             } else if (href !== '#') router.push(href);
                                         }}
                                         className={`absolute inset-0 z-0 ${listData?.type === 'address' ? 'cursor-pointer' : ''}`}
@@ -765,51 +772,52 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                     </div>
                                     <div className="relative z-10 flex flex-col gap-2 items-end">
                                         {listData?.type === 'address' ? (
-                                            <div className="relative">
-                                                <button
+                                            <ActionSheetModal
+                                                isOpen={openMenuId === item.id}
+                                                onClose={() => setOpenMenuId(null)}
+                                                title={item.street || item.name || t('sharedList.viewHistory')}
+                                            >
+                                                {Boolean(
+                                                    (item.googleMapsLink && item.googleMapsLink.trim() !== '' && item.googleMapsLink !== 'undefined') ||
+                                                    (item.wazeLink && item.wazeLink.trim() !== '' && item.wazeLink !== 'undefined') ||
+                                                    (item.lat && item.lng) ||
+                                                    (item.street && item.street.trim() !== '')
+                                                ) && (
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={Navigation}
+                                                        label={t('sharedList.navigateTo')}
+                                                        variant="primary"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleOpenMap(item);
+                                                            setOpenMenuId(null);
+                                                        }}
+                                                    />
+                                                )}
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={CheckCircle2}
+                                                    label="Registrar Visita"
+                                                    variant="success"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        setOpenMenuId(openMenuId === item.id ? null : item.id);
+                                                        setVisitingItem(item);
+                                                        setOpenMenuId(null);
                                                     }}
-                                                    className={`p-2 rounded-full transition-colors ${openMenuId === item.id ? 'bg-primary-light/50 dark:bg-primary-dark/30 text-primary dark:text-primary-light' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-100'}`}
-                                                >
-                                                    <MoreVertical className="w-5 h-5" />
-                                                </button>
-                                                {openMenuId === item.id && (
-                                                    <>
-                                                        <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} />
-                                                        <div className="absolute right-0 top-10 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-surface-border p-1 z-30 min-w-[200px] animate-in fade-in zoom-in-95 duration-200">
-                                                            <DropDownItem 
-                                                                icon={HistoryIcon} 
-                                                                label={t('sharedList.viewHistory')} 
-                                                                variant="indigo" 
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setViewingHistoryItem(item);
-                                                                    setOpenMenuId(null);
-                                                                }} 
-                                                            />
-                                                            {Boolean(
-                                                                (item.googleMapsLink && item.googleMapsLink.trim() !== '' && item.googleMapsLink !== 'undefined') ||
-                                                                (item.wazeLink && item.wazeLink.trim() !== '' && item.wazeLink !== 'undefined') ||
-                                                                (item.lat && item.lng) ||
-                                                                (item.street && item.street.trim() !== '')
-                                                            ) && (
-                                                                <DropDownItem 
-                                                                    icon={Navigation} 
-                                                                    label={t('sharedList.navigateTo')} 
-                                                                    variant="primary" 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleOpenMap(item);
-                                                                        setOpenMenuId(null);
-                                                                    }} 
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    </>
-                                                )}
-                                            </div>
+                                                />
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={HistoryIcon}
+                                                    label={t('sharedList.viewHistory')}
+                                                    variant="indigo"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setViewingHistoryItem(item);
+                                                        setOpenMenuId(null);
+                                                    }}
+                                                />
+                                            </ActionSheetModal>
                                         ) : (
                                             <div className="flex items-center gap-3">
                                                 {listData?.type === 'territory' && canReturn && (

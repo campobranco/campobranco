@@ -819,6 +819,7 @@
     "greeting": "Hello, {name}",
     "brotherFallback": "Brother",
     "globalModeHint": "You are in global management mode (no congregation linked).",
+    "noCongregationLinked": "No linked congregation",
     "roleSummaryHint": "Here is the summary for your role.",
     "initialSetupTitle": "Initial Setup",
     "initialSetupDesc": "As an administrator, you can manage all units or choose one to work with.",
@@ -834,6 +835,7 @@
     "statCities": "Cities",
     "statMaps": "Maps",
     "statAddresses": "Addresses",
+    "statResidents": "Residents",
     "statVisits": "Visits",
     "statCoverage": "Coverage",
     "viewAll": "View All",
@@ -892,7 +894,9 @@
       "assignBtn": "ASSIGN",
       "noCongregationTitle": "No Congregation",
       "noCongregationDesc": "Your account is not linked to any congregation yet. Ask an elder/servant for an invite link or accept a shared territory.",
-      "requestCongregationBtn": "Request Congregation"
+      "requestCongregationBtn": "Request Congregation",
+      "witnessingActiveTitle": "Active Public Witnessing",
+      "witnessingActiveDesc": "You are at \"{point}\". Remember to tap Check-out when you leave."
     },
     "visitsHistory": {
       "title": "Recent History",

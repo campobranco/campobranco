@@ -18,7 +18,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType>({
     textSize: 16,
     displayScale: 1,
-    themeMode: 'system',
+    themeMode: 'auto',
     updatePreferences: async () => { }
 });
 
@@ -64,7 +64,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                 console.warn('[ThemeContext] Falha ao ler themeMode do localStorage:', e);
             }
         }
-        return 'system';
+        return 'auto';
     });
     const [loaded, setLoaded] = useState(false);
 
@@ -155,13 +155,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                                 }
                             }
                         } else {
-                            // Se o Firestore não possui preferências gravadas, envia a preferência local atual
-                            const currentPrefs = {
+                            // Se o Firestore não possui preferências gravadas, aplica o padrão 'auto'
+                            const defaultPrefs = {
                                 textSize,
                                 displayScale,
-                                themeMode
+                                themeMode: 'auto' as ThemeMode
                             };
-                            updateDoc(userRef, { preferences: currentPrefs }).catch((err) => {
+                            setThemeMode('auto');
+                            if (typeof window !== 'undefined') {
+                                try {
+                                    localStorage.setItem("app-preferences", JSON.stringify(defaultPrefs));
+                                } catch (e) {
+                                    console.warn('[ThemeContext] Falha ao salvar app-preferences padrão no localStorage:', e);
+                                }
+                            }
+                            updateDoc(userRef, { preferences: defaultPrefs }).catch((err) => {
                                 console.error('[ThemeContext] Falha ao salvar preferências iniciais:', err);
                             });
                         }

@@ -303,7 +303,7 @@ service cloud.firestore {
     // Isolamento: Escritas restritas à mesma congregação.
     match /shared_lists/{id} {
       allow get: if true; // Leitura pública via link
-      allow list: if isAdmin() || isServant() || hasPermission('s13', 'view') || hasPermission('reports', 'view') || (isAuthenticated() && resource.data.get('assignedTo', null) == request.auth.uid);
+      allow list: if isAdmin() || isServant() || isCircuitOverseer() || hasPermission('s13', 'view') || hasPermission('reports', 'view') || (isAuthenticated() && resource.data.get('assignedTo', null) == request.auth.uid);
       allow create: if isAuthenticated() && (
         request.resource.data.get('title', '') == 'Registro Manual' ? (
           (isAdmin() || isServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data)
@@ -370,8 +370,7 @@ service cloud.firestore {
     // 9.1. Pontos de Referência
     // Isolamento: Escritas restritas à mesma congregação.
     match /reference_points/{pointId} {
-      allow get: if true; // Permitir leitura pública para que apareça em links compartilhados públicos
-      allow list: if isAdmin() || isServant() || hasPermission('maps', 'view') || hasPermission('witnessing', 'view');
+      allow read: if true; // Permitir leitura pública para que apareça em links compartilhados públicos
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create') || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data);
       allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit') || hasPermission('witnessing', 'edit')) && isSameCongregation(resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete') || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data);

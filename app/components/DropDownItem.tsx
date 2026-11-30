@@ -7,6 +7,7 @@ interface DropDownItemProps {
     icon: any;
     label: string;
     variant?: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' | 'indigo' | 'orange';
+    size?: 'sm' | 'lg';
     className?: string;
 }
 
@@ -35,19 +36,21 @@ export default function DropDownItem({
     icon,
     label,
     variant = 'neutral',
+    size = 'sm',
     className = ''
 }: DropDownItemProps) {
     const isImageIcon = typeof icon === 'string';
+    const isLarge = size === 'lg';
     
     return (
         <button
             onClick={onClick}
-            className={`flex items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors w-full text-left rounded-lg group ${variantStyles[variant]} ${className}`}
+            className={`flex items-center transition-colors w-full text-left group ${isLarge ? 'gap-3.5 px-4 py-3.5 text-sm font-bold rounded-xl' : 'gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg'} ${variantStyles[variant]} ${className}`}
         >
             {isImageIcon ? (
-                <img src={icon} alt={label} className="w-4 h-4 object-contain rounded shrink-0" />
+                <img src={icon} alt={label} className={`${isLarge ? 'w-5 h-5' : 'w-4 h-4'} object-contain rounded shrink-0`} />
             ) : (
-                React.createElement(icon, { className: `w-4 h-4 shrink-0 transition-colors ${iconStyles[variant]}` })
+                React.createElement(icon, { className: `${isLarge ? 'w-5 h-5' : 'w-4 h-4'} shrink-0 transition-colors ${iconStyles[variant]}` })
             )}
             <span className="truncate">{label}</span>
         </button>

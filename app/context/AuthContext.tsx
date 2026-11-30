@@ -187,6 +187,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setRole(null);
                 setPermissions(null);
                 setCongregationId(null);
+                setCongregationName(null);
+                setCongregationType(null);
+                setCircuitId(null);
                 setProfileName(null);
                 if (typeof document !== 'undefined') {
                     document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
@@ -315,6 +318,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         if (!congregationId) {
             setTermType('city');
+            setCongregationName(null);
             setCongregationType(null);
             return;
         }

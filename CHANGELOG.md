@@ -1,16 +1,78 @@
-## 1.0.56 - 2026-11-30
+## 1.1.10 - 2026-11-30
 
-- **Superintendente de Circuito (`SC`) & Gestão de Circuitos**:
+- **UX/UI Mobile, Mapas e Regras de Negócio**:
+  - **Cards e Navegação**: reorganizados cards de mapas (número + descrição lado a lado, barra de progresso, data da última conclusão e contagem de conclusões por ano de serviço), ajustado modal de seleção de app de mapa (Google Maps no topo, estilo neutro e menor arredondamento), adicionados ícones na seleção de gênero e compactado card de Cobertura do Mapa e legenda externa em proporção 1:1.
+  - **Listas Compartilhadas e Visitas**: `ActionSheetModal` ao clicar no card em `/share/preview`, cabeçalho acompanhando scroll, correção de upsert em `reportVisit` (sem duplicar registros ao alterar publicador), correção no input de publicador e edição de data/hora e responsável no histórico de visitas.
+  - **Permissões, Membros e Segurança**: simplificação de permissões para Visualizar/Editar, fluxo sequencial (Circuito -> Função -> Congregação) na criação e edição de membros, ocultação de opções administrativas globais para `SC`, correção de `firestore.rules` para `reference_points` e `shared_lists` (`isCircuitOverseer()`) e isolamento de leitura em `users` no `VisitsHistory`.
+  - **Modais e Espaçamento**: scroll interno sem cortar cantos arredondados em `NewPointModal`/`EditPointModal` e `Permissões Detalhadas`, além de redução de paddings laterais em mobile.
+
+## 1.1.9 - 2026-11-30
+
+- **Notificação de Permanência no Testemunho Público**:
+  - Adicionado card no `ActionCenter` (`/dashboard` e `/notifications`) informando em qual ponto de Testemunho Público o usuário está com check-in ativo, lembrando-o de clicar em Check-out ao sair e direcionando para o ponto.
+
+## 1.1.8 - 2026-11-30
+
+- **Menus em Lista (`ActionSheetModal`) e Responsividade Mobile**:
+  - Expandido o uso do `ActionSheetModal` com botões amplos (`DropDownItem size="lg"`) para todos os menus de ações do app: **Territórios**, **Cidades/Bairros**, **Endereços**, **Testemunho Público**, **Meus Cartões (Ver Tudo)**, **Lista Compartilhada**, **Menu de Compartilhamento/CSV de Endereços** e **Gestão de Membros** (`/settings`).
+  - Otimizado o padding lateral e espaçamento em telas pequenas na página de **Relatórios** (`/reports`).
+  - Reduzido arredondamento dos modais de Cidades/Bairros (`/my-maps/city`) para `rounded-xl`.
+  - Corrigido alinhamento da função e tamanho do e-mail em **Minha Conta** (`/settings`).
+
+## 1.1.7 - 2026-11-30
+
+- **Testemunho Público e Centro de Ação para Publicadores**:
+  - Liberada a aba **T. Público** no `BottomNav` para publicadores com congregação definida (modo somente leitura com check-in/check-out nos pontos).
+  - Liberado o `ActionCenter` no Dashboard para publicadores (exibindo **Mapas Pendentes**, **Mapas Vencendo** com link âncora `#meus-cartoes` e **Sem Congregação**).
+
+## 1.1.6 - 2026-11-30
+
+- **Menus de Ações em Lista (`ActionSheetModal`) e Responsividade**:
+  - Criado `ActionSheetModal` (bottom-sheet no mobile / modal centralizado no desktop) com opções amplas (`DropDownItem size="lg"`) para **Meus Cartões**, **Histórico Recente**, **Congregações** e **Membros**.
+  - Corrigida sobreposição de `ÚLTIMAS 4` com `Histórico Recente` em `VisitsHistory`.
+  - Reduzido padding lateral em telas pequenas no Dashboard, `VisitsHistory` e Configurações.
+  - Exibição do cargo `SC` no cabeçalho do Dashboard (`roleLabel`) e e-mail sem quebra em **Minha Conta** e `/solicitar-congregacao`.
+  - Menu de **Manutenção CSV** (`CSVActionButtons`) restrito a telas grandes (`hidden lg:block`).
+  - Card **Mapas Pendentes** no `ActionCenter` transformado em link âncora para `#meus-cartoes`.
+
+## 1.1.5 - 2026-11-30
+
+- **Ajustes de UI e Responsividade**:
+  - Centralizados os itens no `BottomNav` quando há 2 ou menos opções (`Início` e `Config`).
+  - Centralizado e evitada quebra no botão `VER TUDO` em `VisitsHistory`.
+  - Corrigido overflow do e-mail em **Minha Conta** (`/settings`) em telas estreitas.
+  - Reduzido arredondamento do modal **Editar Perfil** em `/settings` (`rounded-xl`).
+  - Removido container externo em card na tela `/solicitar-congregacao`.
+
+## 1.1.4 - 2026-11-30
+
+- **Responsividade em telas pequenas (Dashboard)**:
+  - Ocultado o título `Campo Branco` no cabeçalho em telas estreitas (`hidden sm:block`) para evitar truncamento.
+  - Adicionado espaçamento lateral (`px-6`) e quebra de linha adequada no estado vazio de **Meus Cartões** (`Nenhum cartão encontrado`).
+
+## 1.1.3 - 2026-11-30
+
+- **Tema padrão `auto`**: definido `'auto'` como tema padrão no `ThemeContext` e no script inicial do `<head>` (`app/layout.tsx`) para novos usuários sem preferência salva.
+
+## 1.1.2 - 2026-11-30
+
+- **Dashboard & AuthContext**:
+  - Corrigido vazamento de `congregationName`, `congregationType` e `circuitId` ao trocar de conta ou deslogar.
+  - Exibição de `"Sem congregação vinculada"` no cabeçalho do Dashboard e liberação do `ActionCenter` na página inicial para publicadores sem congregação.
+
+## 1.1.1 - 2026-11-30
+
+- **Card de Residentes**: adicionado card `Residentes` na seção **A Congregação** do Dashboard para congregações de Língua de Sinais e Língua Estrangeira (contabilizando casais como 2 pessoas).
+
+## 1.1.0 - 2026-11-30
+
+- **Superintendente de Circuito (`SC`) & Gestão de Circuitos** *(inclui entregas base `1.0.51 – 1.0.53`)*:
   - Adicionado papel `SC` com acesso equivalente ao de Ancião nas congregações do próprio circuito, sem acesso a áreas técnicas (`bug_reports`, `error_reports`, `security_logs`, `lgpd_logs`, `system_logs`, dados órfãos).
   - Criada tela `/admin/circuits` para `ADMIN` global gerenciar circuitos (`XX-00` e região) com associação 1:1 bidirecional a um usuário (promovendo automaticamente para `SC`, transferindo entre circuitos e revertendo o anterior para `ANCIAO`/`PUBLICADOR` ao desvincular).
   - Sincronização bidirecional também em `/admin/users` (seletor de circuito para `SC` + scroll corrigido nos modais).
   - Em `/admin/congregations`: código da congregação (`000000`) e código do circuito (`XX-00` com dropdown pesquisável) obrigatórios no topo do modal; usuários `SC` visualizam apenas congregações do próprio circuito e só podem entrar/sair delas.
   - Regras `firestore.rules` atualizadas e implantadas em `campobrancodev`, além de suíte unitária `__tests__/circuit-overseer-sync.test.ts`.
-- **Acesso e Estabilidade**:
-  - Usuários sem congregação agora acessam `/dashboard` e `/settings` com notificação de pendência (removidos bloqueios residuais para `/sem-congregacao`).
-  - Correção no `[AutoReturn]` do Dashboard para executar apenas para `isServant` com `congregationId` definido.
-  - Exibição do código da congregação em Configurações no lugar do slug.
-  - Chaves de i18n atualizadas com 100% de paridade (`1452/1452` em `pt-BR`, `en`, `es`).
+  - Usuários sem congregação passam a acessar `/dashboard` e `/settings` com notificação de pendência; correção no `[AutoReturn]` do Dashboard; exibição do código da congregação em Configurações no lugar do slug; i18n 100% consistente (`1454/1454` chaves).
 
 ## 1.0.49 - 2026-11-27
 

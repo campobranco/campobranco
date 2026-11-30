@@ -47,6 +47,7 @@ import { toast } from 'sonner';
 // eslint-disable-next-line no-restricted-imports
 import { updateUser, deleteUser } from '@/lib/services/admin';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 
 
 
@@ -96,6 +97,8 @@ export default function AdminUsersPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [updatingId, setUpdatingId] = useState<string | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [createRole, setCreateRole] = useState<string>('PUBLICADOR');
+    const [createCircuitId, setCreateCircuitId] = useState<string>('');
     const [showEditModal, setShowEditModal] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
@@ -278,14 +281,18 @@ export default function AdminUsersPage() {
             await setDoc(doc(db, 'users', newUserId), {
                 name: newUser.name.trim(),
                 email: newUser.email.trim().toLowerCase(),
-                congregationId: isAdminRoleGlobal ? (newUser.congregationId || null) : congregationId,
-                role: 'PUBLICADOR',
+                congregationId: createRole === 'SC' ? null : (isAdminRoleGlobal ? (newUser.congregationId || null) : congregationId),
+                role: createRole,
+                roles: [createRole],
+                circuitId: createRole === 'SC' ? (createCircuitId || null) : null,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp()
             });
 
             setShowCreateModal(false);
             setNewUser({ name: '', email: '', congregationId: '' });
+            setCreateRole('PUBLICADOR');
+            setCreateCircuitId('');
             toast.success("Usuário criado com sucesso!");
         } catch (error: any) {
             console.error("Erro ao criar usuário:", error);
@@ -372,11 +379,6 @@ export default function AdminUsersPage() {
                         </div>
                         <div>
                             <h1 className="font-bold text-lg text-main tracking-tight leading-tight">{t('admin.users.title')}</h1>
-                            <p className="text-[10px] text-muted font-bold uppercase tracking-widest">
-                                {isAdminRoleGlobal
-                                    ? t('admin.users.globalSubtitle', { count: users.length })
-                                    : t('admin.users.congregationSubtitle', { count: users.length })}
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -428,7 +430,7 @@ export default function AdminUsersPage() {
                             filteredUsers.map((u) => (
                                 <div key={u.id} className="bg-surface rounded-lg p-5 border border-surface-border shadow-sm hover:border-emerald-500/30 transition-all relative group">
                                     <div className="flex items-start justify-between gap-4">
-                                        <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                                             <div className="w-12 h-12 rounded-lg bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-emerald-600 shrink-0">
                                                 <User className="w-6 h-6" />
                                             </div>
@@ -460,7 +462,7 @@ export default function AdminUsersPage() {
                                                 e.stopPropagation();
                                                 setOpenMenuId(openMenuId === u.id ? null : u.id);
                                             }}
-                                            className="p-2 text-muted hover:text-main hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all"
+                                            className="p-2 text-muted hover:text-main hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all shrink-0"
                                         >
                                             <MoreVertical className="w-5 h-5" />
                                         </button>
@@ -479,40 +481,40 @@ export default function AdminUsersPage() {
                                         </div>
                                     </div>
 
-                                    {/* Action Dropdown seguindo o padrão do app */}
-                                    {openMenuId === u.id && (
-                                        <>
-                                            <div className="fixed inset-0 z-40" onClick={() => setOpenMenuId(null)} />
-                                            <div className="absolute right-4 top-14 bg-surface rounded-xl shadow-2xl border border-surface-border p-1 z-50 min-w-[170px] animate-in fade-in zoom-in-95 duration-150 origin-top-right">
-                                                <DropDownItem
-                                                    icon={Pencil}
-                                                    label={t('admin.congregations.actions.edit')}
-                                                    variant="neutral"
-                                                    onClick={() => {
-                                                        setEditingUser(u);
-                                                        setEditName(u.name || '');
-                                                        setEditRoles(u.roles || [u.role] || ['PUBLICADOR']);
-                                                        setEditCongId(u.congregationId || '');
-                                                        setEditCircuitId(u.circuitId || '');
-                                                        const congName = congregations.find(c => c.id === u.congregationId)?.name || '';
-                                                        setCongSearchEdit(congName);
-                                                        setShowCongDropEdit(false);
-                                                        setShowEditModal(true);
-                                                        setOpenMenuId(null);
-                                                    }}
-                                                />
-                                                <DropDownItem
-                                                    icon={Trash2}
-                                                    label={t('admin.congregations.actions.delete')}
-                                                    variant="danger"
-                                                    onClick={() => {
-                                                        handleDeleteUser(u);
-                                                        setOpenMenuId(null);
-                                                    }}
-                                                />
-                                            </div>
-                                        </>
-                                    )}
+                                    <ActionSheetModal
+                                        isOpen={openMenuId === u.id}
+                                        onClose={() => setOpenMenuId(null)}
+                                        title={u.name || u.email}
+                                    >
+                                        <DropDownItem
+                                            size="lg"
+                                            icon={Pencil}
+                                            label={t('admin.congregations.actions.edit')}
+                                            variant="neutral"
+                                            onClick={() => {
+                                                setEditingUser(u);
+                                                setEditName(u.name || '');
+                                                setEditRoles(u.roles || [u.role] || ['PUBLICADOR']);
+                                                setEditCongId(u.congregationId || '');
+                                                setEditCircuitId(u.circuitId || '');
+                                                const congName = congregations.find(c => c.id === u.congregationId)?.name || '';
+                                                setCongSearchEdit(congName);
+                                                setShowCongDropEdit(false);
+                                                setShowEditModal(true);
+                                                setOpenMenuId(null);
+                                            }}
+                                        />
+                                        <DropDownItem
+                                            size="lg"
+                                            icon={Trash2}
+                                            label={t('admin.congregations.actions.delete')}
+                                            variant="danger"
+                                            onClick={() => {
+                                                handleDeleteUser(u);
+                                                setOpenMenuId(null);
+                                            }}
+                                        />
+                                    </ActionSheetModal>
 
                                     {updatingId === u.id && (
                                         <div className="absolute inset-0 bg-surface/60 backdrop-blur-[1px] rounded-lg flex items-center justify-center z-10 transition-all">
@@ -565,6 +567,52 @@ export default function AdminUsersPage() {
                             </div>
 
                             {isAdminRoleGlobal && (
+                                <div>
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">
+                                        {t('admin.users.circuitLabel')}
+                                    </label>
+                                    <select
+                                        value={createCircuitId}
+                                        onChange={(e) => setCreateCircuitId(e.target.value)}
+                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
+                                    >
+                                        <option value="">{t('admin.users.noCircuit')}</option>
+                                        {circuits.map(c => (
+                                            <option key={c.id} value={c.code}>
+                                                {c.code}{c.region ? ` — ${c.region}` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.editModal.roleLabel')}</label>
+                                <div className="flex flex-col gap-2">
+                                    {ROLE_DEFINITIONS.filter(r => r.value !== 'SC' || isAdminRoleGlobal).map(role => {
+                                        const isActive = createRole === role.value;
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={role.value}
+                                                onClick={() => setCreateRole(role.value)}
+                                                className={`p-3 rounded-lg border text-sm font-bold transition-all flex items-center justify-between
+                                                    ${isActive
+                                                        ? 'bg-primary/10 dark:bg-primary/20 border-primary text-primary dark:text-primary-light ring-1 ring-primary/30'
+                                                        : 'bg-background border-surface-border text-muted hover:text-main hover:bg-surface-border/40'
+                                                    }
+                                                `}
+                                            >
+                                                <span>{getRoleLabel(role.value)}</span>
+                                                {isActive && <CheckCircle2 className="w-4 h-4 text-primary dark:text-primary-light" />}
+                                                {!isActive && <div className="w-4 h-4 rounded-full border-2 border-surface-border" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {isAdminRoleGlobal && createRole !== 'SC' && (
                                 <div className="relative">
                                     <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
                                     <div className="relative">
@@ -589,7 +637,7 @@ export default function AdminUsersPage() {
                                                 >
                                                     {t('admin.users.createModal.noInitialLink')}
                                                 </button>
-                                                {congregations.filter(c => c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).map(c => (
+                                                {congregations.filter(c => (!createCircuitId || (c as any).circuitId === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).map(c => (
                                                     <button
                                                         key={c.id}
                                                         type="button"
@@ -599,7 +647,7 @@ export default function AdminUsersPage() {
                                                         {c.name}
                                                     </button>
                                                 ))}
-                                                {congregations.filter(c => c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).length === 0 && (
+                                                {congregations.filter(c => (!createCircuitId || (c as any).circuitId === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).length === 0 && (
                                                     <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
                                                 )}
                                             </div>
@@ -645,47 +693,23 @@ export default function AdminUsersPage() {
                                 />
                             </div>
 
-                            {isAdminRoleGlobal && (
-                                <div className="relative">
-                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
-                                        <input
-                                            type="text"
-                                            value={congSearchEdit}
-                                            onChange={(e) => { setCongSearchEdit(e.target.value); setShowCongDropEdit(true); if (!e.target.value) { setEditCongId(''); } }}
-                                            onFocus={() => setShowCongDropEdit(true)}
-                                            placeholder={editCongId ? (congregations.find(c => c.id === editCongId)?.name || t('admin.congregations.searchPlaceholder')) : t('admin.congregations.searchPlaceholder')}
-                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                                        />
-                                    </div>
-                                    {showCongDropEdit && (
-                                        <>
-                                            <div className="fixed inset-0 z-10" onClick={() => setShowCongDropEdit(false)} />
-                                            <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setEditCongId(''); setCongSearchEdit(''); setShowCongDropEdit(false); }}
-                                                    className="w-full text-left px-4 py-2.5 text-sm text-muted hover:bg-background font-medium border-b border-surface-border"
-                                                >
-                                                    {t('admin.users.editModal.noLink')}
-                                                </button>
-                                                {congregations.filter(c => c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).map(c => (
-                                                    <button
-                                                        key={c.id}
-                                                        type="button"
-                                                        onClick={() => { setEditCongId(c.id); setCongSearchEdit(c.name); setShowCongDropEdit(false); }}
-                                                        className={`w-full text-left px-4 py-2.5 text-sm font-bold hover:bg-background transition-colors ${ editCongId === c.id ? 'text-primary font-extrabold' : 'text-main'}`}
-                                                    >
-                                                        {c.name}
-                                                    </button>
-                                                ))}
-                                                {congregations.filter(c => c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).length === 0 && (
-                                                    <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
-                                                )}
-                                            </div>
-                                        </>
-                                    )}
+                            {isAdminRoleGlobal && editingUser?.id !== user?.uid && (
+                                <div>
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">
+                                        {t('admin.users.circuitLabel')}
+                                    </label>
+                                    <select
+                                        value={editCircuitId}
+                                        onChange={(e) => setEditCircuitId(e.target.value)}
+                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
+                                    >
+                                        <option value="">{t('admin.users.noCircuit')}</option>
+                                        {circuits.map(c => (
+                                            <option key={c.id} value={c.code}>
+                                                {c.code}{c.region ? ` — ${c.region}` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
                             )}
 
@@ -710,9 +734,6 @@ export default function AdminUsersPage() {
                                                     key={role.value}
                                                     onClick={() => {
                                                         setEditRoles([role.value]);
-                                                        if (role.value !== 'SC') {
-                                                            setEditCircuitId('');
-                                                        }
                                                     }}
                                                     className={`p-4 rounded-lg border text-sm font-bold transition-all flex items-center justify-between
                                                         ${isActive
@@ -731,23 +752,47 @@ export default function AdminUsersPage() {
                                 )}
                             </div>
 
-                            {isAdminRoleGlobal && editingUser?.id !== user?.uid && editRoles.includes('SC') && (
-                                <div>
-                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">
-                                        {t('admin.users.circuitLabel')}
-                                    </label>
-                                    <select
-                                        value={editCircuitId}
-                                        onChange={(e) => setEditCircuitId(e.target.value)}
-                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
-                                    >
-                                        <option value="">{t('admin.users.noCircuit')}</option>
-                                        {circuits.map(c => (
-                                            <option key={c.id} value={c.code}>
-                                                {c.code}{c.region ? ` — ${c.region}` : ''}
-                                            </option>
-                                        ))}
-                                    </select>
+                            {isAdminRoleGlobal && !editRoles.includes('SC') && (
+                                <div className="relative">
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
+                                        <input
+                                            type="text"
+                                            value={congSearchEdit}
+                                            onChange={(e) => { setCongSearchEdit(e.target.value); setShowCongDropEdit(true); if (!e.target.value) { setEditCongId(''); } }}
+                                            onFocus={() => setShowCongDropEdit(true)}
+                                            placeholder={editCongId ? (congregations.find(c => c.id === editCongId)?.name || t('admin.congregations.searchPlaceholder')) : t('admin.congregations.searchPlaceholder')}
+                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                                        />
+                                    </div>
+                                    {showCongDropEdit && (
+                                        <>
+                                            <div className="fixed inset-0 z-10" onClick={() => setShowCongDropEdit(false)} />
+                                            <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setEditCongId(''); setCongSearchEdit(''); setShowCongDropEdit(false); }}
+                                                    className="w-full text-left px-4 py-2.5 text-sm text-muted hover:bg-background font-medium border-b border-surface-border"
+                                                >
+                                                    {t('admin.users.editModal.noLink')}
+                                                </button>
+                                                {congregations.filter(c => (!editCircuitId || (c as any).circuitId === editCircuitId) && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).map(c => (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onClick={() => { setEditCongId(c.id); setCongSearchEdit(c.name); setShowCongDropEdit(false); }}
+                                                        className={`w-full text-left px-4 py-2.5 text-sm font-bold hover:bg-background transition-colors ${ editCongId === c.id ? 'text-primary font-extrabold' : 'text-main'}`}
+                                                    >
+                                                        {c.name}
+                                                    </button>
+                                                ))}
+                                                {congregations.filter(c => (!editCircuitId || (c as any).circuitId === editCircuitId) && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).length === 0 && (
+                                                    <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
+                                                )}
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                             )}
 

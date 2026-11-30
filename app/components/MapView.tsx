@@ -724,8 +724,9 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     }, [isFullscreen, isInteractionEnabled]);
 
     return (
+        <div className="flex flex-col w-full h-full">
         <div
-            className={`w-full h-full relative overflow-hidden rounded-lg shadow-sm border border-gray-100 ${isFullscreen ? 'fixed inset-0 z-[5000] rounded-none border-0 bg-white' : ''}`}
+            className={`w-full flex-1 min-h-0 relative overflow-hidden rounded-lg shadow-sm border border-gray-100 ${isFullscreen ? 'fixed inset-0 z-[5000] rounded-none border-0 bg-white' : ''}`}
             style={isFullscreen ? { height: '100dvh', width: '100vw' } : {}}
             onMouseDown={(e) => {
                 if (isInteractionEnabled) return;
@@ -766,8 +767,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
 
             {/* Floating Legend (Bottom Center) - Enhanced Design */}
-            {showLegend && (
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-md px-5 py-3 rounded-lg shadow-xl shadow-gray-200/50 border border-gray-100 flex items-center gap-6 z-10 scale-95 transition-transform group-hover:scale-100 origin-bottom">
+            {showLegend && isFullscreen && (
+                <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-1rem)] bg-white/90 backdrop-blur-md px-2.5 sm:px-5 py-1.5 sm:py-3 rounded-lg shadow-xl shadow-gray-200/50 border border-gray-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-6 z-10 scale-90 sm:scale-95 transition-transform group-hover:scale-100 origin-bottom">
                     {isTraditional ? (
                         <>
                             <div className="flex flex-col items-center gap-1">
@@ -927,6 +928,49 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                         : {}
                 }
             />
+        </div>
+        {showLegend && !isFullscreen && (
+            <div className="mt-2 w-full bg-white dark:bg-slate-900 px-3 py-2 rounded-lg shadow-sm border border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                {isTraditional ? (
+                    <>
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['OCUPADO'].color }} />
+                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.completed')}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['partial'].color }} />
+                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.partial')}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['AGUARDANDO'].color }} />
+                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.pending')}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['NAO_VISITAR'].color }} />
+                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.doNotVisit')}</span>
+                        </div>
+                    </>
+                ) : (
+                    Object.entries(STATUS_CONFIG)
+                        .filter(([key]) => ['OCUPADO', 'AGUARDANDO', 'NAO_CONTATADO', 'NAO_VISITAR', 'MUDOU'].includes(key))
+                        .map(([key, config]) => {
+                            const legendKeyMap: Record<string, string> = {
+                                OCUPADO: 'mapLegend.contacted',
+                                AGUARDANDO: 'mapLegend.waiting',
+                                NAO_CONTATADO: 'mapLegend.notFound',
+                                NAO_VISITAR: 'mapLegend.doNotVisit',
+                                MUDOU: 'mapLegend.moved'
+                            };
+                            return (
+                                <div key={key} className="flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: config.color }} />
+                                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{legendKeyMap[key] ? t(legendKeyMap[key]) : config.label}</span>
+                                </div>
+                            );
+                        })
+                )}
+            </div>
+        )}
         </div>
     );
 }

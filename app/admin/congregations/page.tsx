@@ -42,6 +42,7 @@ import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
 // eslint-disable-next-line no-restricted-imports
 import { getCongregations, saveCongregation, deleteCongregation, migrateCongregation } from '@/lib/services/admin';
 import DropDownItem from '@/app/components/DropDownItem';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 
 
 
@@ -479,88 +480,81 @@ export default function CongregationsPage() {
                                         <MoreVertical className="w-5 h-5" />
                                     </button>
 
-                                    {openMenuId === cong.id && (
-                                        <>
-                                            <div
-                                                className="fixed inset-0 z-40"
+                                    <ActionSheetModal
+                                        isOpen={openMenuId === cong.id}
+                                        onClose={() => setOpenMenuId(null)}
+                                        title={cong.name}
+                                    >
+                                        {isAdminRoleGlobal && (
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Pencil}
+                                                label={t('admin.congregations.actions.edit')}
+                                                variant="neutral"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     setOpenMenuId(null);
+                                                    setEditingCongregation(cong);
+                                                    setNewName(cong.name);
+                                                    setNewCity(cong.city || '');
+                                                    setNewCategory(cong.category || 'TRADITIONAL');
+                                                    setNewTermType(cong.termType || 'city');
+                                                    setCustomId(cong.id);
+                                                    setNewCode(cong.code || '');
+                                                    setNewCircuitCode(cong.circuitCode || '');
+                                                    const matchedCircuit = circuits.find(c => c.code === cong.circuitCode);
+                                                    setCircuitSearch(matchedCircuit ? (matchedCircuit.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : matchedCircuit.code) : (cong.circuitCode || ''));
+                                                    setShowCircuitDropdown(false);
+                                                    setIsCreateModalOpen(true);
                                                 }}
-                                            ></div>
-                                            <div className="absolute right-0 top-full mt-1 w-48 bg-surface border border-surface-border rounded-xl shadow-2xl z-50 p-1 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
-                                                {isAdminRoleGlobal && (
-                                                    <DropDownItem
-                                                        icon={Pencil}
-                                                        label={t('admin.congregations.actions.edit')}
-                                                        variant="neutral"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setOpenMenuId(null);
-                                                            setEditingCongregation(cong);
-                                                            setNewName(cong.name);
-                                                            setNewCity(cong.city || '');
-                                                            setNewCategory(cong.category || 'TRADITIONAL');
-                                                            setNewTermType(cong.termType || 'city');
-                                                            setCustomId(cong.id);
-                                                            setNewCode(cong.code || '');
-                                                            setNewCircuitCode(cong.circuitCode || '');
-                                                            const matchedCircuit = circuits.find(c => c.code === cong.circuitCode);
-                                                            setCircuitSearch(matchedCircuit ? (matchedCircuit.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : matchedCircuit.code) : (cong.circuitCode || ''));
-                                                            setShowCircuitDropdown(false);
-                                                            setIsCreateModalOpen(true);
-                                                        }}
-                                                    />
-                                                )}
+                                            />
+                                        )}
 
-                                                {userCongId === cong.id ? (
-                                                    <DropDownItem
-                                                        icon={LogOut}
-                                                        label={t('admin.congregations.actions.leave')}
-                                                        variant="orange"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setOpenMenuId(null);
-                                                            handleLeaveCongregation();
-                                                        }}
-                                                    />
-                                                ) : (
-                                                    <DropDownItem
-                                                        icon={LogIn}
-                                                        label={t('admin.congregations.actions.enter')}
-                                                        variant="primary"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setOpenMenuId(null);
-                                                            handleEnterCongregation(cong.id);
-                                                        }}
-                                                    />
-                                                )}
+                                        {userCongId === cong.id ? (
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={LogOut}
+                                                label={t('admin.congregations.actions.leave')}
+                                                variant="orange"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setOpenMenuId(null);
+                                                    handleLeaveCongregation();
+                                                }}
+                                            />
+                                        ) : (
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={LogIn}
+                                                label={t('admin.congregations.actions.enter')}
+                                                variant="primary"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setOpenMenuId(null);
+                                                    handleEnterCongregation(cong.id);
+                                                }}
+                                            />
+                                        )}
 
-                                                {isAdminRoleGlobal && (
-                                                    <>
-                                                        <div className="h-px bg-surface-border my-1"></div>
-
-                                                        <DropDownItem
-                                                            icon={Trash2}
-                                                            label={t('admin.congregations.actions.delete')}
-                                                            variant="danger"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setOpenMenuId(null);
-                                                                setConfirmModal({
-                                                                    title: t('admin.congregations.deleteConfirm.title'),
-                                                                    message: t('admin.congregations.deleteConfirm.message', { name: cong.name }),
-                                                                    variant: 'danger',
-                                                                    onConfirm: () => handleDelete(cong.id)
-                                                                });
-                                                            }}
-                                                        />
-                                                    </>
-                                                )}
-                                            </div>
-                                        </>
-                                    )}
+                                        {isAdminRoleGlobal && (
+                                            <DropDownItem
+                                                size="lg"
+                                                icon={Trash2}
+                                                label={t('admin.congregations.actions.delete')}
+                                                variant="danger"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setOpenMenuId(null);
+                                                    setConfirmModal({
+                                                        title: t('admin.congregations.deleteConfirm.title'),
+                                                        message: t('admin.congregations.deleteConfirm.message', { name: cong.name }),
+                                                        variant: 'danger',
+                                                        onConfirm: () => handleDelete(cong.id)
+                                                    });
+                                                }}
+                                            />
+                                        )}
+                                    </ActionSheetModal>
                                 </div>
                             </div>
                         ))}

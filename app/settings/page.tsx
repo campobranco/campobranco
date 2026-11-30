@@ -78,6 +78,7 @@ import { Capacitor } from '@capacitor/core';
 
 import BottomNav from '@/app/components/BottomNav';
 import { APP_VERSION } from '@/lib/version';
+import ActionSheetModal from '@/app/components/ActionSheetModal';
 
 import ConfirmationModal from '@/app/components/ConfirmationModal';
 import LanguagePickerModal from '@/app/components/LanguagePickerModal';
@@ -406,14 +407,38 @@ const [uploading, setUploading] = useState(false);
             if (newValue) {
                 if (['mapsCreate', 'mapsEdit', 'mapsDelete'].includes(field)) {
                     updates.mapsView = true;
+                    if (field === 'mapsEdit') {
+                        updates.mapsCreate = true;
+                        updates.mapsDelete = true;
+                    }
                 }
                 if (['witnessingCreate', 'witnessingEdit', 'witnessingDelete'].includes(field)) {
                     updates.witnessingView = true;
+                    if (field === 'witnessingEdit') {
+                        updates.witnessingCreate = true;
+                        updates.witnessingDelete = true;
+                    }
                 }
                 if (['s13Create', 's13Edit', 's13Delete'].includes(field)) {
                     updates.s13View = true;
+                    if (field === 's13Edit') {
+                        updates.s13Create = true;
+                        updates.s13Delete = true;
+                    }
                 }
             } else {
+                if (field === 'mapsEdit') {
+                    updates.mapsCreate = false;
+                    updates.mapsDelete = false;
+                }
+                if (field === 'witnessingEdit') {
+                    updates.witnessingCreate = false;
+                    updates.witnessingDelete = false;
+                }
+                if (field === 's13Edit') {
+                    updates.s13Create = false;
+                    updates.s13Delete = false;
+                }
                 // Se desabilitou a visualização, desliga criação/edição/exclusão da mesma categoria
                 if (field === 'mapsView') {
                     updates.mapsCreate = false;
@@ -797,14 +822,14 @@ const [uploading, setUploading] = useState(false);
                 </div>
             </header>
 
-            <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
+            <main className="max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-8">
 
                 {/* General Section (All Users) */}
                 <section className="space-y-4">
                     <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest pl-1">{t('settings.account.title')}</h2>
-                    <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                        <div className="flex items-center gap-4">
-                            <div className="w-16 h-16 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border cursor-pointer" onClick={() => document.getElementById('avatarInput')?.click()}>
+                    <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
+                        <div className="flex items-center gap-3 sm:gap-4 w-full md:w-auto min-w-0 flex-1">
+                            <div className="w-16 h-16 shrink-0 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border cursor-pointer" onClick={() => document.getElementById('avatarInput')?.click()}>
                                 {previewUrl ? (
                                     <img src={previewUrl} alt="Preview" width={64} height={64} className="rounded-full object-cover w-16 h-16" />
                                 ) : user.photoURL ? (
@@ -820,20 +845,21 @@ const [uploading, setUploading] = useState(false);
                                     setPreviewUrl(URL.createObjectURL(file));
                                 }
                             }} />
-                            <div>
-                                <h3 className="text-lg font-bold text-main">{profileName || user.displayName || t('settings.account.defaultUser')}</h3>
-                                <p className="text-muted text-sm">{user.email}</p>
+                            <div className="min-w-0 flex-1">
+                                <h3 className="text-lg font-bold text-main truncate">{profileName || user.displayName || t('settings.account.defaultUser')}</h3>
+                                <p className="text-muted text-[11px] sm:text-sm truncate" title={user.email || ''}>{user.email}</p>
                                 {actualCongName && (
                                     <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-primary">
                                         <Building2 className="w-3.5 h-3.5 shrink-0" />
                                         <span>{actualCongName}</span>
                                     </div>
                                 )}
-                                <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-primary-light/50 text-primary-dark dark:bg-primary-dark/30 dark:text-primary-light">
-                                    <Shield className="w-3 h-3" />
+                                <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-primary-dark dark:text-primary-light">
+                                    <Shield className="w-3.5 h-3.5 shrink-0" />
                                     {(() => {
                                         switch (role) {
                                             case 'ADMIN': return t('settings.account.roles.admin');
+                                            case 'SC': return t('settings.admin.roleBadges.SC');
                                             case 'ANCIAO': return t('settings.account.roles.elder');
                                             case 'SERVO': return t('settings.account.roles.servant');
                                             default: return t('settings.account.roles.publisher');
@@ -997,7 +1023,7 @@ const [uploading, setUploading] = useState(false);
                 {showEditModal && (
                     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
                         <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-                            <div className="bg-surface border border-surface-border rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200 text-center my-8">
+                            <div className="bg-surface border border-surface-border rounded-xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200 text-center my-8">
                                 <div className="flex justify-between items-start mb-6">
                                     <div>
                                         <h2 className="text-2xl font-bold text-main tracking-tight">{t('settings.account.editModal.title')}</h2>
@@ -1235,28 +1261,28 @@ const [uploading, setUploading] = useState(false);
                                         );
 
                                         return (
-                                            <div key={member.id} className="flex items-center justify-between p-3 bg-background rounded-lg border border-surface-border">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 bg-surface rounded-full flex items-center justify-center text-muted font-bold border border-surface-border shadow-sm">
+                                            <div key={member.id} className="flex items-center justify-between gap-2 p-3 bg-background rounded-lg border border-surface-border">
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <div className="w-10 h-10 shrink-0 bg-surface rounded-full flex items-center justify-center text-muted font-bold border border-surface-border shadow-sm">
                                                         {member.photoURL ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" /> : <User className="w-5 h-5" />}
                                                     </div>
-                                                    <div>
-                                                        <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${member.role === 'ANCIAO' ? 'bg-primary-light/80 text-primary-dark dark:bg-primary-dark/80 dark:text-primary-light' :
+                                                    <div className="min-w-0 flex-1">
+                                                        <h4 className="font-bold text-sm text-main truncate">{member.name || member.email?.split('@')[0]}</h4>
+                                                        <div className="flex flex-col items-start gap-1 mt-0.5 min-w-0">
+                                                            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate ${member.role === 'ANCIAO' ? 'bg-primary-light/80 text-primary-dark dark:bg-primary-dark/80 dark:text-primary-light' :
                                                                 member.role === 'SERVO' ? 'bg-primary-light/50 text-primary-dark dark:bg-primary-dark/50 dark:text-primary-light' :
                                                                     'bg-surface-border text-muted dark:bg-surface-border'
                                                                 }`}>
                                                                 {t(`settings.admin.roleBadges.${member.role || 'PUBLICADOR'}`)}
                                                             </span>
-                                                            <span className="text-[10px] text-muted truncate max-w-[150px] sm:max-w-none">{member.email}</span>
+                                                            <span className="text-[11px] text-muted truncate w-full" title={member.email || ''}>{member.email}</span>
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 {/* Actions - Only Elders can manage, Admin manages everyone */}
                                                 {(isAdminRoleGlobal || (isElder && member.role !== 'ADMIN' && member.role !== 'ANCIAO')) && member.id !== user?.uid && (
-                                                    <div className="relative">
+                                                    <div className="relative shrink-0">
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
@@ -1267,54 +1293,58 @@ const [uploading, setUploading] = useState(false);
                                                             <MoreVertical className="w-5 h-5" />
                                                         </button>
 
-                                                        {openMenuId === member.id && (
-                                                            <div className="absolute right-0 top-10 bg-surface rounded-lg shadow-xl border border-surface-border p-1 z-50 min-w-[180px] animate-in fade-in zoom-in-95 duration-200">
-                                                                {/* Permissões: apenas para Publicador (Admin, Ancião e Servo herdam acesso total) */}
-                                                                {(!member.role || member.role === 'PUBLICADOR') && (
-                                                                    <button
-                                                                        onClick={() => handleOpenPermissions(member)}
-                                                                        className="flex items-center gap-2 px-3 py-2.5 text-sm font-bold text-main hover:bg-background rounded-lg transition-colors w-full text-left"
-                                                                    >
-                                                                        <Key className="w-4 h-4 text-primary" />
-                                                                        {t('settings.admin.actions.permissions')}
-                                                                    </button>
-                                                                )}
+                                                        <ActionSheetModal
+                                                            isOpen={openMenuId === member.id}
+                                                            onClose={() => setOpenMenuId(null)}
+                                                            title={member.name || member.email}
+                                                        >
+                                                            {/* Permissões: apenas para Publicador (Admin, Ancião e Servo herdam acesso total) */}
+                                                            {(!member.role || member.role === 'PUBLICADOR') && (
+                                                                <button
+                                                                    onClick={() => handleOpenPermissions(member)}
+                                                                    className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-main hover:bg-background rounded-xl transition-colors w-full text-left"
+                                                                >
+                                                                    <Key className="w-5 h-5 text-primary shrink-0" />
+                                                                    {t('settings.admin.actions.permissions')}
+                                                                </button>
+                                                            )}
 
-                                                                {/* Promover/Rebaixar (Ancião/Admin) */}
+                                                            {/* Promover/Rebaixar (não aplicável a SC ou ADMIN) */}
+                                                            {member.role !== 'SC' && member.role !== 'ADMIN' && (
                                                                 <button
                                                                     onClick={() => handlePromote(member.id, member.role)}
-                                                                    className={`flex items-center gap-2 px-3 py-2.5 text-sm font-bold rounded-lg transition-colors w-full text-left ${(!member.role || member.role === 'PUBLICADOR') ? 'border-t border-surface-border ' : ''}${member.role === 'SERVO' ? 'text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20' : 'text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30'}`}
+                                                                    className={`flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold rounded-xl transition-colors w-full text-left ${member.role === 'SERVO' ? 'text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20' : 'text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30'}`}
                                                                 >
-                                                                    <Shield className="w-4 h-4" />
+                                                                    <Shield className="w-5 h-5 shrink-0" />
                                                                     {member.role === 'ANCIAO' ? t('settings.admin.actions.demoteToServant') :
                                                                         member.role === 'SERVO' ? t('settings.admin.actions.demoteToPublisher') :
                                                                             t('settings.admin.actions.promoteToServant')}
                                                                 </button>
+                                                            )}
 
-                                                                {/* Promover a Ancião (estritamente Admin global) */}
-                                                                {isAdminRoleGlobal && member.role === 'SERVO' && (
-                                                                    <button
-                                                                        onClick={() => {
-                                                                            handleSetAnciao(member.id);
-                                                                            setOpenMenuId(null);
-                                                                        }}
-                                                                        className="flex items-center gap-2 px-3 py-2.5 text-sm font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors w-full text-left border-t border-surface-border"
-                                                                    >
-                                                                        <Shield className="w-4 h-4" />
-                                                                        {t('settings.admin.actions.promoteToElder')}
-                                                                    </button>
-                                                                )}
-
-                                                                {/* Remover da Congregação */}
+                                                            {/* Promover a Ancião (estritamente Admin global) */}
+                                                            {isAdminRoleGlobal && member.role === 'SERVO' && (
                                                                 <button
-                                                                    onClick={() => handleRemove(member.id)}
-                                                                    className="flex items-center gap-2 px-3 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors w-full text-left border-t border-surface-border"
+                                                                    onClick={() => {
+                                                                        handleSetAnciao(member.id);
+                                                                        setOpenMenuId(null);
+                                                                    }}
+                                                                    className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-colors w-full text-left"
                                                                 >
-                                                                    <UserMinus className="w-4 h-4" />
-                                                                    {t('settings.admin.actions.removeFromCongregation')}
+                                                                    <Shield className="w-5 h-5 shrink-0" />
+                                                                    {t('settings.admin.actions.promoteToElder')}
                                                                 </button>
-                                                            </div>
-                                                        )}
+                                                            )}
+
+                                                            {/* Remover da Congregação */}
+                                                            <button
+                                                                onClick={() => handleRemove(member.id)}
+                                                                className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors w-full text-left"
+                                                            >
+                                                                <UserMinus className="w-5 h-5 shrink-0" />
+                                                                {t('settings.admin.actions.removeFromCongregation')}
+                                                            </button>
+                                                        </ActionSheetModal>
                                                     </div>
                                                 )}
                                             </div>
@@ -1366,27 +1396,31 @@ const [uploading, setUploading] = useState(false);
                                             <Users className="w-4 h-4" />
                                             {t('settings.admin.global.members')}
                                         </Link>
-                                        <Link
-                                            href="/orphaned-data"
-                                            className="inline-block bg-background hover:bg-primary-light/50 dark:hover:bg-primary-dark/30 text-primary border border-surface-border font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
-                                        >
-                                            <Database className="w-4 h-4" />
-                                            {t('settings.admin.global.orphanedData')}
-                                        </Link>
-                                        <Link
-                                            href="/admin/bugs"
-                                            className="inline-block bg-background hover:bg-orange-50 dark:hover:bg-orange-950/20 text-orange-600 border border-orange-200 dark:border-orange-900/30 font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
-                                        >
-                                            <Bug className="w-4 h-4" />
-                                            {t('settings.admin.global.bugReports')}
-                                        </Link>
-                                        <Link
-                                            href="/admin/logs"
-                                            className="inline-block bg-background hover:bg-blue-50 dark:hover:bg-blue-950/20 text-blue-600 border border-blue-200 dark:border-blue-900/30 font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
-                                        >
-                                            <Terminal className="w-4 h-4" />
-                                            {t('settings.admin.global.systemLogs')}
-                                        </Link>
+                                        {role !== 'SC' && (
+                                            <>
+                                                <Link
+                                                    href="/orphaned-data"
+                                                    className="inline-block bg-background hover:bg-primary-light/50 dark:hover:bg-primary-dark/30 text-primary border border-surface-border font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
+                                                >
+                                                    <Database className="w-4 h-4" />
+                                                    {t('settings.admin.global.orphanedData')}
+                                                </Link>
+                                                <Link
+                                                    href="/admin/bugs"
+                                                    className="inline-block bg-background hover:bg-orange-50 dark:hover:bg-orange-950/20 text-orange-600 border border-orange-200 dark:border-orange-900/30 font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
+                                                >
+                                                    <Bug className="w-4 h-4" />
+                                                    {t('settings.admin.global.bugReports')}
+                                                </Link>
+                                                <Link
+                                                    href="/admin/logs"
+                                                    className="inline-block bg-background hover:bg-blue-50 dark:hover:bg-blue-950/20 text-blue-600 border border-blue-200 dark:border-blue-900/30 font-bold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2"
+                                                >
+                                                    <Terminal className="w-4 h-4" />
+                                                    {t('settings.admin.global.systemLogs')}
+                                                </Link>
+                                            </>
+                                        )}
                                     </div>
 
                                 </div>
@@ -1722,29 +1756,30 @@ const [uploading, setUploading] = useState(false);
 
             {/* Modal de Configuração de Permissões */}
             {selectedMemberForPermissions && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-surface rounded-2xl w-full max-w-2xl p-6 sm:p-8 shadow-2xl border border-surface-border animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-                        <div className="flex justify-between items-start mb-6 border-b border-surface-border pb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2.5 bg-primary-light/50 dark:bg-primary-dark/30 text-primary dark:text-primary-light rounded-xl">
-                                    <Key className="w-5 h-5" />
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-surface rounded-xl sm:rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl border border-surface-border animate-in zoom-in-95 duration-200 flex flex-col max-h-[92dvh]">
+                        <div className="flex justify-between items-start mb-3 sm:mb-5 border-b border-surface-border pb-3">
+                            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                                <div className="p-2 sm:p-2.5 bg-primary-light/50 dark:bg-primary-dark/30 text-primary dark:text-primary-light rounded-xl shrink-0">
+                                    <Key className="w-4 h-4 sm:w-5 sm:h-5" />
                                 </div>
-                                <div>
-                                    <h2 className="text-xl font-bold text-main tracking-tight">Permissões Detalhadas</h2>
-                                    <p className="text-xs text-muted font-medium">Configurando acessos para {selectedMemberForPermissions.name || selectedMemberForPermissions.email}</p>
+                                <div className="min-w-0">
+                                    <h2 className="text-lg sm:text-xl font-bold text-main tracking-tight leading-tight">Permissões Detalhadas</h2>
+                                    <p className="text-xs text-muted font-medium truncate">Configurando acessos para {selectedMemberForPermissions.name || selectedMemberForPermissions.email}</p>
                                 </div>
                             </div>
                             <button 
                                 onClick={() => { setSelectedMemberForPermissions(null); setEditingPermissions({}); }} 
-                                className="p-2 hover:bg-background rounded-full transition-colors"
+                                className="p-1.5 sm:p-2 hover:bg-background rounded-full transition-colors shrink-0"
                             >
                                 <X className="w-5 h-5 text-muted" />
                             </button>
                         </div>
 
+                        <div className="overflow-y-auto pr-1 space-y-4 sm:space-y-6 flex-1 py-1">
                         {/* Aviso de Auto-Edição */}
                         {selectedMemberForPermissions.id === user?.uid && (
-                            <div className="mb-6 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 p-4 rounded-xl flex items-start gap-3">
+                            <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 p-3 sm:p-4 rounded-xl flex items-start gap-3">
                                 <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                                 <div>
                                     <h4 className="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Edição Bloqueada</h4>
@@ -1757,41 +1792,41 @@ const [uploading, setUploading] = useState(false);
 
                         {/* Presets Rápidos */}
                         {selectedMemberForPermissions.id !== user?.uid && (
-                            <div className="mb-6 p-4 bg-background/50 dark:bg-background/25 border border-surface-border rounded-xl">
-                                <span className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2.5">Configurações Rápidas (Presets)</span>
-                                <div className="flex flex-wrap gap-2">
+                            <div className="p-3 sm:p-4 bg-background/50 dark:bg-background/25 border border-surface-border rounded-xl">
+                                <span className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2">Configurações Rápidas (Presets)</span>
+                                <div className="flex flex-wrap gap-1.5 sm:gap-2">
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('maps_pub')}
-                                        className="px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-xs font-bold text-main transition-colors active:scale-95"
+                                        className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
                                         Publicador
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('witness_support')}
-                                        className="px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-xs font-bold text-main transition-colors active:scale-95"
+                                        className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
                                         Ajudante de TP
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('view_only')}
-                                        className="px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-xs font-bold text-main transition-colors active:scale-95"
+                                        className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
                                         Somente Visualizar
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('local_admin')}
-                                        className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg text-xs font-bold text-primary transition-colors active:scale-95"
+                                        className="px-2.5 sm:px-3 py-1.5 bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg text-[11px] sm:text-xs font-bold text-primary transition-colors active:scale-95"
                                     >
                                         Acesso Total
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('clear')}
-                                        className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-xs font-bold text-red-600 dark:text-red-400 transition-colors active:scale-95"
+                                        className="px-2.5 sm:px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-[11px] sm:text-xs font-bold text-red-600 dark:text-red-400 transition-colors active:scale-95"
                                     >
                                         Limpar Tudo
                                     </button>
@@ -1799,8 +1834,7 @@ const [uploading, setUploading] = useState(false);
                             </div>
                         )}
 
-                        <div className="overflow-y-auto pr-1 space-y-6 flex-1 py-1">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                                 {/* Seção Mapas e Territórios */}
                                 <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
                                     <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
@@ -1810,9 +1844,7 @@ const [uploading, setUploading] = useState(false);
                                     <div className="flex flex-col gap-2">
                                         {[
                                             { key: 'mapsView', label: 'Visualizar' },
-                                            { key: 'mapsCreate', label: 'Criar' },
-                                            { key: 'mapsEdit', label: 'Editar' },
-                                            { key: 'mapsDelete', label: 'Excluir' }
+                                            { key: 'mapsEdit', label: 'Editar' }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1847,9 +1879,7 @@ const [uploading, setUploading] = useState(false);
                                     <div className="flex flex-col gap-2">
                                         {[
                                             { key: 'witnessingView', label: 'Visualizar' },
-                                            { key: 'witnessingCreate', label: 'Criar Ponto' },
-                                            { key: 'witnessingEdit', label: 'Editar Ponto' },
-                                            { key: 'witnessingDelete', label: 'Excluir Ponto' }
+                                            { key: 'witnessingEdit', label: 'Editar' }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1886,9 +1916,7 @@ const [uploading, setUploading] = useState(false);
                                             { key: 'reportsView', label: 'Visualizar Relatórios' },
                                             { key: 's12Manage', label: 'Gerenciar Cartões S-12' },
                                             { key: 's13View', label: 'S-13: Visualizar' },
-                                            { key: 's13Create', label: 'S-13: Criar' },
-                                            { key: 's13Edit', label: 'S-13: Editar' },
-                                            { key: 's13Delete', label: 'S-13: Excluir' }
+                                            { key: 's13Edit', label: 'S-13: Editar' }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1952,10 +1980,10 @@ const [uploading, setUploading] = useState(false);
                             </div>
                         </div>
 
-                        <div className="mt-6 flex justify-end gap-3 border-t border-surface-border pt-4">
+                        <div className="mt-4 flex justify-end gap-2 sm:gap-3 border-t border-surface-border pt-3">
                             <button
                                 onClick={() => { setSelectedMemberForPermissions(null); setEditingPermissions({}); }}
-                                className="px-4 py-2.5 border border-surface-border text-muted rounded-xl text-xs font-bold hover:bg-background transition-colors"
+                                className="px-4 py-2.5 border border-surface-border text-muted rounded-xl text-xs font-bold hover:bg-background transition-colors whitespace-nowrap"
                             >
                                 Cancelar
                             </button>

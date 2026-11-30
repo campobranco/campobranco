@@ -15,7 +15,7 @@ import {
 import { db } from "@/lib/firebase";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from 'next/navigation';
-import ActionCenter, { IdleTerritory, DoNotVisitAddress } from "@/app/components/Dashboard/ActionCenter";
+import ActionCenter, { IdleTerritory, DoNotVisitAddress, ActiveWitnessingCheckIn } from "@/app/components/Dashboard/ActionCenter";
 import { ActionCenterSkeleton, NotificationsPageSkeleton } from "@/app/components/Skeleton";
 import { useTranslation } from "@/app/context/I18nContext";
 
@@ -28,6 +28,7 @@ export default function NotificationsPage() {
     const [pendingMapsCount, setPendingMapsCount] = useState(0);
     const [idleTerritories, setIdleTerritories] = useState<{ id: string; name: string; city: string; lastVisit?: any }[]>([]);
     const [doNotVisitAddresses, setDoNotVisitAddresses] = useState<DoNotVisitAddress[]>([]);
+    const [activeWitnessingPoints, setActiveWitnessingPoints] = useState<ActiveWitnessingCheckIn[]>([]);
     const [cityCompletion, setCityCompletion] = useState<{ cityName: string; percentage: number } | undefined>();
     const [expiringMaps, setExpiringMaps] = useState<{ id: string, title: string, daysLeft: number }[]>([]);
     const [assignmentsLoading, setAssignmentsLoading] = useState(true);
@@ -254,6 +255,35 @@ export default function NotificationsPage() {
         fetchIdleAndCompletion();
     }, [congregationId, role, isElder, isServant, loading]);
 
+    useEffect(() => {
+        if (!congregationId || !user) {
+            setActiveWitnessingPoints([]);
+            return;
+        }
+        const fetchActiveWitnessing = async () => {
+            try {
+                const q = query(collection(db, 'witnessing_points'), where('congregationId', '==', congregationId));
+                const snap = await getDocs(q);
+                const currentUserName = profileName || user?.displayName || '';
+                const activePoints: ActiveWitnessingCheckIn[] = snap.docs
+                    .map(d => ({ id: d.id, ...(d.data() as any) }))
+                    .filter(p => Array.isArray(p.activeUsers) && p.activeUsers.some((u: any) =>
+                        u.uid === user.uid || (!u.uid && currentUserName && u.name === currentUserName)
+                    ))
+                    .map(p => ({
+                        id: p.id,
+                        name: p.name || 'Ponto de Testemunho',
+                        congregationId: p.congregationId || congregationId,
+                        cityId: p.cityId || undefined
+                    }));
+                setActiveWitnessingPoints(activePoints);
+            } catch (e) {
+                console.error('Error fetching active witnessing points:', e);
+            }
+        };
+        fetchActiveWitnessing();
+    }, [congregationId, user, profileName]);
+
     const handleQuickAssign = async (territory: IdleTerritory) => {
         router.push(`/share-setup?ids=${territory.id}&returnUrl=/notifications`);
     };
@@ -272,7 +302,7 @@ export default function NotificationsPage() {
                 <h1 className="font-bold text-lg text-main tracking-tight">{t('notifications.title')}</h1>
             </header>
 
-            <main className="px-6 py-6 max-w-xl mx-auto">
+            <main className="px-3 sm:px-6 py-4 sm:py-6 max-w-xl mx-auto">
                 {assignmentsLoading || congregationDataLoading ? (
                     <ActionCenterSkeleton cards={5} />
                 ) : (
@@ -285,6 +315,7 @@ export default function NotificationsPage() {
                         idleTerritories={isElder || isServant || role === 'ADMIN' ? idleTerritories : []}
                         cityCompletion={cityCompletion}
                         expiringMaps={expiringMaps}
+                        activeWitnessingPoints={activeWitnessingPoints}
                         onAssignTerritory={handleQuickAssign}
                         onReviewDoNotVisit={(addr) => {
                             if (addr.territoryId) {

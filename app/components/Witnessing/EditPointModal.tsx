@@ -155,8 +155,9 @@ export default function EditPointModal({ isOpen, onClose, point, cityName, onSuc
     if (!isOpen || !point) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className="bg-surface border border-surface-border rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+            <div className="bg-surface border border-surface-border rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-300 max-h-[90dvh] overflow-hidden flex flex-col">
+                <div className="overflow-y-auto p-5 sm:p-6">
                 <div className="flex justify-between items-center mb-6">
                     <h2 className="text-xl font-bold text-main flex items-center gap-2">
                         <Pencil className="w-6 h-6 text-primary" />
@@ -288,6 +289,7 @@ export default function EditPointModal({ isOpen, onClose, point, cityName, onSuc
                         {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : t('witnessing.pointModal.saveBtn')}
                     </button>
                 </form>
+                </div>
             </div>
 
             {/* Map Picker Modal */}

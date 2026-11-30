@@ -112,7 +112,8 @@ export default function VisitReportModal({
         if (!publisherName && (profileName || user?.displayName)) {
             setPublisherName(profileName || user?.displayName || '');
         }
-    }, [profileName, user?.displayName, publisherName]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profileName, user?.displayName]);
 
     const toggleListening = () => {
         if (isListening) {
@@ -226,6 +227,17 @@ export default function VisitReportModal({
                                         {address.observations}
                                     </p>
                                 </div>
+                            )}
+
+                            {(resolvedLinks.googleMapsLink || resolvedLinks.wazeLink) && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsMapSelectOpen(true)}
+                                    className="mt-3 w-full bg-white hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-colors border border-gray-200 dark:border-slate-700"
+                                >
+                                    <Navigation className="w-3.5 h-3.5" />
+                                    {t('visitReport.navigateTo')}
+                                </button>
                             )}
                         </div>
 
@@ -364,16 +376,6 @@ export default function VisitReportModal({
                                 <History className="w-5 h-5" />
                             </button>
 
-                            {(resolvedLinks.googleMapsLink || resolvedLinks.wazeLink) && (
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMapSelectOpen(true)}
-                                    className="flex-1 bg-white hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-900 dark:text-white py-3.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-gray-200 dark:border-slate-700"
-                                >
-                                    <Navigation className="w-4 h-4" />
-                                    {t('visitReport.navigateTo')}
-                                </button>
-                            )}
                             <button
                                 onClick={handleSave}
                                 disabled={loading}
