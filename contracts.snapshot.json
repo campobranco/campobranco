@@ -154,7 +154,9 @@
     "input": [
       "visitId",
       "notes",
-      "status"
+      "status",
+      "visitDate",
+      "publisherName"
     ],
     "output": [
       "success",
