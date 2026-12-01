@@ -13,12 +13,46 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
+const CITY_STATS_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutos
+const cityStatsCache = new Map<string, { expiresAt: number; data: any }>();
+const cityStatsInFlight = new Map<string, Promise<any>>();
+
+/**
+ * Invalida o cache em memória de estatísticas (opcionalmente filtrado por congregação).
+ */
+export function invalidateCityStatsCache(congregationId?: string) {
+    if (!congregationId) {
+        cityStatsCache.clear();
+        return;
+    }
+    for (const key of Array.from(cityStatsCache.keys())) {
+        if (key.startsWith(`${congregationId}:`)) {
+            cityStatsCache.delete(key);
+        }
+    }
+}
+
 /**
  * Busca estatísticas de uma cidade dentro de uma congregação
  */
 export async function getCityStats(congregationId: string, cityId?: string, startDate?: Date | null, endDate?: Date | null) {
-    try {
-        if (!congregationId) throw new Error('Parâmetro congregationId é obrigatório.');
+    if (!congregationId) {
+        return { success: false, error: 'Parâmetro congregationId é obrigatório.' };
+    }
+
+    const cacheKey = `${congregationId}:${cityId || ''}:${startDate?.getTime() || ''}:${endDate?.getTime() || ''}`;
+    const cached = cityStatsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.data;
+    }
+
+    const inFlight = cityStatsInFlight.get(cacheKey);
+    if (inFlight) {
+        return inFlight;
+    }
+
+    const request = (async () => {
+        try {
 
         // 1. Define queries
         const territoriesQuery = query(
@@ -84,20 +118,31 @@ export async function getCityStats(congregationId: string, cityId?: string, star
             });
         }
 
-        return {
-            success: true,
-            territories,
-            history,
-            addresses
-        };
+            const result = {
+                success: true,
+                territories,
+                history,
+                addresses
+            };
+            cityStatsCache.set(cacheKey, {
+                expiresAt: Date.now() + CITY_STATS_CACHE_TTL_MS,
+                data: result
+            });
+            return result;
 
-    } catch (error: any) {
-        console.error("Cities Stats Service Error:", error);
-        return { 
-            success: false, 
-            error: error.message || "Failed to fetch stats" 
-        };
-    }
+        } catch (error: any) {
+            console.error("Cities Stats Service Error:", error);
+            return { 
+                success: false, 
+                error: error.message || "Failed to fetch stats" 
+            };
+        } finally {
+            cityStatsInFlight.delete(cacheKey);
+        }
+    })();
+
+    cityStatsInFlight.set(cacheKey, request);
+    return request;
 }
 
 /**
