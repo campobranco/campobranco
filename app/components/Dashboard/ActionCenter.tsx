@@ -78,7 +78,7 @@ export default function ActionCenter({
     noCongregation = false
 }: ActionCenterProps) {
     const { t } = useTranslation();
-    const { isCircuitOverseer } = useAuth();
+    const { isCircuitOverseer, termType } = useAuth();
     // Collect all notification items
     const items: React.ReactNode[] = [];
 
@@ -314,7 +314,7 @@ export default function ActionCenter({
                 <div className="flex-1 -mt-1 md:mt-0 pl-9 md:pl-0">
                     <h3 className="hidden md:flex font-bold text-blue-900 dark:text-primary-light/50 items-center gap-2 mb-1">
                         <Award className="w-4 h-4" />
-                        {t('dashboard.actionCenter.city100Title')}
+                        {termType === 'neighborhood' ? t('dashboard.actionCenter.neighborhood100Title') : t('dashboard.actionCenter.city100Title')}
                     </h3>
                     <p className="text-primary-dark/80 dark:text-primary-light/30 text-xs md:text-sm leading-tight md:leading-relaxed">
                         {t('dashboard.actionCenter.city100Desc', { city: cityCompletion.cityName })}

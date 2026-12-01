@@ -134,3 +134,6 @@ strix_runs/
 *google-services*.json
 google-services*.json
 android/app/google-services*.json
+
+# Firebase Emulator local data
+.firebase-emulator-data/

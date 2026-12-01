@@ -43,8 +43,9 @@ if (typeof window !== 'undefined') {
 }
 
 // Conecta o Firestore ao emulador local apenas fora de produção (dev/test)
-if (process.env.NODE_ENV !== 'production' && process.env.FIRESTORE_EMULATOR_HOST) {
-    const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
+const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST || process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST;
+if (process.env.NODE_ENV !== 'production' && firestoreEmulatorHost) {
+    const [host, port] = firestoreEmulatorHost.split(':');
     connectFirestoreEmulator(db, host, parseInt(port, 10));
 }
 

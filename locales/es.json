@@ -906,6 +906,7 @@
       "expiringDescPlural": "{title} vence en {days} días.",
       "territory100Short": "Territorio 100%",
       "city100Title": "Ciudad 100% Recorrida",
+      "neighborhood100Title": "Barrio 100% Recorrido",
       "city100Desc": "¡{city} ha sido finalizada!",
       "viewReportBtn": "VER INFORME",
       "idleWarningBadge": "MUCHO TIEMPO SIN REVISAR",
