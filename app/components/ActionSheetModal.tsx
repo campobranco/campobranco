@@ -43,10 +43,10 @@ export default function ActionSheetModal({
                     <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-surface-border shrink-0">
                         <div className="min-w-0">
                             {title && (
-                                <h3 className="font-bold text-main text-base truncate">{title}</h3>
+                                <h3 className="font-bold text-main text-base">{title}</h3>
                             )}
                             {subtitle && (
-                                <p className="text-xs text-muted truncate mt-0.5">{subtitle}</p>
+                                <p className="text-xs text-muted mt-0.5">{subtitle}</p>
                             )}
                         </div>
                         <button

@@ -26,7 +26,7 @@ export const VALID_CONGREGATION_CATEGORIES = ['TRADITIONAL', 'SIGN_LANGUAGE', 'F
 
 export async function saveCongregation(data: any) {
     try {
-        const { id, name, city, category, termType, customId, code, circuitCode } = data;
+        const { id, name, city, category, termType, customId, code, circuitCode, startDate } = data;
 
         // Validação estrita de schema (enum de categorias válidas)
         if (category && !VALID_CONGREGATION_CATEGORIES.includes(category as any)) {
@@ -46,6 +46,7 @@ export async function saveCongregation(data: any) {
             termType,
             code: code || null,
             circuitCode: circuitCode || null,
+            startDate: startDate || null,
             updatedAt: new Date().toISOString()
         }, { merge: true });
 
@@ -419,7 +420,7 @@ export async function bulkDeleteOrphans(ids: string[], originalCollectionName: s
 /**
  * Cria ou atualiza um circuito e sincroniza o Superintendente de Circuito (1:1)
  */
-export async function saveCircuit(data: { id?: string; code: string; region?: string | null; overseerId?: string | null }) {
+export async function saveCircuit(data: { id?: string; code: string; region?: string | null; overseerId?: string | null; category?: string | null }) {
     try {
         const normalizedCode = data.code.trim().toUpperCase();
         if (!/^[A-Z]{2}-\d{2}$/.test(normalizedCode)) {
@@ -486,15 +487,27 @@ export async function saveCircuit(data: { id?: string; code: string; region?: st
             }
         }
 
+        const nextCategory = data.category || 'TRADITIONAL';
+        if (!VALID_CONGREGATION_CATEGORIES.includes(nextCategory as any)) {
+            return { success: false, error: `Tipo de circuito inválido: '${nextCategory}'.` };
+        }
+
         batch.set(circuitRef, {
             code: finalId,
             region: data.region?.trim() || null,
+            category: nextCategory,
             overseerId: nextOverseerId,
             overseerName,
             overseerEmail,
             updatedAt: now,
             ...(data.id ? {} : { createdAt: now })
         }, { merge: true });
+
+        // Propaga o tipo para todas as congregações vinculadas a este circuito
+        const relatedCongsSnap = await getDocs(query(collection(db, 'congregations'), where('circuitCode', '==', finalId)));
+        relatedCongsSnap.docs.forEach((congDoc) => {
+            batch.update(congDoc.ref, { category: nextCategory, updatedAt: now });
+        });
 
         await batch.commit();
 

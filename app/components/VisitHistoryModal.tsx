@@ -73,40 +73,7 @@ export default function VisitHistoryModal({
             try {
                 let rawVisits: any[] = [];
 
-                // 1. Consulta histórico de registros na coleção 'shared_list_snapshots' onde itemId == addressId
-                try {
-                    const snapRef = collection(db, 'shared_list_snapshots');
-                    const snapQuery = query(snapRef, where('itemId', '==', addressId));
-                    const snapDocs = await getDocs(snapQuery);
-
-                    snapDocs.docs.forEach(d => {
-                        const data = d.data();
-                        const payload = data.data || data;
-                        const status = payload.visitStatus;
-                        if (status && status !== 'none') {
-                            const visitDate = payload.lastVisitedAt 
-                                || (data.updatedAt?.toDate ? data.updatedAt.toDate().toISOString() : null)
-                                || (data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : null);
-
-                            if (visitDate) {
-                                rawVisits.push({
-                                    id: d.id,
-                                    addressId: addressId,
-                                    status: status,
-                                    visitDate: visitDate,
-                                    notes: payload.notes || payload.observations || '',
-                                    userId: payload.lastVisitedBy || payload.userId || null,
-                                    publisherName: payload.publisherName || ''
-                                });
-                            }
-                        }
-                    });
-                } catch (e: any) {
-                    console.warn("[VISIT_HISTORY] Error fetching from shared_list_snapshots:", e);
-                    if (e?.code === 'permission-denied') hadPermissionDenied = true;
-                }
-
-                // 2. Consulta registros de relatórios de visita na coleção 'visits'
+                // 1. Consulta registros de relatórios de visita na coleção 'visits'
                 if (isSharedView && sharedVisits) {
                     const visitsForAddr = sharedVisits.filter((v: any) => v.addressId === addressId);
                     rawVisits.push(...visitsForAddr);
@@ -248,7 +215,7 @@ export default function VisitHistoryModal({
                 <div className="flex justify-between items-center mb-4 shrink-0">
                     <div>
                         <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('visitHistory.title')}</h2>
-                        {address && <p className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate max-w-[200px]">{address}</p>}
+                        {address && <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">{address}</p>}
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
                         <X className="w-5 h-5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" />

@@ -20,7 +20,7 @@ import {
     Timestamp,
     DocumentReference
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules';
 import { logActivity } from './audit_logs';
 
@@ -31,6 +31,30 @@ const VISITS_TABLE = 'visits';
 const POST_RETURN_READONLY_HOURS = 24;
 const AUTO_RETURN_FETCH_LIMIT = 50;
 const AUTO_RETURN_BATCH_SIZE = 5;
+const PURGE_FETCH_LIMIT = 30;
+const PURGE_BATCH_CONCURRENCY = 5;
+const FIRESTORE_BATCH_LIMIT = 400;
+
+export function isClosedSharedListStatus(status?: string | null): boolean {
+    return status === 'completed' || status === 'archived';
+}
+
+function generateShareToken(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+    }
+    return Math.random().toString(36).slice(2, 12);
+}
+
+function stripUndefinedFields<T extends Record<string, any>>(obj: T): Record<string, any> {
+    const clean: Record<string, any> = {};
+    Object.keys(obj).forEach((key) => {
+        if (obj[key] !== undefined) {
+            clean[key] = obj[key];
+        }
+    });
+    return clean;
+}
 
 function getTimestampMs(val: any): number {
     if (!val) return 0;
@@ -171,6 +195,9 @@ export async function createSharedList(data: {
         );
         const activeListsSnap = await getDocs(activeListsQ);
 
+        let returnGraceExpiresAt: Date | null = null;
+        let wasUndoFromCompleted = false;
+
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURA ATÔMICA DO DOCUMENTO DE NEGÓCIO DETERMINÍSTICO (V18)
             const listSnap = await transaction.get(listRef);
@@ -249,13 +276,46 @@ export async function createSharedList(data: {
                 }
             }
 
-            const currentVersion = listSnap.exists() ? (listSnap.data()?.version || 0) : 0;
+            const existingData = listSnap.exists() ? (listSnap.data() as any) : null;
+            const currentVersion = existingData?.version || 0;
             const newVersion = currentVersion + 1;
+
+            // Preserva o ciclo anterior em documento histórico determinístico antes de sobrescrever o businessKey
+            if (
+                existingData &&
+                existingData.status !== 'active' &&
+                (existingData.assignedTo || existingData.assignedName || existingData.returnedAt)
+            ) {
+                const archiveDocId = `${businessKey}__h_v${currentVersion}`;
+                const archiveRef = doc(db, LISTS_TABLE, archiveDocId);
+                const archivePayload = stripUndefinedFields({
+                    congregationId: existingData.congregationId || data.congregationId,
+                    type: existingData.type || data.type,
+                    title: existingData.title || data.title,
+                    items: existingData.items || data.items,
+                    territoryId: existingData.territoryId,
+                    assignedTo: existingData.assignedTo ?? null,
+                    assignedName: existingData.assignedName ?? null,
+                    createdBy: existingData.createdBy,
+                    createdAt: existingData.createdAt || existingData.assignedAt || serverTimestamp(),
+                    assignedAt: existingData.assignedAt || existingData.createdAt || serverTimestamp(),
+                    returnedAt: existingData.returnedAt || existingData.updatedAt || serverTimestamp(),
+                    progress: existingData.progress ?? 100,
+                    context: existingData.context,
+                    version: currentVersion,
+                    status: 'archived',
+                    archivedFromKey: businessKey,
+                    snapshotsPurgedAt: existingData.snapshotsPurgedAt || serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                });
+                transaction.set(archiveRef, archivePayload);
+            }
 
             // FASE 3: ESCRITAS (Commit Único Lógico V19 - CAS Versionado)
             const expiresAt = data.expiresInHours 
                 ? new Date(Date.now() + data.expiresInHours * 60 * 60 * 1000)
                 : null;
+            const shareToken = generateShareToken();
 
             const listData = {
                 title: data.title,
@@ -266,9 +326,13 @@ export async function createSharedList(data: {
                 assignedName: data.assignedName,
                 status: 'active',
                 version: newVersion,
+                shareToken,
+                progress: 0,
+                returnedAt: null,
+                snapshotsPurgedAt: null,
                 assignedAt: serverTimestamp(),
                 expiresAt: expiresAt ? Timestamp.fromDate(expiresAt) : null,
-                createdAt: listSnap.exists() && listSnap.data()?.createdAt ? listSnap.data().createdAt : serverTimestamp(),
+                createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             };
 
@@ -312,6 +376,7 @@ export async function createSharedList(data: {
             }
 
             if (data.type === 'territory' && data.territories && Array.isArray(data.territories)) {
+                const ttlTimestamp = expiresAt ? Timestamp.fromDate(expiresAt) : null;
                 data.territories.forEach((t: any) => {
                     const snapDocId = `${businessKey}_${t.id}`;
                     const snapRef = doc(db, SNAPSHOTS_TABLE, snapDocId);
@@ -321,6 +386,7 @@ export async function createSharedList(data: {
                         itemId: t.id,
                         type: 'territory',
                         data: { ...t, visitStatus: 'none' },
+                        ttlExpiresAt: ttlTimestamp,
                         createdAt: serverTimestamp()
                     });
                 });
@@ -337,6 +403,7 @@ export async function createSharedList(data: {
                             ...d.data(),
                             visitStatus: d.data().visitStatus === 'doNotVisit' ? 'doNotVisit' : 'none'
                         },
+                        ttlExpiresAt: ttlTimestamp,
                         createdAt: serverTimestamp()
                     });
                 });
@@ -424,7 +491,7 @@ export async function deleteSharedList(id: string) {
  * Busca os dados completos de uma lista compartilhada, incluindo snapshots e visitas.
  * Substitui /api/shared_lists/get
  */
-export async function getSharedListWithData(id: string) {
+export async function getSharedListWithData(id: string, shareToken?: string | null) {
     try {
         const docSnap = await getDoc(doc(db, LISTS_TABLE, id));
         if (!docSnap.exists()) {
@@ -432,6 +499,18 @@ export async function getSharedListWithData(id: string) {
         }
 
         const list = { id: docSnap.id, ...docSnap.data() } as any;
+
+        // Links já arquivados tiveram seus snapshots purgados e não devem mais abrir
+        if (list.status === 'archived') {
+            return { success: false, error: 'Link expirado', status: 410 };
+        }
+
+        // Valida token de ciclo quando o link possui shareToken e o chamador informou o parâmetro (null/string)
+        if (list.shareToken && shareToken !== undefined) {
+            if (!shareToken || shareToken !== list.shareToken) {
+                return { success: false, error: 'Link expirado', status: 410 };
+            }
+        }
 
         // Verifica expiração
         const expiresAt = list.expiresAt;
@@ -461,9 +540,10 @@ export async function getSharedListWithData(id: string) {
         });
         const items = Array.from(itemsMap.values());
 
-        // Busca o histórico de visitas com tratamento de erro
+        // Busca o histórico de visitas apenas quando há usuário autenticado
         let visits: any[] = [];
-        try {
+        if (auth.currentUser) {
+            try {
             const visitsQuery = query(
                 collection(db, VISITS_TABLE),
                 where('sharedListId', '==', id)
@@ -585,6 +665,7 @@ export async function getSharedListWithData(id: string) {
                 console.error('[getSharedListWithData] Erro ao buscar visitas:', err);
             }
         }
+        }
 
         let congregationType: 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null = null;
         let congregationCity: string | null = null;
@@ -631,6 +712,24 @@ export async function getSharedListWithData(id: string) {
     }
 }
 
+async function syncSnapshotsTtlBestEffort(listId: string, ttlDate: Date | null): Promise<void> {
+    try {
+        const snapQuery = query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', listId));
+        const snapDocs = await getDocs(snapQuery);
+        if (snapDocs.empty) return;
+
+        const ttlValue = ttlDate ? Timestamp.fromDate(ttlDate) : null;
+        for (let i = 0; i < snapDocs.docs.length; i += FIRESTORE_BATCH_LIMIT) {
+            const chunk = snapDocs.docs.slice(i, i + FIRESTORE_BATCH_LIMIT);
+            const batch = writeBatch(db);
+            chunk.forEach((d) => batch.update(d.ref, { ttlExpiresAt: ttlValue }));
+            await batch.commit();
+        }
+    } catch (err) {
+        console.warn(`[syncSnapshotsTtlBestEffort] Falha não-bloqueante ao atualizar ttlExpiresAt de ${listId}:`, err);
+    }
+}
+
 /**
  * Processa ações em listas compartilhadas (devolver mapa, aceitar responsabilidade).
  * Substitui /api/shared_lists/return
@@ -647,6 +746,9 @@ export async function processSharedListAction(id: string, action: string, payloa
             const snapshotsSnap = await getDocs(snapshotsQuery);
             snapshotsDocsToUpdate = snapshotsSnap.docs;
         }
+
+        let returnGraceExpiresAt: Date | null = null;
+        let wasUndoFromCompleted = false;
 
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURAS
@@ -696,6 +798,7 @@ export async function processSharedListAction(id: string, action: string, payloa
             if (action === 'returnMap') {
                 const expiresAt = new Date();
                 expiresAt.setHours(expiresAt.getHours() + POST_RETURN_READONLY_HOURS);
+                returnGraceExpiresAt = expiresAt;
 
                 for (const { terrRef, terrDoc } of territoryDocs) {
                     if (terrDoc.exists()) {
@@ -772,6 +875,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                 });
 
                 if (undo && listData?.status === 'completed') {
+                    wasUndoFromCompleted = true;
                     transaction.update(listRef, {
                         status: 'active',
                         returnedAt: null,
@@ -781,8 +885,18 @@ export async function processSharedListAction(id: string, action: string, payloa
             }
         });
 
-        if (action === 'returnMap') return { success: true, message: 'Mapa devolvido com sucesso!' };
-        if (action === 'returnTerritory') return { success: true, message: undo ? 'Devolução desfeita!' : 'Território devolvido!' };
+        if (action === 'returnMap') {
+            if (returnGraceExpiresAt) {
+                await syncSnapshotsTtlBestEffort(id, returnGraceExpiresAt);
+            }
+            return { success: true, message: 'Mapa devolvido com sucesso!' };
+        }
+        if (action === 'returnTerritory') {
+            if (wasUndoFromCompleted) {
+                await syncSnapshotsTtlBestEffort(id, null);
+            }
+            return { success: true, message: undo ? 'Devolução desfeita!' : 'Território devolvido!' };
+        }
 
         // AÇÃO 3: Aceitar responsabilidade pela lista
         if (action === 'acceptResponsibility') {
@@ -807,10 +921,26 @@ export async function processSharedListAction(id: string, action: string, payloa
                 }
             }
 
-            await runTransaction(db, async (transaction) => {
+            let returnGraceExpiresAt: Date | null = null;
+        let wasUndoFromCompleted = false;
+
+        await runTransaction(db, async (transaction) => {
                 const listSnap = await transaction.get(listRef);
                 if (!listSnap.exists()) throw new Error('Lista não encontrada');
                 const listData = listSnap.data() as any;
+
+                if (listData.status === 'completed' || listData.status === 'archived') {
+                    throw new Error('Este cartão já foi devolvido ou arquivado.');
+                }
+                if (listData.expiresAt) {
+                    const expiresDate = listData.expiresAt.toDate ? listData.expiresAt.toDate() : new Date(listData.expiresAt);
+                    if (expiresDate < new Date()) {
+                        throw new Error('Este link expirou.');
+                    }
+                }
+                if (listData.assignedTo && listData.assignedTo !== userId) {
+                    throw new Error('Este cartão já possui um responsável.');
+                }
 
                 // 1. FAZ TODAS AS LEITURAS PRIMEIRAMENTE
                 const territoryDocsToUpdate: any[] = [];
@@ -836,6 +966,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                     const { activeLinkIds, assignedToUsers } = coerceToArrays(tData);
                     const newAssignedToUsers = Array.from(new Set([...assignedToUsers, userId]));
                     transaction.update(terrRef, {
+                        status: 'Emprestado',
                         assignedToUsers: newAssignedToUsers,
                         assignedTo: null,
                         updatedAt: serverTimestamp()
@@ -861,6 +992,8 @@ export async function processSharedListAction(id: string, action: string, payloa
 async function returnSharedListInternal(docRef: DocumentReference): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
     try {
         let wasSkipped = false;
+        let graceExpiresAtResult: Date | null = null;
+
         await runTransaction(db, async (transaction) => {
             const listSnap = await transaction.get(docRef);
             if (!listSnap.exists()) {
@@ -897,6 +1030,7 @@ async function returnSharedListInternal(docRef: DocumentReference): Promise<{ su
             // Escritas transacionais
             const graceExpiresAt = new Date();
             graceExpiresAt.setHours(graceExpiresAt.getHours() + POST_RETURN_READONLY_HOURS);
+            graceExpiresAtResult = graceExpiresAt;
 
             for (const { terrRef, terrDoc } of territoryDocs) {
                 if (terrDoc.exists()) {
@@ -926,6 +1060,10 @@ async function returnSharedListInternal(docRef: DocumentReference): Promise<{ su
                 expiresAt: Timestamp.fromDate(graceExpiresAt)
             });
         });
+
+        if (!wasSkipped && graceExpiresAtResult) {
+            await syncSnapshotsTtlBestEffort(docRef.id, graceExpiresAtResult);
+        }
 
         return { success: true, skipped: wasSkipped };
     } catch (error: any) {
@@ -1109,34 +1247,36 @@ export async function getLatestTerritoryCycleVisits(territoryId: string): Promis
     if (!territoryId) return empty;
 
     try {
-        const [snapDocsRes, terrDocRes] = await Promise.all([
-            getDocs(query(collection(db, SNAPSHOTS_TABLE), where('itemId', '==', territoryId))),
+        const [listsSnapRes, terrDocRes] = await Promise.all([
+            getDocs(query(collection(db, LISTS_TABLE), where('items', 'array-contains', territoryId))),
             getDoc(doc(db, 'territories', territoryId)),
         ]);
 
-        const candidateShareIds = new Set<string>();
-        snapDocsRes.docs.forEach((d) => {
-            const shareId = (d.data() as any)?.sharedListId;
-            if (shareId) candidateShareIds.add(shareId);
+        const listsMap = new Map<string, any>();
+        listsSnapRes.docs.forEach((d) => {
+            listsMap.set(d.id, { id: d.id, ...(d.data() as any) });
         });
 
+        const missingActiveIds: string[] = [];
         if (terrDocRes.exists()) {
             const { activeLinkIds } = coerceToArrays(terrDocRes.data());
             activeLinkIds.forEach((id) => {
-                if (id) candidateShareIds.add(id);
+                if (id && !listsMap.has(id)) missingActiveIds.push(id);
             });
         }
 
-        if (candidateShareIds.size === 0) return empty;
+        if (missingActiveIds.length > 0) {
+            const extraSnaps = await Promise.all(
+                missingActiveIds.map((shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
+            );
+            extraSnaps.forEach((s) => {
+                if (s.exists()) {
+                    listsMap.set(s.id, { id: s.id, ...(s.data() as any) });
+                }
+            });
+        }
 
-        const listSnaps = await Promise.all(
-            Array.from(candidateShareIds).map((shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
-        );
-
-        const lists = listSnaps
-            .filter((s) => s.exists())
-            .map((s) => ({ id: s.id, ...(s.data() as any) }));
-
+        const lists = Array.from(listsMap.values());
         if (lists.length === 0) return empty;
 
         lists.sort((a, b) => {
@@ -1170,4 +1310,149 @@ export async function getLatestTerritoryCycleVisits(territoryId: string): Promis
         console.error('[getLatestTerritoryCycleVisits] Erro ao buscar ciclo mais recente do território:', error);
         return empty;
     }
+}
+
+/**
+ * Purga snapshots pesados (shared_list_snapshots) de listas já concluídas e vencidas,
+ * preservando o documento enxuto em shared_lists (status: 'archived') para S-13, Relatórios e Histórico.
+ * Também higieniza listas legadas com status 'completed' sem expiresAt (mais antigas que 24h).
+ */
+export async function purgeExpiredSharedListSnapshots(congregationId: string): Promise<{
+    foundCount: number;
+    purgedListsCount: number;
+    deletedSnapshotsCount: number;
+    errorCount: number;
+    hasMore: boolean;
+    durationMs: number;
+    errors: string[];
+}> {
+    const startTime = Date.now();
+    const errors: string[] = [];
+
+    if (!congregationId) {
+        return {
+            foundCount: 0,
+            purgedListsCount: 0,
+            deletedSnapshotsCount: 0,
+            errorCount: 0,
+            hasMore: false,
+            durationMs: 0,
+            errors: [],
+        };
+    }
+
+    let foundCount = 0;
+    let purgedListsCount = 0;
+    let deletedSnapshotsCount = 0;
+    let errorCount = 0;
+    let hasMore = false;
+
+    try {
+        const q = query(
+            collection(db, LISTS_TABLE),
+            where('congregationId', '==', congregationId),
+            where('status', '==', 'completed'),
+            limit(PURGE_FETCH_LIMIT + 1)
+        );
+
+        const snap = await getDocs(q);
+        hasMore = snap.docs.length > PURGE_FETCH_LIMIT;
+        const docs = snap.docs.slice(0, PURGE_FETCH_LIMIT);
+        const nowMs = Date.now();
+        const graceMs = POST_RETURN_READONLY_HOURS * 60 * 60 * 1000;
+
+        const eligibleDocs = docs.filter((d) => {
+            const data = d.data() as any;
+            if (data.title === 'Registro Manual') return false;
+
+            const expiresMs = getTimestampMs(data.expiresAt);
+            if (expiresMs > 0) {
+                return nowMs > expiresMs;
+            }
+
+            // Legado sem expiresAt: purga após 24h de returnedAt/updatedAt/createdAt (ou imediato se sem data)
+            const refMs = getTimestampMs(data.returnedAt) || getTimestampMs(data.updatedAt) || getTimestampMs(data.createdAt);
+            return refMs === 0 || nowMs - refMs > graceMs;
+        });
+
+        foundCount = eligibleDocs.length;
+
+        if (foundCount === 0) {
+            return {
+                foundCount: 0,
+                purgedListsCount: 0,
+                deletedSnapshotsCount: 0,
+                errorCount: 0,
+                hasMore,
+                durationMs: Date.now() - startTime,
+                errors: [],
+            };
+        }
+
+        const purgeSingleList = async (listDoc: any) => {
+            try {
+                const snapsSnap = await getDocs(
+                    query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', listDoc.id))
+                );
+
+                // Deleta snapshots em chunks antes de marcar a lista como archived (resiliência a falhas)
+                for (let i = 0; i < snapsSnap.docs.length; i += FIRESTORE_BATCH_LIMIT) {
+                    const chunk = snapsSnap.docs.slice(i, i + FIRESTORE_BATCH_LIMIT);
+                    const batch = writeBatch(db);
+                    chunk.forEach((s) => batch.delete(s.ref));
+                    await batch.commit();
+                    deletedSnapshotsCount += chunk.length;
+                }
+
+                await updateDoc(listDoc.ref, {
+                    status: 'archived',
+                    snapshotsPurgedAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                });
+
+                purgedListsCount++;
+            } catch (err: any) {
+                errorCount++;
+                const msg = err?.message || `Erro ao higienizar lista ${listDoc.id}`;
+                errors.push(msg);
+                console.warn(`[purgeExpiredSharedListSnapshots] Falha na lista ${listDoc.id}:`, err);
+            }
+        };
+
+        for (let i = 0; i < eligibleDocs.length; i += PURGE_BATCH_CONCURRENCY) {
+            const batchDocs = eligibleDocs.slice(i, i + PURGE_BATCH_CONCURRENCY);
+            await Promise.all(batchDocs.map((d) => purgeSingleList(d)));
+        }
+
+        if (purgedListsCount > 0) {
+            logActivity({
+                level: 'INFO',
+                category: 'ASSIGNMENTS',
+                action: 'SHARED_LINKS_PURGED',
+                message: `SHARED_LINKS_PURGED: ${purgedListsCount} link(s) arquivado(s) e ${deletedSnapshotsCount} snapshot(s) removido(s)`,
+                congregationId,
+                metadata: {
+                    foundCount,
+                    purgedListsCount,
+                    deletedSnapshotsCount,
+                    errorCount,
+                    durationMs: Date.now() - startTime,
+                },
+            });
+        }
+    } catch (error: any) {
+        console.error('[purgeExpiredSharedListSnapshots] Erro na consulta do Firestore:', error);
+        errors.push(error?.message || 'Erro ao consultar listas concluídas');
+        errorCount++;
+    }
+
+    return {
+        foundCount,
+        purgedListsCount,
+        deletedSnapshotsCount,
+        errorCount,
+        hasMore,
+        durationMs: Date.now() - startTime,
+        errors,
+    };
 }

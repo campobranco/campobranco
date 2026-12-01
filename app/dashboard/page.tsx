@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 // eslint-disable-next-line no-restricted-imports
-import { returnExpiredTerritoryAssignments, deleteSharedList } from "@/lib/services/shared_lists";
+import { returnExpiredTerritoryAssignments, purgeExpiredSharedListSnapshots, deleteSharedList } from "@/lib/services/shared_lists";
 import { formatExpirationTime } from "@/lib/utils/formatters";
 import { useAuth } from "@/app/context/AuthContext";
 import {
@@ -140,8 +140,20 @@ export default function DashboardPage() {
                     );
                 }
             })
+            .then(() => purgeExpiredSharedListSnapshots(congregationId))
+            .then((purgeStats) => {
+                if (purgeStats.purgedListsCount > 0) {
+                    console.info(
+                        `[SnapshotPurge] ${purgeStats.purgedListsCount} link(s) arquivado(s) e ${purgeStats.deletedSnapshotsCount} snapshot(s) removido(s).`,
+                        { durationMs: purgeStats.durationMs, hasMore: purgeStats.hasMore }
+                    );
+                }
+                if (purgeStats.errorCount > 0) {
+                    console.warn('[SnapshotPurge] Erros durante higienização de snapshots:', purgeStats.errors);
+                }
+            })
             .catch((err: Error) => {
-                console.error('[AutoReturn] Falha inesperada na rotina de devolução automática:', err.message, err);
+                console.error('[AutoReturn] Falha inesperada na rotina de devolução/higienização automática:', err.message, err);
             });
     }, [loading, user, isServant, can, congregationId]);
 
@@ -369,7 +381,7 @@ export default function DashboardPage() {
                         idleList.push({
                             id: t.id,
                             name: t.name || 'Sem Nome',
-                            description: t.description || '', // Inclui a descrição (ex: Catiguá)
+                            description: t.description || t.notes || '', // Inclui a descrição (ex: Catiguá)
                             city: cityMap[t.cityId] || 'Cidade Desconhecida',
                             lastVisit: laDate,
                             variant: !laDate ? 'danger' : (laDate < ago ? 'warning' : 'info')
@@ -452,8 +464,9 @@ export default function DashboardPage() {
         fetchSharedHistory();
     }, [congregationId, role, isElder, isServant, user?.uid, loading, fetchSharedHistory]);
 
-    const handleCopyLink = async (id: string) => {
-        try { await navigator.clipboard.writeText(`${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}`); toast.success(t('dashboard.linkCopied')); }
+    const handleCopyLink = async (id: string, shareToken?: string | null) => {
+        const tokenQuery = shareToken ? `&t=${encodeURIComponent(shareToken)}` : '';
+        try { await navigator.clipboard.writeText(`${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}${tokenQuery}`); toast.success(t('dashboard.linkCopied')); }
         catch (err) { toast.error(t('dashboard.copyError')); }
     };
 
@@ -554,7 +567,8 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="shrink-0 pt-1 flex items-center gap-2">
                                         {(() => {
-                                            const pct = list.status === 'completed'
+                                            const isClosed = list.status === 'completed' || list.status === 'archived';
+                                            const pct = isClosed
                                                 ? 100
                                                 : typeof list.progress === 'number'
                                                     ? Math.min(100, Math.max(0, Math.round(list.progress)))
@@ -572,10 +586,10 @@ export default function DashboardPage() {
                                 <div className="flex items-center justify-between pt-2 border-t border-surface-border">
                                     <div className="flex items-center gap-4">
                                         <div className="flex items-center gap-1"><Calendar className="w-3 h-3 text-muted" /><span className="text-[10px] text-muted">{t('dashboard.startLabel', { date: formatDate(list.createdAt) })}</span></div>
-                                        {list.status === 'completed' ? (
+                                        {(list.status === 'completed' || list.status === 'archived') ? (
                                             <div className="flex items-center gap-1">
                                                 <CheckCircleIcon className="w-3 h-3 text-green-500" />
-                                                <span className="text-[10px] text-muted">{t('dashboard.endLabel', { date: formatDate(list.updatedAt || list.createdAt) })}</span>
+                                                <span className="text-[10px] text-muted">{t('dashboard.endLabel', { date: formatDate(list.returnedAt || list.updatedAt || list.createdAt) })}</span>
                                             </div>
                                         ) : list.expiresAt && (
                                             <div className="flex items-center gap-1">
@@ -591,28 +605,32 @@ export default function DashboardPage() {
                                             onClose={() => setOpenMenuId(null)}
                                             title={list.title || list.territoryName || t('dashboard.myCards')}
                                         >
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={ExternalLink}
-                                                label={t('dashboard.open')}
-                                                variant="primary"
-                                                onClick={() => { router.push(`/share?id=${list.id}`); setOpenMenuId(null); }}
-                                            />
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Copy}
-                                                label={t('dashboard.copyLink')}
-                                                variant="neutral"
-                                                onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
-                                            />
-                                            {(isElder || isServant || role === 'ADMIN') && (
-                                                <DropDownItem
-                                                    size="lg"
-                                                    icon={UserMinus}
-                                                    label={t('dashboard.removeResponsible')}
-                                                    variant="orange"
-                                                    onClick={() => { setConfirmModal({ title: t('dashboard.removeConfirmTitle'), message: t('dashboard.removeConfirmMessage'), variant: 'warning', onConfirm: () => handleRemoveResponsible(list.id) }); setOpenMenuId(null); }}
-                                                />
+                                            {list.status !== 'archived' && (
+                                                <>
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={ExternalLink}
+                                                        label={t('dashboard.open')}
+                                                        variant="primary"
+                                                        onClick={() => { router.push(`/share?id=${list.id}${list.shareToken ? `&t=${encodeURIComponent(list.shareToken)}` : ''}`); setOpenMenuId(null); }}
+                                                    />
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={Copy}
+                                                        label={t('dashboard.copyLink')}
+                                                        variant="neutral"
+                                                        onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
+                                                    />
+                                                    {(isElder || isServant || role === 'ADMIN') && (
+                                                        <DropDownItem
+                                                            size="lg"
+                                                            icon={UserMinus}
+                                                            label={t('dashboard.removeResponsible')}
+                                                            variant="orange"
+                                                            onClick={() => { setConfirmModal({ title: t('dashboard.removeConfirmTitle'), message: t('dashboard.removeConfirmMessage'), variant: 'warning', onConfirm: () => handleRemoveResponsible(list.id) }); setOpenMenuId(null); }}
+                                                        />
+                                                    )}
+                                                </>
                                             )}
                                             <DropDownItem
                                                 size="lg"
@@ -737,7 +755,7 @@ export default function DashboardPage() {
                 {(isElder || isServant || role === 'ADMIN') && (
                     <section className="space-y-6">
                         <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-purple-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.territoryManagementSection')}</h2></div>
-                        <SharedHistoryListComponent title={t('dashboard.sentCards')} items={sharedHistory.filter(l => l.status !== 'completed' || isElder || isServant).slice(0, 15)} isLoading={historyLoading} />
+                        <SharedHistoryListComponent title={t('dashboard.sentCards')} items={sharedHistory.filter(l => (l.status !== 'completed' && l.status !== 'archived') || isElder || isServant).slice(0, 15)} isLoading={historyLoading} />
                         <VisitsHistory scope="all" />
                     </section>
                 )}

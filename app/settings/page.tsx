@@ -846,7 +846,7 @@ const [uploading, setUploading] = useState(false);
                                 }
                             }} />
                             <div className="min-w-0 flex-1">
-                                <h3 className="text-lg font-bold text-main truncate">{profileName || user.displayName || t('settings.account.defaultUser')}</h3>
+                                <h3 className="text-lg font-bold text-main">{profileName || user.displayName || t('settings.account.defaultUser')}</h3>
                                 <p className="text-muted text-[11px] sm:text-sm truncate" title={user.email || ''}>{user.email}</p>
                                 {actualCongName && (
                                     <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-primary">
@@ -1165,9 +1165,10 @@ const [uploading, setUploading] = useState(false);
                                     </label>
                                     <select
                                         id="cong-category-select"
+                                        disabled
                                         value={congCategoryInput}
                                         onChange={(e) => setCongCategoryInput(e.target.value as 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE')}
-                                        className="w-full bg-background border border-surface-border rounded-lg px-3.5 py-2.5 text-sm text-main focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                        className="w-full bg-background border border-surface-border rounded-lg px-3.5 py-2.5 text-sm text-main opacity-70 cursor-not-allowed"
                                     >
                                         <option value="TRADITIONAL">{t('settings.congregation.types.traditional')}</option>
                                         <option value="SIGN_LANGUAGE">{t('settings.congregation.types.signLanguage')}</option>
@@ -1221,10 +1222,10 @@ const [uploading, setUploading] = useState(false);
                                 {actualCongName && (
                                     <span 
                                         title={actualCongName}
-                                        className="normal-case tracking-normal px-2.5 py-1 text-[10px] sm:text-[11px] font-bold rounded-full bg-surface-border text-main border border-surface-border flex items-center gap-1.5 shrink-0 max-w-[160px] sm:max-w-[240px] md:max-w-none whitespace-nowrap"
+                                        className="normal-case tracking-normal px-2.5 py-1 text-[10px] sm:text-[11px] font-bold rounded-full bg-surface-border text-main border border-surface-border flex items-center gap-1.5 max-w-full w-fit"
                                     >
                                         <Building2 className="w-3 h-3 text-primary shrink-0" />
-                                        <span className="truncate">{actualCongName}</span>
+                                        <span className="">{actualCongName}</span>
                                     </span>
                                 )}
                             </div>
@@ -1267,7 +1268,7 @@ const [uploading, setUploading] = useState(false);
                                                         {member.photoURL ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" /> : <User className="w-5 h-5" />}
                                                     </div>
                                                     <div className="min-w-0 flex-1">
-                                                        <h4 className="font-bold text-sm text-main truncate">{member.name || member.email?.split('@')[0]}</h4>
+                                                        <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>
                                                         <div className="flex flex-col items-start gap-1 mt-0.5 min-w-0">
                                                             <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate ${member.role === 'ANCIAO' ? 'bg-primary-light/80 text-primary-dark dark:bg-primary-dark/80 dark:text-primary-light' :
                                                                 member.role === 'SERVO' ? 'bg-primary-light/50 text-primary-dark dark:bg-primary-dark/50 dark:text-primary-light' :

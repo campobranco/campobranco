@@ -10,6 +10,7 @@ export interface TerritoryState {
     id: string;
     status?: string | null;
     assignedTo?: string | null;
+    assignedToUsers?: string[];
 }
 
 export interface TerritoryDependencies {
@@ -68,18 +69,21 @@ export function canReturnTerritory(
     }
 
     // Validação estrita de enums de roles conhecidas no sistema
-    const VALID_SYSTEM_ROLES = ['ADMIN', 'ANCIAO', 'SERVO', 'PUBLICADOR'] as const;
+    const VALID_SYSTEM_ROLES = ['ADMIN', 'ANCIAO', 'SERVO', 'SC', 'PUBLICADOR'] as const;
     if (currentUserRole && !VALID_SYSTEM_ROLES.includes(currentUserRole as any)) {
         throw new Error(`Role inválida para devolução: "${currentUserRole}". Use: ${VALID_SYSTEM_ROLES.join(', ')}`);
     }
 
-    // Cenário: Admin/Ancião/Servo devolvendo território de terceiros
-    if (currentUserRole === 'ADMIN' || currentUserRole === 'ANCIAO' || currentUserRole === 'SERVO') {
+    // Cenário: Admin/Ancião/Servo/SC devolvendo território de terceiros
+    if (currentUserRole === 'ADMIN' || currentUserRole === 'ANCIAO' || currentUserRole === 'SERVO' || currentUserRole === 'SC') {
         return { valid: true };
     }
 
-    // Cenário: Usuário não é o responsável
-    if (territory.assignedTo !== currentUserId) {
+    // Cenário: Usuário não é o responsável (suporta assignedTo legado e assignedToUsers atual)
+    const isAssigned =
+        territory.assignedTo === currentUserId ||
+        (Array.isArray(territory.assignedToUsers) && territory.assignedToUsers.includes(currentUserId));
+    if (!isAssigned) {
         return { valid: false, code: "UNAUTHORIZED_RETURN", message: "Apenas o responsável atual pode devolver este território." };
     }
 

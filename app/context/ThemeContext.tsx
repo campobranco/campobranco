@@ -98,6 +98,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             } else {
                 root.classList.remove('dark');
             }
+
+            const themeColor = isDark ? '#0f172a' : '#ffffff';
+            let metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (!metaTheme) {
+                metaTheme = document.createElement('meta');
+                metaTheme.setAttribute('name', 'theme-color');
+                document.head.appendChild(metaTheme);
+            }
+            metaTheme.setAttribute('content', themeColor);
         };
 
         applyTheme();

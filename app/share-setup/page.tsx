@@ -227,7 +227,8 @@ function ShareSetupContent() {
                 return null;
             }
 
-            const link = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${resData.data?.id}`;
+            const shareToken = resData.data?.shareData?.shareToken;
+            const link = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${resData.data?.id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
             setGeneratedLink(link);
             setLoadError('');
             return link;
@@ -331,8 +332,8 @@ function ShareSetupContent() {
                                     <MapIcon className="w-5 h-5 text-primary dark:text-blue-400" />
                                 </div>
                                 <div className="min-w-0">
-                                    <h3 className="font-bold text-main truncate">{terr.name}</h3>
-                                    <p className="text-xs text-muted truncate">{terr.description || (cityName || terr.city ? (cityName || terr.city) : t('shareSetup.noDescription'))}</p>
+                                    <h3 className="font-bold text-main">{terr.name}</h3>
+                                    <p className="text-xs text-muted">{terr.description || (cityName || terr.city ? (cityName || terr.city) : t('shareSetup.noDescription'))}</p>
                                 </div>
                             </div>
                         ))}
@@ -388,7 +389,7 @@ function ShareSetupContent() {
                                                     <User className="w-3.5 h-3.5 text-primary dark:text-blue-400" />
                                                 </div>
                                             )}
-                                            <span className="flex-1 text-sm font-bold text-main truncate">
+                                            <span className="flex-1 text-sm font-bold text-main">
                                                 {selectedUser.name}
                                             </span>
                                         </div>
@@ -461,7 +462,7 @@ function ShareSetupContent() {
                                                         </div>
                                                     )}
                                                     <div className="flex flex-col min-w-0">
-                                                        <span className="truncate">{u.name}</span>
+                                                        <span>{u.name}</span>
                                                         {u.email && <span className="text-[10px] text-muted font-medium truncate">{u.email}</span>}
                                                     </div>
                                                 </button>

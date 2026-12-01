@@ -1,5 +1,8 @@
 "use client";
 
+import ActionSheetModal from '@/app/components/ActionSheetModal';
+import DropDownItem from '@/app/components/DropDownItem';
+
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
@@ -27,6 +30,7 @@ interface Circuit {
     id: string;
     code: string;
     region?: string | null;
+    category?: string | null;
     overseerId?: string | null;
     overseerName?: string | null;
     overseerEmail?: string | null;
@@ -53,9 +57,11 @@ export default function AdminCircuitsPage() {
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [editingCircuit, setEditingCircuit] = useState<Circuit | null>(null);
     const [code, setCode] = useState('');
     const [region, setRegion] = useState('');
+    const [category, setCategory] = useState('TRADITIONAL');
     const [selectedOverseerId, setSelectedOverseerId] = useState('');
     const [overseerSearch, setOverseerSearch] = useState('');
     const [showOverseerDropdown, setShowOverseerDropdown] = useState(false);
@@ -116,6 +122,7 @@ export default function AdminCircuitsPage() {
         setEditingCircuit(null);
         setCode('');
         setRegion('');
+        setCategory('TRADITIONAL');
         setSelectedOverseerId('');
         setOverseerSearch('');
         setShowOverseerDropdown(false);
@@ -130,6 +137,7 @@ export default function AdminCircuitsPage() {
         setEditingCircuit(circuit);
         setCode(circuit.code || '');
         setRegion(circuit.region || '');
+        setCategory(circuit.category || 'TRADITIONAL');
         setSelectedOverseerId(circuit.overseerId || '');
         const matchedUser = users.find(u => u.id === circuit.overseerId);
         setOverseerSearch(
@@ -155,6 +163,7 @@ export default function AdminCircuitsPage() {
                 id: editingCircuit?.id,
                 code: trimmedCode,
                 region: region.trim() || null,
+                category,
                 overseerId: selectedOverseerId || null
             });
 
@@ -230,8 +239,8 @@ export default function AdminCircuitsPage() {
                             <ArrowLeft className="w-5 h-5" />
                         </button>
                         <div className="min-w-0">
-                            <h1 className="text-lg font-bold text-main truncate">{t('admin.circuits.title')}</h1>
-                            <p className="text-xs text-muted truncate">{t('admin.circuits.subtitle')}</p>
+                            <h1 className="text-lg font-bold text-main">{t('admin.circuits.title')}</h1>
+                            <p className="text-xs text-muted">{t('admin.circuits.subtitle')}</p>
                         </div>
                     </div>
                     <button
@@ -271,7 +280,8 @@ export default function AdminCircuitsPage() {
                             return (
                                 <div
                                     key={circuit.id}
-                                    className="bg-surface border border-surface-border rounded-xl p-4 flex items-center justify-between gap-3"
+                                    onClick={() => setOpenMenuId(circuit.id)}
+                                    className="bg-surface border border-surface-border rounded-xl p-4 flex items-center justify-between gap-3 cursor-pointer hover:shadow-md transition-all"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="w-10 h-10 rounded-lg bg-primary-light/40 dark:bg-primary-dark/30 text-primary flex items-center justify-center shrink-0">
@@ -299,22 +309,34 @@ export default function AdminCircuitsPage() {
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                        <button
-                                            onClick={() => handleOpenEdit(circuit)}
-                                            className="p-2 rounded-lg text-muted hover:text-primary hover:bg-background transition-colors"
-                                            aria-label={t('admin.circuits.modal.editTitle')}
-                                        >
-                                            <Pencil className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                            onClick={() => setConfirmDelete(circuit)}
-                                            className="p-2 rounded-lg text-muted hover:text-red-500 hover:bg-background transition-colors"
-                                            aria-label={t('admin.circuits.deleteConfirm.title')}
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
+                                    <ActionSheetModal
+                                        isOpen={openMenuId === circuit.id}
+                                        onClose={() => setOpenMenuId(null)}
+                                        title={circuit.code}
+                                    >
+                                        <DropDownItem
+                                            size="lg"
+                                            icon={Pencil}
+                                            label={t('admin.circuits.modal.editTitle')}
+                                            variant="neutral"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenMenuId(null);
+                                                handleOpenEdit(circuit);
+                                            }}
+                                        />
+                                        <DropDownItem
+                                            size="lg"
+                                            icon={Trash2}
+                                            label={t('admin.circuits.deleteConfirm.title')}
+                                            variant="danger"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenMenuId(null);
+                                                setConfirmDelete(circuit);
+                                            }}
+                                        />
+                                    </ActionSheetModal>
                                 </div>
                             );
                         })}
@@ -370,6 +392,20 @@ export default function AdminCircuitsPage() {
                                     placeholder={t('admin.circuits.modal.regionPlaceholder')}
                                     className="w-full bg-background border border-surface-border rounded-lg py-2.5 px-3.5 text-sm font-bold text-main placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">Tipo do Circuito</label>
+                                <select
+                                    value={category}
+                                    onChange={(e) => setCategory(e.target.value)}
+                                    className="w-full px-4 py-2.5 bg-background border border-surface-border rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none text-main"
+                                >
+                                    <option value="TRADITIONAL">{t('settings.congregation.types.traditional')}</option>
+                                    <option value="SIGN_LANGUAGE">{t('settings.congregation.types.signLanguage')}</option>
+                                    <option value="FOREIGN_LANGUAGE">{t('settings.congregation.types.foreignLanguage')}</option>
+                                </select>
+                                <p className="text-[10px] text-muted ml-1">Define automaticamente o tipo de todas as congregações deste circuito.</p>
                             </div>
 
                             <div className="space-y-1.5 relative">

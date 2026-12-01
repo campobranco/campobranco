@@ -70,9 +70,10 @@ interface SharedListViewProps {
 export default function SharedListView({ id: propId }: SharedListViewProps) {
     const searchParams = useSearchParams();
     const id = propId || searchParams.get('id');
-    const { user, profileName, role, congregationType: userCongregationType } = useAuth();
+    const { user, profileName, role, congregationId: userCongregationId, congregationType: userCongregationType } = useAuth();
     const { t } = useTranslation();
     const router = useRouter();
+    const shareToken = searchParams.get('t');
 
     const [loading, setLoading] = useState(true);
     const [returning, setReturning] = useState(false);
@@ -81,7 +82,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
     const [items, setItems] = useState<any[]>([]);
     const [isResponsibilityModalOpen, setIsResponsibilityModalOpen] = useState(false);
     const [accepting, setAccepting] = useState(false);
-    const canReturn = !!user && (!listData?.assignedTo || user.uid === listData?.assignedTo || role === 'ANCIAO' || role === 'SERVO' || role === 'ADMIN');
+    const isMapCongregationManager = !!listData?.congregationId && userCongregationId === listData.congregationId && (role === 'ANCIAO' || role === 'SERVO' || role === 'SC');
+    const canReturn = !!user && (user.uid === listData?.assignedTo || role === 'ADMIN' || isMapCongregationManager);
 
     // Modals State
     const [visitingItem, setVisitingItem] = useState<any | null>(null);
@@ -126,7 +128,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
             try {
                 console.log(`Buscando detalhes do link ${id} via API...`);
-                const resData = await getSharedListWithData(id);
+                const resData = await getSharedListWithData(id, shareToken ?? null);
 
                 if (!resData.success) {
                     if (resData.status === 404) setError(t('sharedList.notFoundError'));
@@ -451,7 +453,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
     const handleAcceptResponsibility = async () => {
         if (!user) {
-            router.push(`/login?redirect=/share?id=${id}`);
+            const redirectPath = `/share?id=${id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
+            router.push(`/login?redirect=${encodeURIComponent(redirectPath)}`);
             return;
         }
         if (!id) return;
@@ -585,7 +588,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
             <main className="max-w-xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
                 {listData?.type === 'territory' && (
-                    <div className="bg-surface rounded-lg p-4 sm:p-5 shadow-xl shadow-primary-light/5 space-y-3 border border-surface-border relative overflow-hidden">
+                    <div className="bg-surface rounded-lg p-4 sm:p-5 shadow-sm space-y-3 border border-surface-border relative overflow-hidden">
                         <div className="flex flex-col gap-0.5">
                             <h2 className="text-lg sm:text-xl font-bold text-main leading-tight">{t('sharedList.coverageTitle')}</h2>
                             <p className="text-muted text-xs">
@@ -650,7 +653,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                             <button
                                 onClick={handleReturnMap}
                                 disabled={returning || listData?.status === 'completed' || !canReturn}
-                                className={`px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-lg ${listData?.status === 'completed' ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed' : !canReturn ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed opacity-50' : 'bg-green-600 hover:bg-green-700 text-white shadow-green-500/20'}`}
+                                className={`px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm ${listData?.status === 'completed' ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed' : !canReturn ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 shadow-none cursor-not-allowed opacity-50' : 'bg-green-600 hover:bg-green-700 text-white'}`}
                             >
                                 {returning ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : (listData?.status === 'completed' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />)}
                                 <span className="truncate">{listData?.status === 'completed' ? t('sharedList.mapReturnedBtn') : t('sharedList.returnMapBtn')}</span>
@@ -699,8 +702,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     )}
                     {items.map((item) => {
                         let href = '#';
-                        if (listData?.type === 'city') href = `/share/preview?type=city&id=${item.id}&shareId=${id}`;
-                        else if (listData?.type === 'territory') href = `/share/preview?type=territory&id=${item.id}&shareId=${id}`;
+                        if (listData?.type === 'city') href = `/share/preview?type=city&id=${item.id}&shareId=${id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
+                        else if (listData?.type === 'territory') href = `/share/preview?type=territory&id=${item.id}&shareId=${id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
                         else if (listData?.type === 'address') {
                             if (item.googleMapsLink) href = sanitizeUrl(item.googleMapsLink) || '#';
                             else if (item.lat && item.lng) href = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
@@ -840,11 +843,9 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 </div>
                 
                 {listData?.assignedName && (
-                    <div className="mt-6 flex justify-center">
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-sm font-black rounded-full border border-indigo-100 dark:border-indigo-800/50 shadow-sm">
-                            <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                            {t('sharedList.assignedTo', { name: listData.assignedName })}
-                        </span>
+                    <div className="pt-2 flex items-center justify-center gap-1.5 text-xs text-muted font-medium">
+                        <User className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('sharedList.assignedTo', { name: listData.assignedName })}</span>
                     </div>
                 )}
             </main>

@@ -502,11 +502,15 @@ function CityListContent() {
                                         <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                                     )}
                                     <div>
-                                        <h3 className={`font-bold ${isBuilding ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'} text-sm`}>
-                                            {isBuilding ? 'Preparando Banco de Dados' : 'Erro de Dados'}
-                                        </h3>
-                                        <p className={`${isBuilding ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'} text-xs mt-1 break-all`}>
-                                            {error?.includes('https://') ? (
+                                        {(() => {
+                                            const isQuotaError = error.toLowerCase().includes('quota') || error.toLowerCase().includes('resource-exhausted');
+                                            return (
+                                                <>
+                                                    <h3 className={`font-bold ${isBuilding ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'} text-sm`}>
+                                                        {isBuilding ? 'Preparando Banco de Dados' : isQuotaError ? t('reports.quotaExceededTitle') : 'Erro de Dados'}
+                                                    </h3>
+                                                    <p className={`${isBuilding ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'} text-xs mt-1 break-words`}>
+                                                        {isQuotaError ? t('reports.quotaExceededDesc') : error?.includes('https://') ? (
                                                 <>
                                                     {isBuilding
                                                         ? 'O Firebase está criando um índice necessário para esta consulta. Isso pode levar alguns minutos.'
@@ -522,11 +526,14 @@ function CityListContent() {
                                                 </>
                                             ) : error}
                                         </p>
-                                        {!isBuilding && (
+                                        {!isBuilding && !isQuotaError && (
                                             <p className="text-red-500 dark:text-red-400 text-[10px] mt-2 leading-relaxed">
                                                 Isso pode ocorrer se o esquema do banco de dados estiver incompleto ou se uma consulta exigir um índice composto que ainda não foi criado no Firebase Console.
                                             </p>
                                         )}
+                                                </>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                             );
@@ -631,9 +638,9 @@ function CityListContent() {
                                                 <div className="flex-1 min-w-0 flex flex-col">
                                                     <div className="flex items-center justify-between mb-1">
                                                         <div className="min-w-0">
-                                                            <h3 className="font-bold text-main text-base truncate leading-tight">{city.name}</h3>
+                                                            <h3 className="font-bold text-main text-base leading-tight">{city.name}</h3>
                                                             {city.parentCity && (
-                                                                <p className="text-[10px] text-muted font-black uppercase tracking-wider truncate">{city.parentCity}</p>
+                                                                <p className="text-[10px] text-muted font-black uppercase tracking-wider">{city.parentCity}</p>
                                                             )}
                                                         </div>
                                                         {(stats && stats.total > 0) && (

@@ -27,7 +27,7 @@ import {
     User
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
 import { CheckCircle2 } from 'lucide-react';
 import VisitReportModal from '@/app/components/VisitReportModal';
@@ -84,11 +84,13 @@ interface PreviewItem {
 }
 
 function SharedPreviewContent() {
+    const router = useRouter();
     const searchParams = useSearchParams();
     const type = searchParams.get('type');
     const id = searchParams.get('id');
     const shareId = searchParams.get('shareId');
-    const { user, profileName, congregationType: userCongregationType } = useAuth();
+    const shareToken = searchParams.get('t');
+    const { user, loading: authLoading, profileName, congregationType: userCongregationType } = useAuth();
 
     const [loading, setLoading] = useState(true);
     const [title, setTitle] = useState('');
@@ -125,7 +127,7 @@ function SharedPreviewContent() {
         try {
             console.log(`Buscando detalhes do preview (${id}) via serviço...`);
             // 1. Fetch Consolidated Data from Client Service
-            const resData = await getSharedListWithData(shareId);
+            const resData = await getSharedListWithData(shareId, shareToken ?? null);
 
             const res = resData as any;
             if (!res.success) {
@@ -276,8 +278,17 @@ function SharedPreviewContent() {
     }, [shareId, id, type]);
 
     useEffect(() => {
+        if (authLoading) return;
         fetchData();
-    }, [fetchData]);
+    }, [fetchData, authLoading, user?.uid]);
+
+    const handleBack = () => {
+        if (shareId) {
+            router.push(`/share?id=${encodeURIComponent(shareId)}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`);
+            return;
+        }
+        router.back();
+    };
 
     const handleSaveVisit = async (data: any) => {
         if (!selectedAddressForReport || !shareId) return;
@@ -403,7 +414,7 @@ function SharedPreviewContent() {
         let isExternal = false;
 
         if (type === 'city') {
-            href = `/share/preview?type=territory&id=${item.id}&shareId=${shareId || ''}`;
+            href = `/share/preview?type=territory&id=${item.id}&shareId=${shareId || ''}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
         } else if (type === 'territory') {
             if (item.googleMapsLink) {
                 const safeUrl = sanitizeUrl(item.googleMapsLink);
@@ -455,7 +466,7 @@ function SharedPreviewContent() {
         return (
             <Wrapper key={item.id} {...(wrapperProps as any)}>
                 {/* Main Card Container - Matching Address List padding and styles */}
-                <div className={`bg-surface rounded-md p-4 border border-surface-border shadow-sm hover:shadow-md transition-all relative 
+                <div className={`bg-surface rounded-md p-3 sm:p-4 border border-surface-border shadow-sm hover:shadow-md transition-all relative 
                     ${item.isActive === false ? (item.visitStatus === 'doNotVisit' ? 'opacity-60' : 'opacity-60 grayscale') : ''} 
                     ${activeDropdownId === item.id ? 'relative z-20 ring-1 ring-primary-100 dark:ring-primary-900' : ''}
                     ${item.visitStatus && item.visitStatus !== 'none'
@@ -469,7 +480,7 @@ function SharedPreviewContent() {
                     }
                 `}>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
 
                         {/* 1. Icon / Badge Section */}
                         {type === 'city' ? (
@@ -663,31 +674,26 @@ function SharedPreviewContent() {
     return (
         <div className="bg-background min-h-screen font-sans pb-10 text-main">
             {/* Header */}
-            <header className="px-6 py-6 bg-surface border-b border-surface-border flex items-center gap-4">
-                <button onClick={() => window.history.back()} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
+            <header className="px-2.5 sm:px-5 py-3 bg-surface border-b border-surface-border flex items-center gap-3">
+                <button onClick={handleBack} aria-label="Voltar para a lista compartilhada" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors shrink-0">
                     <ArrowLeft className="w-5 h-5 text-muted hover:text-main" />
                 </button>
-                <div className="flex flex-col">
-                    <div className="flex items-center gap-2">
-                        <h1 className="font-extrabold text-2xl text-main leading-tight">{title}</h1>
-                        {cityName && (
-                            <span className="text-sm font-bold text-primary dark:text-primary-light uppercase bg-primary-50 dark:bg-primary-900/10 px-2 py-0.5 rounded-md border border-surface-border">
-                                {cityName}
-                            </span>
-                        )}
-                    </div>
-                    <span className="text-xs text-muted font-bold uppercase tracking-wider">{subtitle}</span>
+                <div className="min-w-0 flex-1">
+                    <h1 className="font-bold text-base sm:text-lg text-main leading-snug">
+                        {title}{cityName ? ` - ${cityName}` : ''}
+                    </h1>
+                    <span className="block text-[10px] text-muted font-bold uppercase tracking-wider mt-0.5">{subtitle}</span>
                 </div>
             </header>
 
-            <main className="max-w-xl mx-auto px-5 py-8 space-y-4">
+            <main className="max-w-xl mx-auto px-2 sm:px-5 py-3 sm:py-6 space-y-3">
                 {items.length === 0 ? (
                     <div className="text-center py-12 opacity-50">
                         <MapIcon className="w-12 h-12 mx-auto mb-3 text-muted" />
                         <p className="text-muted font-medium">Nenhum item encontrado.</p>
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5 sm:space-y-3">
                         {activeItems.map((item, idx) => renderItem(item, idx))}
 
                         {inactiveItems.length > 0 && (
@@ -705,7 +711,7 @@ function SharedPreviewContent() {
                                 </button>
 
                                 {isInactiveExpanded && (
-                                    <div className="animate-in fade-in slide-in-from-top-2 duration-200 space-y-3">
+                                    <div className="animate-in fade-in slide-in-from-top-2 duration-200 space-y-2.5 sm:space-y-3">
                                         {inactiveItems.map((item, idx) => renderItem(item, activeItems.length + idx))}
                                     </div>
                                 )}
@@ -717,7 +723,7 @@ function SharedPreviewContent() {
 
             {/* Map View for Territory */}
             {type === 'territory' && items.length > 0 && (
-                <div className="aspect-square w-full max-h-[520px] relative border-t border-surface-border mt-4">
+                <div className="aspect-square w-full max-h-[520px] relative border-t border-surface-border mt-2 sm:mt-4">
                     <MapView
                         center={cityMapCenter || undefined}
                         isTraditional={isTraditional}

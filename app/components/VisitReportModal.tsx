@@ -202,51 +202,40 @@ export default function VisitReportModal({
 
     return createPortal(
         <div className="fixed inset-0 z-[9999] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="flex min-h-full items-center justify-center p-4">
-                <div className="bg-surface rounded-lg w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-                    <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('visitReport.title')}</h2>
-                        <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
+            <div className="flex min-h-full items-center justify-center p-2 sm:p-4">
+                <div className="bg-surface rounded-lg w-full max-w-sm p-3.5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+                    <div className="flex justify-between items-center mb-3.5 sm:mb-5">
+                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">{t('visitReport.title')}</h2>
+                        <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
                             <X className="w-5 h-5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" />
                         </button>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="space-y-3.5 sm:space-y-5">
                         {/* Address Info */}
-                        <div className="bg-gray-50 dark:bg-slate-800/50 p-4 rounded-xl border border-gray-200 dark:border-slate-700">
-                            <div className="mb-2">
-                                <h3 className="font-bold text-gray-900 dark:text-white text-lg leading-tight">
+                        <div className="bg-gray-50 dark:bg-slate-800/50 p-3 sm:p-4 rounded-xl border border-gray-200 dark:border-slate-700">
+                            <div>
+                                <h3 className="font-bold text-gray-900 dark:text-white text-base sm:text-lg leading-snug">
                                     {address.street}
                                     {!address.street?.includes(address.number || '') && address.number !== 'S/N' ? `, ${address.number}` : ''}
                                 </h3>
                             </div>
 
                             {address.observations && (
-                                <div className="mt-2">
+                                <div className="mt-1.5">
                                     <p className="text-sm text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
                                         {address.observations}
                                     </p>
                                 </div>
                             )}
-
-                            {(resolvedLinks.googleMapsLink || resolvedLinks.wazeLink) && (
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMapSelectOpen(true)}
-                                    className="mt-3 w-full bg-white hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-colors border border-gray-200 dark:border-slate-700"
-                                >
-                                    <Navigation className="w-3.5 h-3.5" />
-                                    {t('visitReport.navigateTo')}
-                                </button>
-                            )}
                         </div>
 
                         {/* Status Controls */}
                         {congregationType === 'TRADITIONAL' && address.visitStatus !== 'doNotVisit' ? (
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                 <button
                                     onClick={() => setStatus(status === 'contacted' ? '' : 'contacted')}
-                                    className={`p-5 rounded-2xl flex flex-col items-center gap-2 transition-all border-2
+                                    className={`p-3.5 sm:p-5 rounded-2xl flex flex-col items-center gap-2 transition-all border-2
                                         ${status === 'contacted'
                                             ? 'bg-green-600 border-green-600 text-white shadow-lg shadow-green-500/30 active:scale-95'
                                             : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-400 hover:border-green-300 dark:hover:border-green-700'}`}
@@ -260,7 +249,7 @@ export default function VisitReportModal({
                                 
                                 <button
                                     onClick={() => setStatus(status === 'partial' ? '' : 'partial')}
-                                    className={`p-5 rounded-2xl flex flex-col items-center gap-2 transition-all border-2
+                                    className={`p-3.5 sm:p-5 rounded-2xl flex flex-col items-center gap-2 transition-all border-2
                                         ${status === 'partial'
                                             ? 'bg-yellow-500 border-yellow-500 text-white shadow-lg shadow-yellow-500/30 active:scale-95'
                                             : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-400 hover:border-yellow-300 dark:hover:border-yellow-700'}`}
@@ -274,14 +263,14 @@ export default function VisitReportModal({
                             </div>
                         ) : (
                             /* Sign/Foreign: Full Status Buttons */
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                 {address.isActive === false ? (
                                     <button
                                         onClick={() => setStatus('contacted')}
-                                        className={`col-span-2 p-4 rounded-xl flex flex-col items-center gap-2 transition-all border-2
+                                        className={`col-span-2 p-3 sm:p-4 rounded-xl flex flex-col items-center gap-2 transition-all border-2
                                         ${status === 'contacted' ? 'bg-green-50 dark:bg-green-900/30 border-green-500 dark:border-green-600 text-green-700 dark:text-green-400' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-green-200 dark:hover:border-green-800 text-gray-500 dark:text-gray-400'}`}
                                     >
-                                        <ThumbsUp className={`w-8 h-8 ${status === 'contacted' ? 'fill-green-500' : ''}`} />
+                                        <ThumbsUp className={`w-7 h-7 sm:w-8 sm:h-8 ${status === 'contacted' ? 'fill-green-500' : ''}`} />
                                         <span className="text-xs font-bold uppercase">{t('visitReport.contestInactivity')}</span>
                                         <span className="text-[10px] normal-case text-gray-500 dark:text-gray-400">{t('visitReport.contestInactivitySub')}</span>
                                     </button>
@@ -289,37 +278,37 @@ export default function VisitReportModal({
                                     <>
                                         <button
                                             onClick={() => setStatus('contacted')}
-                                            className={`p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
+                                            className={`px-2.5 py-3 sm:p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
                                             ${status === 'contacted' ? 'bg-green-50 dark:bg-green-900/30 border-green-500 dark:border-green-600 text-green-700 dark:text-green-400' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-800 text-gray-500 dark:text-gray-400'}`}
                                         >
-                                            <ThumbsUp className={`w-8 h-8 ${status === 'contacted' ? 'fill-green-500' : ''}`} />
+                                            <ThumbsUp className={`w-7 h-7 sm:w-8 sm:h-8 ${status === 'contacted' ? 'fill-green-500' : ''}`} />
                                             <span className="text-xs font-bold uppercase">{t('visitReport.contacted')}</span>
                                         </button>
 
                                         <button
                                             onClick={() => setStatus('notContacted')}
-                                            className={`p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
+                                            className={`px-2.5 py-3 sm:p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
                                             ${status === 'notContacted' ? 'bg-orange-50 dark:bg-orange-900/30 border-orange-500 dark:border-orange-600 text-orange-700 dark:text-orange-400' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-800 text-gray-500 dark:text-gray-400'}`}
                                         >
-                                            <ThumbsDown className={`w-8 h-8 ${status === 'notContacted' ? 'fill-orange-500' : ''}`} />
+                                            <ThumbsDown className={`w-7 h-7 sm:w-8 sm:h-8 ${status === 'notContacted' ? 'fill-orange-500' : ''}`} />
                                             <span className="text-xs font-bold uppercase">{t('visitReport.notContacted')}</span>
                                         </button>
 
                                         <button
                                             onClick={() => setStatus('moved')}
-                                            className={`p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
+                                            className={`px-2.5 py-3 sm:p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
                                             ${status === 'moved' ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-500 dark:border-blue-600 text-blue-700 dark:text-blue-400' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-800 text-gray-500 dark:text-gray-400'}`}
                                         >
-                                            <Home className={`w-8 h-8 ${status === 'moved' ? 'fill-blue-500' : ''}`} />
+                                            <Home className={`w-7 h-7 sm:w-8 sm:h-8 ${status === 'moved' ? 'fill-blue-500' : ''}`} />
                                             <span className="text-xs font-bold uppercase">{t('visitReport.moved')}</span>
                                         </button>
 
                                         <button
                                             onClick={() => setStatus('doNotVisit')}
-                                            className={`p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
+                                            className={`px-2.5 py-3 sm:p-4 rounded-lg flex flex-col items-center gap-2 transition-all border-2
                                             ${status === 'doNotVisit' ? 'bg-red-50 dark:bg-red-900/30 border-red-500 dark:border-red-600 text-red-700 dark:text-red-400' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-800 text-gray-500 dark:text-gray-400'}`}
                                         >
-                                            <Hand className={`w-8 h-8 ${status === 'doNotVisit' ? 'fill-red-500' : ''}`} />
+                                            <Hand className={`w-7 h-7 sm:w-8 sm:h-8 ${status === 'doNotVisit' ? 'fill-red-500' : ''}`} />
                                             <span className="text-xs font-bold uppercase">{t('visitReport.doNotVisit')}</span>
                                         </button>
                                     </>
@@ -346,7 +335,7 @@ export default function VisitReportModal({
                             <textarea
                                 value={observations}
                                 onChange={(e) => setObservations(e.target.value)}
-                                className={`w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none min-h-[80px] ${(status === 'contested' || status === 'partial') && !observations.trim() ? 'ring-2 ring-orange-200 bg-orange-50 dark:bg-orange-900/20' : ''}`}
+                                className={`w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-lg p-2.5 sm:p-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none min-h-[72px] sm:min-h-[80px] ${(status === 'contested' || status === 'partial') && !observations.trim() ? 'ring-2 ring-orange-200 bg-orange-50 dark:bg-orange-900/20' : ''}`}
                                 placeholder={status === 'contested' ? t('visitReport.placeholderContested') : status === 'partial' ? t('visitReport.placeholderPartial') : isListening ? t('visitReport.placeholderListening') : t('visitReport.placeholderDefault')}
                             />
                         </div>
@@ -361,7 +350,7 @@ export default function VisitReportModal({
                                 type="text"
                                 value={publisherName}
                                 onChange={(e) => setPublisherName(e.target.value)}
-                                className="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                className="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white rounded-lg p-2.5 sm:p-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
                                 placeholder={t('visitReport.publisherPlaceholder')}
                             />
                         </div>
@@ -370,7 +359,7 @@ export default function VisitReportModal({
                         <div className="flex gap-2 pt-2">
                             <button
                                 onClick={onViewHistory}
-                                className="bg-white hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white py-3.5 px-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-gray-200 dark:border-slate-700"
+                                className="bg-white hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white py-3 sm:py-3.5 px-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-gray-200 dark:border-slate-700"
                                 title={t('visitReport.viewHistoryTitle')}
                             >
                                 <History className="w-5 h-5" />
@@ -379,7 +368,7 @@ export default function VisitReportModal({
                             <button
                                 onClick={handleSave}
                                 disabled={loading}
-                                className="flex-[2] bg-blue-600 hover:bg-blue-700 active:scale-95 text-white py-3.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20"
+                                className="flex-[2] bg-blue-600 hover:bg-blue-700 active:scale-95 text-white py-3 sm:py-3.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20"
                             >
                                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('visitReport.finish')}
                             </button>
@@ -388,7 +377,7 @@ export default function VisitReportModal({
                         {status && onDelete && (
                             <div className="pt-2">
                                 {showDeleteConfirm ? (
-                                    <div className="bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-xl p-4 animate-in slide-in-from-top-2 duration-200">
+                                    <div className="bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-xl p-3 sm:p-4 animate-in slide-in-from-top-2 duration-200">
                                         <div className="flex items-start gap-3 mb-4">
                                             <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                                             <div>
