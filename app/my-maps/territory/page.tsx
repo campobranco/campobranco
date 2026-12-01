@@ -607,11 +607,16 @@ function TerritoryListContent() {
                             <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                         )}
                         <div>
-                            <h3 className={`font-bold text-sm ${error.includes('building') ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'}`}>
-                                {error.includes('building') ? 'Preparando Banco de Dados' : 'Erro de Dados'}
-                            </h3>
-                            <p className={`text-xs mt-1 break-all ${error.includes('building') ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'}`}>
-                                {error?.includes('https://') ? (
+                            {(() => {
+                                const isBuilding = error.includes('building');
+                                const isQuotaError = error.toLowerCase().includes('quota') || error.toLowerCase().includes('resource-exhausted');
+                                return (
+                                    <>
+                                        <h3 className={`font-bold text-sm ${isBuilding ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'}`}>
+                                            {isBuilding ? 'Preparando Banco de Dados' : isQuotaError ? t('reports.quotaExceededTitle') : 'Erro de Dados'}
+                                        </h3>
+                                        <p className={`text-xs mt-1 break-words ${isBuilding ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'}`}>
+                                            {isQuotaError ? t('reports.quotaExceededDesc') : error?.includes('https://') ? (
                                     <>
                                         {error.includes('building') ? 'O Firebase está criando um índice necessário para esta consulta. Isso pode levar alguns minutos.' : error.split('https://')[0]}
                                         <a
@@ -625,11 +630,14 @@ function TerritoryListContent() {
                                     </>
                                 ) : error}
                             </p>
-                            {!error.includes('building') && (
+                            {!isBuilding && !isQuotaError && (
                                 <p className="text-red-500 dark:text-red-400 text-[10px] mt-2 leading-relaxed">
                                     Isso pode ocorrer se o esquema do banco de dados estiver incompleto ou se uma consulta exigir um índice composto que ainda não foi criado no Firebase Console.
                                 </p>
                             )}
+                                    </>
+                                );
+                            })()}
                         </div>
                     </div>
                 )}
@@ -932,10 +940,24 @@ function TerritoryListContent() {
                                                 const lastCompleted = territoryLastCompletedAt[terr.id];
                                                 const desc = terr.notes || terr.description || t('myMaps.territory.noDescription');
 
+                                                let isOver6Months = false;
+                                                if (lastCompleted) {
+                                                    const parts = lastCompleted.split('/');
+                                                    if (parts.length === 3) {
+                                                        const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+                                                        const sixMonthsAgo = new Date();
+                                                        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+                                                        if (!isNaN(d.getTime()) && d < sixMonthsAgo) {
+                                                            isOver6Months = true;
+                                                        }
+                                                    }
+                                                }
+                                                const isNeverWorked = !lastCompleted;
+
                                                 return (
                                                     <>
                                                         <div className="flex items-center gap-2.5">
-                                                            <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${terr.status === 'OCUPADO' ? 'bg-primary-light/50 dark:bg-primary-dark/20 text-primary dark:text-primary-light' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500'}`}>
+                                                            <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${terr.status === 'OCUPADO' ? 'bg-primary-light/50 dark:bg-primary-dark/20 text-primary dark:text-primary-light' : timesCompleted > 0 ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : isNeverWorked ? 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' : isOver6Months ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500'}`}>
                                                                 <MapIcon className="w-3.5 h-3.5" />
                                                             </div>
                                                             <div className="min-w-0 flex-1">
@@ -960,15 +982,46 @@ function TerritoryListContent() {
                                                                     {percent}%
                                                                 </span>
                                                             </div>
-                                                            <div className="flex items-center justify-between gap-2 text-[10px]">
-                                                                <span className="text-muted font-medium">
-                                                                    {doneAddr}/{totalAddr} {totalAddr === 1 ? 'endereço' : 'endereços'}
-                                                                </span>
-                                                                {timesCompleted > 0 && (
-                                                                    <span className="text-green-600 dark:text-green-400 font-bold">
-                                                                        +{timesCompleted}x
+                                                            <div className="flex items-center justify-between gap-2 text-[10px] pt-0.5">
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-muted font-medium">
+                                                                        {doneAddr}/{totalAddr} {totalAddr === 1 ? 'endereço' : 'endereços'}
                                                                     </span>
-                                                                )}
+                                                                    {timesCompleted > 0 ? (
+                                                                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                                                            ✓ Concluído {timesCompleted}x
+                                                                        </span>
+                                                                    ) : isNeverWorked ? (
+                                                                        <span className="text-red-600 dark:text-red-400 font-bold">
+                                                                            Nunca trabalhado
+                                                                        </span>
+                                                                    ) : isOver6Months ? (
+                                                                        <span className="text-amber-600 dark:text-amber-400 font-bold">
+                                                                            Parado
+                                                                        </span>
+                                                                    ) : null}
+                                                                </div>
+                                                                <div onClick={e => { e.preventDefault(); e.stopPropagation(); }}>
+                                                                    {assignments.length > 0 ? (
+                                                                        <button type="button" onClick={() => setSelectedTerritoryForAssignments({ id: terr.id, name: terr.name, assignments })} className="flex flex-col items-end">
+                                                                            <div className="text-[10px] font-bold text-primary-600 bg-primary-50 border border-primary-100 dark:bg-primary-900/30 dark:border-primary-800 dark:text-primary-400 px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors flex items-center gap-1">
+                                                                                <AssignedUserBadge userId={assignments[0].assignedTo} fallbackName={assignments[0].assignedName} />
+                                                                                {assignments.length > 1 && <span className="ml-0.5 bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-200 px-1 rounded-full text-[9px]">+{assignments.length - 1}</span>}
+                                                                            </div>
+                                                                        </button>
+                                                                    ) : terr.status === 'OCUPADO' ? (
+                                                                        <span
+                                                                            title="Inconsistência: território marcado como OCUPADO sem designação ativa"
+                                                                            className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400 px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap"
+                                                                        >
+                                                                            SEM RESPONSÁVEL
+                                                                        </span>
+                                                                    ) : hasSharing ? (
+                                                                        <span className="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-100 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-400 px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap">{t('myMaps.territory.shared')}</span>
+                                                                    ) : (
+                                                                        <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-100 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap">{t('myMaps.territory.free')}</span>
+                                                                    )}
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </>
@@ -997,7 +1050,7 @@ function TerritoryListContent() {
                                                     <ActionSheetModal
                                                         isOpen={activeMenu === terr.id}
                                                         onClose={() => setActiveMenu(null)}
-                                                        title={terr.name}
+                                                        title={`${terr.name}${(terr.notes || terr.description) ? ` - ${terr.notes || terr.description}` : ''}`}
                                                     >
                                                         <DropDownItem
                                                             size="lg"
@@ -1040,27 +1093,6 @@ function TerritoryListContent() {
                                                     </ActionSheetModal>
                                                 </div>
                                             )}
-
-                                            <div onClick={e => e.stopPropagation()}>
-                                                {terr.status === 'OCUPADO' || assignments.length > 0 ? (
-                                                    <button onClick={() => assignments.length > 0 && setSelectedTerritoryForAssignments({ id: terr.id, name: terr.name, assignments })} className="flex flex-col items-end">
-                                                        <div className="text-[10px] font-bold text-primary-600 bg-primary-50 border border-primary-100 dark:bg-primary-900/30 dark:border-primary-800 dark:text-primary-400 px-2 py-1 rounded-lg uppercase tracking-wider whitespace-nowrap hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors flex items-center gap-1">
-                                                            {assignments.length > 0 ? (
-                                                                <>
-                                                                    <AssignedUserBadge userId={assignments[0].assignedTo} fallbackName={assignments[0].assignedName} />
-                                                                    {assignments.length > 1 && <span className="ml-0.5 bg-primary-200 dark:bg-primary-800 text-primary-800 dark:text-primary-200 px-1 rounded-full text-[9px]">+{assignments.length - 1}</span>}
-                                                                </>
-                                                            ) : (
-                                                                <span>{t('myMaps.territory.occupied')}</span>
-                                                            )}
-                                                        </div>
-                                                    </button>
-                                                ) : hasSharing ? (
-                                                    <span className="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-100 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-400 px-2 py-1 rounded-lg uppercase tracking-wider whitespace-nowrap">{t('myMaps.territory.shared')}</span>
-                                                ) : (
-                                                    <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-100 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 px-2 py-1 rounded-lg uppercase tracking-wider whitespace-nowrap">{t('myMaps.territory.free')}</span>
-                                                )}
-                                            </div>
                                         </div>
                                     </div>
                                 </div>

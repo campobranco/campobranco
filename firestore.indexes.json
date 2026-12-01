@@ -320,5 +320,13 @@
         }
       ]
     }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "shared_list_snapshots",
+      "fieldPath": "ttlExpiresAt",
+      "ttl": true,
+      "indexes": []
+    }
   ]
 }

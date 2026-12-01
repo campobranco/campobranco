@@ -81,6 +81,25 @@ describe('Territory Business Rules (Core Domain)', () => {
             expect(result.valid).toBe(false);
             expect(result.code).toBe('TERRITORY_NOT_ASSIGNED');
         });
+
+        it('Cenário 10: Publicador em assignedToUsers com assignedTo null = Devolução permitida', () => {
+            const territory: TerritoryState = { id: 't1', status: 'Emprestado', assignedTo: null, assignedToUsers: ['user-123'] };
+            const result = canReturnTerritory(territory, 'PUBLICADOR', 'user-123');
+            expect(result.valid).toBe(true);
+        });
+
+        it('Cenário 11: Publicador fora de assignedTo e assignedToUsers = Erro (UNAUTHORIZED_RETURN)', () => {
+            const territory: TerritoryState = { id: 't1', status: 'Emprestado', assignedTo: null, assignedToUsers: ['user-999'] };
+            const result = canReturnTerritory(territory, 'PUBLICADOR', 'user-123');
+            expect(result.valid).toBe(false);
+            expect(result.code).toBe('UNAUTHORIZED_RETURN');
+        });
+
+        it('Cenário 12: Role SC devolvendo território de terceiros = Permitido', () => {
+            const territory: TerritoryState = { id: 't1', status: 'Emprestado', assignedTo: 'user-999' };
+            const result = canReturnTerritory(territory, 'SC', 'sc-1');
+            expect(result.valid).toBe(true);
+        });
     });
 
     describe('3. Exclusão (canDeleteTerritory)', () => {

@@ -77,7 +77,9 @@ async function main() {
 
     const prodApp = initializeApp(prodConfig, 'prod');
     const prodAuth = getAuth(prodApp);
-    const prodDb = getFirestore(prodApp);
+    const prodDb = env.NEXT_PUBLIC_FIREBASE_DATABASE_ID
+        ? getFirestore(prodApp, env.NEXT_PUBLIC_FIREBASE_DATABASE_ID)
+        : getFirestore(prodApp);
 
     console.log(`Autenticando em ${prodConfig.projectId} como ${email}...`);
     await signInWithEmailAndPassword(prodAuth, email, password);

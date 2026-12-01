@@ -5,7 +5,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import { db } from '@/lib/firebase';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { deleteSharedListMutation as deleteSharedList } from '@/lib/contracts/mutations/territoryMutations';
 import { ChevronLeft, ChevronRight, Plus, Save, X, Edit2, Trash2, Calendar, User, FileText, Download, Printer, Building2 } from "lucide-react";
 import ConfirmationModal from '@/app/components/ConfirmationModal';
@@ -20,6 +20,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getRegistryData } from '@/lib/services/reports';
+import { getClosedServiceYear } from '@/lib/services/serviceYearClosure';
 
 interface Territory {
     id: string;
@@ -53,9 +54,27 @@ export default function RegistryPage() {
     const router = useRouter();
 
     const [currentServiceYear, setCurrentServiceYear] = useState<number>(getServiceYear());
+    const [serviceYearHydrated, setServiceYearHydrated] = useState(false);
+
+    useEffect(() => {
+        const saved = sessionStorage.getItem('campo_branco_service_year');
+        const parsed = saved ? parseInt(saved, 10) : NaN;
+        if (!isNaN(parsed)) {
+            setCurrentServiceYear(parsed);
+        }
+        setServiceYearHydrated(true);
+    }, []);
+
+    useEffect(() => {
+        if (serviceYearHydrated) {
+            sessionStorage.setItem('campo_branco_service_year', String(currentServiceYear));
+        }
+    }, [currentServiceYear, serviceYearHydrated]);
     const [rows, setRows] = useState<RegistryRow[]>([]);
     const [territories, setTerritories] = useState<Territory[]>([]);
     const [pageLoading, setPageLoading] = useState(true);
+    const [isYearClosed, setIsYearClosed] = useState(false);
+    const [minServiceYear, setMinServiceYear] = useState<number | null>(null);
 
     // Estado do modal de edição/criação
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -107,7 +126,8 @@ export default function RegistryPage() {
                 setSelectedCities(cities);
             }
         }
-    }, [rows, selectedCities.length]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [rows]);
 
 
     const parseDate = (d: any): Date | undefined => {
@@ -132,6 +152,48 @@ export default function RegistryPage() {
 
         setPageLoading(true);
         try {
+            try {
+                const congSnap = await getDoc(doc(db, 'congregations', targetCongId));
+                const startDateStr = (congSnap.exists() ? congSnap.data()?.startDate : null) || '2024-09-01';
+                if (startDateStr) {
+                    const parsedStart = new Date(`${startDateStr}T12:00:00`);
+                    if (!isNaN(parsedStart.getTime())) {
+                        const minYear = getServiceYear(parsedStart);
+                        setMinServiceYear(minYear);
+                        if (currentServiceYear < minYear) {
+                            setCurrentServiceYear(minYear);
+                            return;
+                        }
+                    }
+                } else {
+                    setMinServiceYear(null);
+                }
+            } catch {
+                setMinServiceYear(null);
+            }
+
+            const closed = await getClosedServiceYear(targetCongId, currentServiceYear);
+            if (closed && closed.s13Snapshot) {
+                const snapshotRows = closed.s13Snapshot.rows.map((r) => ({
+                    territory: { id: r.territoryId, name: r.territoryName, city: r.cityName || NO_CITY_KEY, cityName: r.cityName || NO_CITY_KEY } as any,
+                    territoryId: r.territoryId,
+                    territoryName: r.territoryName,
+                    cityName: r.cityName || NO_CITY_KEY,
+                    lastCompletedDate: r.lastCompletedDate ? new Date(r.lastCompletedDate) : undefined,
+                    assignments: (r.assignments || []).map((a) => ({
+                        id: a.id,
+                        territoryId: r.territoryId,
+                        publisherName: a.publisherName,
+                        assignedDate: new Date(a.assignedDate),
+                        completedDate: a.completedDate ? new Date(a.completedDate) : undefined,
+                    })),
+                }));
+                setRows(snapshotRows);
+                setIsYearClosed(true);
+                return;
+            }
+            setIsYearClosed(false);
+
             const { start, end } = getServiceYearRange(currentServiceYear);
 
             // Busca todos os dados via serviço de cliente
@@ -173,11 +235,15 @@ export default function RegistryPage() {
                     chunks.push(userIds.slice(i, i + 30));
                 }
 
-                for (const chunk of chunks) {
-                    const { collection, query, where, getDocs, documentId } = await import('firebase/firestore');
-                    const userQuery = query(collection(db, 'users'), where(documentId(), 'in', chunk));
-                    const userSnap = await getDocs(userQuery);
-                    userSnap.docs.forEach(doc => userNamesMap.set(doc.id, doc.data().name));
+                try {
+                    for (const chunk of chunks) {
+                        const { collection, query, where, getDocs, documentId } = await import('firebase/firestore');
+                        const userQuery = query(collection(db, 'users'), where(documentId(), 'in', chunk));
+                        const userSnap = await getDocs(userQuery);
+                        userSnap.docs.forEach(doc => userNamesMap.set(doc.id, doc.data().name));
+                    }
+                } catch (userErr) {
+                    console.warn("Não foi possível resolver nomes na coleção users:", userErr);
                 }
             }
 
@@ -189,7 +255,7 @@ export default function RegistryPage() {
 
                 // Determina as datas usando parseDate robusto
                 const createdDate = parseDate(data.createdAt || data.assignedAt);
-                const returnDate = parseDate(data.returnedAt) || (data.status === 'completed' ? (createdDate || new Date()) : undefined);
+                const returnDate = parseDate(data.returnedAt) || ((data.status === 'completed' || data.status === 'archived') ? (createdDate || new Date()) : undefined);
 
                 if (!createdDate) return;
 
@@ -424,7 +490,8 @@ export default function RegistryPage() {
                     <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-900 rounded-lg p-0.5 sm:p-1 border border-transparent dark:border-gray-800">
                         <button
                             onClick={() => setCurrentServiceYear(prev => prev - 1)}
-                            className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main"
+                            disabled={minServiceYear !== null && currentServiceYear <= minServiceYear}
+                            className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main disabled:opacity-30 disabled:cursor-not-allowed"
                         >
                             <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
@@ -432,8 +499,9 @@ export default function RegistryPage() {
                             {getServiceYearLabel(currentServiceYear)}
                         </span>
                         <button
-                            onClick={() => setCurrentServiceYear(prev => prev + 1)}
-                            className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main"
+                            onClick={() => setCurrentServiceYear(prev => Math.min(getServiceYear(), prev + 1))}
+                            disabled={currentServiceYear >= getServiceYear()}
+                            className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main disabled:opacity-30 disabled:cursor-not-allowed"
                         >
                             <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>

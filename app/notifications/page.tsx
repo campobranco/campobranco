@@ -144,7 +144,7 @@ export default function NotificationsPage() {
                             item.items.forEach((id: string) => updateMap(id));
                         }
 
-                        if (item.status === 'completed') {
+                        if (item.status === 'completed' || item.status === 'archived') {
                             if (tId) workedMapIds.add(tId);
                             if (item.items && Array.isArray(item.items)) {
                                 item.items.forEach((id: string) => workedMapIds.add(id));

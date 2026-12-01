@@ -263,9 +263,15 @@ service cloud.firestore {
     match /territories/{id} {
       allow read, list: if isAuthenticated();
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
-      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (
-        (isAdmin() || isServant() || hasPermission('maps', 'edit')) ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeLinkIds', 'assignedToUsers', 'activeLinkId', 'assignedTo', 'updatedAt'])
+      allow update: if isAuthenticated() && (
+        (isSameCongregation(resource.data) && (isAdmin() || isServant() || hasPermission('maps', 'edit'))) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeLinkIds', 'assignedToUsers', 'activeLinkId', 'assignedTo', 'updatedAt']) &&
+          (
+            isSameCongregation(resource.data) ||
+            (request.auth.uid in request.resource.data.get('assignedToUsers', []) || request.auth.uid in resource.data.get('assignedToUsers', []))
+          )
+        )
       );
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
     }
@@ -276,10 +282,10 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
-      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (
-        isAdmin() || isServant() || hasPermission('maps', 'edit') || 
+      allow update: if isAuthenticated() && (
+        (isSameCongregation(resource.data) && (isAdmin() || isServant() || hasPermission('maps', 'edit'))) ||
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'notes', 'tagsSnapshot'])
+          .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot'])
       );
       
       // Subcoleção de Histórico de Endereço
@@ -301,6 +307,18 @@ service cloud.firestore {
     // 7. Listas Compartilhadas (Cartões)
     // Leitura pública mantida (links compartilhados sem login).
     // Isolamento: Escritas restritas à mesma congregação.
+    match /closed_service_years/{docId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        isAdmin() ||
+        isCircuitOverseer() ||
+        (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')))
+      );
+      allow list: if isAdmin() || isCircuitOverseer() || (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')));
+      allow create, update: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(request.resource.data);
+      allow delete: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data);
+    }
+
     match /shared_lists/{id} {
       allow get: if true; // Leitura pública via link
       allow list: if isAdmin() || isServant() || isCircuitOverseer() || hasPermission('s13', 'view') || hasPermission('reports', 'view') || (isAuthenticated() && resource.data.get('assignedTo', null) == request.auth.uid);
@@ -311,13 +329,39 @@ service cloud.firestore {
           isSameCongregation(request.resource.data)
         )
       );
-      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (
-        resource.data.get('title', '') == 'Registro Manual' ? (
-          isAdmin() || isServant() || hasPermission('s13', 'edit') ||
-          (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt']))
-        ) : (
-          isAdmin() || isServant() || resource.data.get('createdBy', null) == request.auth.uid ||
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'returnedAt', 'expiresAt'])
+      allow update: if isAuthenticated() && (
+        // 1. Regras administrativas / mesma congregação
+        (isSameCongregation(resource.data) && (
+          resource.data.get('title', '') == 'Registro Manual' ? (
+            isAdmin() || isServant() || hasPermission('s13', 'edit') ||
+            (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'progress']))
+          ) : (
+            isAdmin() || isServant() || resource.data.get('createdBy', null) == request.auth.uid
+          )
+        )) ||
+        // 2. Aceite de responsabilidade por qualquer usuário autenticado (mesma ou outra congregação)
+        (
+          resource.data.get('title', '') != 'Registro Manual' &&
+          resource.data.get('status', '') != 'completed' &&
+          resource.data.get('status', '') != 'archived' &&
+          (!('expiresAt' in resource.data) || resource.data.expiresAt == null || resource.data.expiresAt > request.time) &&
+          (resource.data.get('assignedTo', null) == null || resource.data.get('assignedTo', '') == '' || resource.data.get('assignedTo', null) == request.auth.uid) &&
+          request.resource.data.get('assignedTo', null) == request.auth.uid &&
+          request.resource.data.get('status', '') == 'active' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt'])
+        ) ||
+        // 3. Ações do responsável atual (devolver, desfazer devolução ou atualizar progresso) — mesma ou outra congregação
+        (
+          resource.data.get('title', '') != 'Registro Manual' &&
+          resource.data.get('assignedTo', null) == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'returnedAt', 'expiresAt', 'updatedAt', 'progress'])
+        ) ||
+        // 4. Sincronização de progresso por qualquer usuário autenticado (modo "Apenas Visualizar" ou visita registrada)
+        (
+          resource.data.get('title', '') != 'Registro Manual' &&
+          resource.data.get('status', '') != 'completed' &&
+          resource.data.get('status', '') != 'archived' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress'])
         )
       );
       allow delete: if isAuthenticated() && isSameCongregation(resource.data) && (
@@ -349,7 +393,16 @@ service cloud.firestore {
     match /shared_list_snapshots/{snapId} {
       allow get: if true;
       allow list: if true;
-      allow create, update: if isAuthenticated() && (isAdmin() || isServant() || getAuthRole() == 'PUBLICADOR') && isSameCongregation(request.resource.data);
+      allow create: if isAuthenticated() && (isAdmin() || isServant() || getAuthRole() == 'PUBLICADOR') && isSameCongregation(request.resource.data);
+      allow update: if isAuthenticated() && (
+        ((isAdmin() || isServant() || getAuthRole() == 'PUBLICADOR') && isSameCongregation(resource.data)) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']) &&
+          request.resource.data.data is map &&
+          resource.data.data is map &&
+          request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['visitStatus', 'lat', 'lng', 'googleMapsLink', 'wazeLink'])
+        )
+      );
       allow delete: if (isAdmin() || isServant()) && isSameCongregation(resource.data);
       
       match /visits/{id} {

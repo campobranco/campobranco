@@ -711,11 +711,11 @@ export default function MapCardPage() {
                             <ChevronLeft className="w-5 h-5 text-muted" />
                         </button>
                         <div className="min-w-0">
-                            <h1 className="text-base sm:text-xl font-bold text-main flex items-center gap-2 truncate">
+                            <h1 className="text-base sm:text-xl font-bold text-main flex items-center gap-2">
                                 <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
-                                <span className="truncate">{t('mapCard.title')}</span>
+                                <span className="">{t('mapCard.title')}</span>
                             </h1>
-                            <p className="text-[11px] sm:text-xs text-muted truncate">{t('mapCard.subtitle')}</p>
+                            <p className="text-[11px] sm:text-xs text-muted">{t('mapCard.subtitle')}</p>
                         </div>
                     </div>
                 </div>

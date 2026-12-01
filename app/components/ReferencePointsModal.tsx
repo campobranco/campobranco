@@ -498,7 +498,7 @@ export default function ReferencePointsModal({
                                                     <MapPin className="w-4 h-4" />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">{point.name}</h4>
+                                                    <h4 className="font-bold text-sm text-gray-900 dark:text-white">{point.name}</h4>
                                                     {point.observations && (
                                                         <p className="text-xs text-gray-500 dark:text-gray-400 leading-normal mt-0.5 text-pretty line-clamp-2">{point.observations}</p>
                                                     )}

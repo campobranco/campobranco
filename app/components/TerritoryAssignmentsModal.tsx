@@ -48,7 +48,7 @@ export default function TerritoryAssignmentsModal({ territoryName, assignments, 
                                 className="w-10 h-10 shrink-0 text-xs"
                             />
                             <div className="min-w-0 flex-1">
-                                <h4 className="font-bold text-main truncate text-sm">
+                                <h4 className="font-bold text-main text-sm">
                                     <AssignedUserBadge
                                         userId={assign.assignedTo}
                                         fallbackName={assign.assignedName}

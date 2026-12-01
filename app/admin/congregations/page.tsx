@@ -86,6 +86,7 @@ export default function CongregationsPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+    const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
     const [editingCongregation, setEditingCongregation] = useState<Congregation | null>(null);
 
     // Form states
@@ -96,6 +97,7 @@ export default function CongregationsPage() {
     const [customId, setCustomId] = useState('');
     const [newCode, setNewCode] = useState('');
     const [newCircuitCode, setNewCircuitCode] = useState('');
+    const [newStartDate, setNewStartDate] = useState('2024-09-01');
     const [circuitSearch, setCircuitSearch] = useState('');
     const [showCircuitDropdown, setShowCircuitDropdown] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState('Todas');
@@ -198,6 +200,11 @@ export default function CongregationsPage() {
                 return;
             }
 
+            if (!newStartDate) {
+                toast.error('Informe a data de início da congregação.');
+                return;
+            }
+
             // Chamada para a API client-side
             const result = await saveCongregation({
                 id: editingCongregation?.id,
@@ -207,7 +214,8 @@ export default function CongregationsPage() {
                 termType: newTermType,
                 customId: customId.trim() || null,
                 code: trimmedCode,
-                circuitCode: trimmedCircuitCode
+                circuitCode: trimmedCircuitCode,
+                startDate: newStartDate || '2024-09-01'
             });
 
             if (!result.success) {
@@ -302,6 +310,7 @@ export default function CongregationsPage() {
         setCustomId('');
         setNewCode('');
         setNewCircuitCode('');
+        setNewStartDate('2024-09-01');
         setCircuitSearch('');
         setShowCircuitDropdown(false);
     };
@@ -324,14 +333,14 @@ export default function CongregationsPage() {
 
     return (
         <div className="min-h-screen bg-background pb-32 font-sans text-main">
-            <header className="bg-surface border-b border-surface-border sticky top-0 z-40 px-6 py-4">
-                <div className="max-w-5xl mx-auto flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <Link href="/settings" className="p-2 hover:bg-background rounded-lg transition-colors text-muted hover:text-main">
+            <header className="bg-surface border-b border-surface-border sticky top-0 z-40 px-4 sm:px-6 py-3 sm:py-4">
+                <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+                        <Link href="/settings" className="p-2 -ml-2 sm:ml-0 hover:bg-background rounded-lg transition-colors text-muted hover:text-main shrink-0">
                             <ChevronLeft className="w-6 h-6" />
                         </Link>
                         <div>
-                            <h1 className="text-xl font-bold text-main tracking-tight">{t('admin.congregations.title')}</h1>
+                            <h1 className="text-lg sm:text-xl font-bold text-main tracking-tight">{t('admin.congregations.title')}</h1>
                             <p className="text-xs text-muted font-medium">
                                 {isCircuitOverseer && !isAdminRoleGlobal && userCircuitId
                                     ? t('admin.congregations.circuitFilterBadge', { code: userCircuitId })
@@ -340,22 +349,52 @@ export default function CongregationsPage() {
                         </div>
                     </div>
                     {isAdminRoleGlobal && (
-                        <button
-                            onClick={() => {
-                                setEditingCongregation(null);
-                                resetForm();
-                                setIsCreateModalOpen(true);
-                            }}
-                            className="bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 shadow-lg shadow-primary-light/500/30 transition-all active:scale-95"
-                        >
-                            <Plus className="w-4 h-4" />
-                            {t('admin.congregations.newButton')}
-                        </button>
+                        <>
+                            <button
+                                onClick={() => {
+                                    setEditingCongregation(null);
+                                    resetForm();
+                                    setIsCreateModalOpen(true);
+                                }}
+                                className="hidden sm:flex bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg items-center gap-2 text-sm whitespace-nowrap shrink-0 shadow-lg shadow-primary-light/500/30 transition-all active:scale-95"
+                            >
+                                <Plus className="w-4 h-4 shrink-0" />
+                                {t('admin.congregations.newButton')}
+                            </button>
+
+                            <div className="relative sm:hidden shrink-0">
+                                <button
+                                    onClick={() => setIsHeaderMenuOpen((prev) => !prev)}
+                                    aria-label={t('admin.congregations.newButton')}
+                                    className="p-2 hover:bg-background rounded-lg text-muted hover:text-main transition-colors"
+                                >
+                                    <MoreVertical className="w-5 h-5" />
+                                </button>
+                                <ActionSheetModal
+                                    isOpen={isHeaderMenuOpen}
+                                    onClose={() => setIsHeaderMenuOpen(false)}
+                                    title={t('admin.congregations.title')}
+                                >
+                                    <DropDownItem
+                                        size="lg"
+                                        onClick={() => {
+                                            setIsHeaderMenuOpen(false);
+                                            setEditingCongregation(null);
+                                            resetForm();
+                                            setIsCreateModalOpen(true);
+                                        }}
+                                        icon={Plus}
+                                        label={t('admin.congregations.newButton')}
+                                        variant="primary"
+                                    />
+                                </ActionSheetModal>
+                            </div>
+                        </>
                     )}
                 </div>
             </header>
 
-            <main className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+            <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5 sm:space-y-6">
                 <div className="relative group">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted w-5 h-5 group-focus-within:text-primary-light/500 transition-colors" />
                     <input
@@ -368,10 +407,10 @@ export default function CongregationsPage() {
                 </div>
 
                 {!loading && categories.length > 0 && (
-                    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
                         <button
                             onClick={() => setCategoryFilter('Todas')}
-                            className={`px-4 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-all border ${categoryFilter === 'Todas' ? 'bg-primary text-white border-primary shadow-md shadow-primary-light/500/20' : 'bg-surface text-muted border-surface-border hover:border-primary-light/500'}`}
+                            className={`px-2.5 sm:px-4 py-2 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all border ${categoryFilter === 'Todas' ? 'bg-primary text-white border-primary shadow-md shadow-primary-light/500/20' : 'bg-surface text-muted border-surface-border hover:border-primary-light/500'}`}
                         >
                             {t('admin.congregations.allTypes')}
                         </button>
@@ -379,7 +418,7 @@ export default function CongregationsPage() {
                             <button
                                 key={cat}
                                 onClick={() => setCategoryFilter(cat)}
-                                className={`px-4 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-all border ${categoryFilter === cat ? 'bg-primary text-white border-primary shadow-md shadow-primary-light/500/20' : 'bg-surface text-muted border-surface-border hover:border-primary-light/500'}`}
+                                className={`px-2.5 sm:px-4 py-2 rounded-md text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all border ${categoryFilter === cat ? 'bg-primary text-white border-primary shadow-md shadow-primary-light/500/20' : 'bg-surface text-muted border-surface-border hover:border-primary-light/500'}`}
                             >
                                 {cat === 'TRADITIONAL' || cat === 'Tradicional'
                                     ? t('settings.congregation.types.traditional')
@@ -417,99 +456,68 @@ export default function CongregationsPage() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
-                        {filtered.map((cong) => (
-                            <div key={cong.id} className="bg-surface rounded-lg p-5 border border-surface-border shadow-sm hover:shadow-md transition-all flex items-center justify-between group">
-                                {userCongId === cong.id ? (
-                                    <Link href={`/my-maps/city?congregationId=${cong.id}`} className="flex items-center gap-4 flex-1 min-w-0">
-                                        <div className="w-12 h-12 rounded-lg bg-primary-light/50 dark:bg-blue-900/20 flex items-center justify-center text-primary dark:text-blue-400 group-hover:scale-110 transition-transform">
-                                            <Building2 className="w-6 h-6" />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-2 mb-0.5">
-                                                <h3 className="font-bold text-main truncate">{cong.name}</h3>
-                                                {isAdminRoleGlobal && (
-                                                    <span className="text-[9px] font-mono bg-background border border-surface-border text-muted px-1.5 py-0.5 rounded uppercase leading-none">
-                                                        ID: {cong.id.length > 8 ? `${cong.id.substring(0, 8)}...` : cong.id}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-[10px] text-muted truncate">
-                                                {cong.city ? `${cong.city} • ` : ''}
-                                                {cong.code ? `#${cong.code} • ` : ''}
-                                                {cong.circuitCode ? `${cong.circuitCode} • ` : ''}
-                                                {t('admin.congregations.modeLabel')}: {cong.termType === 'neighborhood' ? t('settings.congregation.grouping.neighborhoods') : t('settings.congregations.grouping.cities')}
+                        {filtered.map((cong) => {
+                            const categoryLabel = !cong.category
+                                ? null
+                                : cong.category === 'TRADITIONAL' || cong.category === 'Tradicional'
+                                    ? t('settings.congregation.types.traditional')
+                                    : cong.category === 'SIGN_LANGUAGE' || cong.category === 'Língua de Sinais'
+                                        ? t('settings.congregation.types.signLanguage')
+                                        : cong.category === 'FOREIGN_LANGUAGE' || cong.category === 'Língua Estrangeira'
+                                            ? t('settings.congregation.types.foreignLanguage')
+                                            : CATEGORY_LABELS[cong.category] || cong.category;
+
+                            const cardContent = (
+                                <>
+                                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center shrink-0 ${userCongId === cong.id ? 'bg-primary-light/50 dark:bg-blue-900/20 text-primary dark:text-blue-400 group-hover:scale-110 transition-transform' : 'bg-gray-100 dark:bg-gray-800 text-muted'}`}>
+                                        <Building2 className="w-6 h-6" />
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        {cong.circuitCode && (
+                                            <p className="text-[10px] font-bold text-primary dark:text-blue-400 uppercase tracking-wider">
+                                                {cong.circuitCode}
                                             </p>
-                                            {cong.category && (
-                                                <div className="mt-1.5">
-                                                    <span className="px-1.5 py-0.5 bg-primary-light/50 dark:bg-blue-900/20 text-primary dark:text-blue-400 rounded-md text-[8px] font-black uppercase tracking-tighter border border-primary-light dark:border-blue-800/30">
-                                                        {cong.category === 'TRADITIONAL' || cong.category === 'Tradicional'
-                                                            ? t('settings.congregation.types.traditional')
-                                                            : cong.category === 'SIGN_LANGUAGE' || cong.category === 'Língua de Sinais'
-                                                                ? t('settings.congregation.types.signLanguage')
-                                                                : cong.category === 'FOREIGN_LANGUAGE' || cong.category === 'Língua Estrangeira'
-                                                                    ? t('settings.congregation.types.foreignLanguage')
-                                                                    : CATEGORY_LABELS[cong.category] || cong.category}
-                                                    </span>
-                                                </div>
+                                        )}
+                                        <h3 className={`font-bold leading-snug ${userCongId === cong.id ? 'text-main' : 'text-muted'}`}>
+                                            {cong.name}
+                                        </h3>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {cong.code && (
+                                                <span className="text-[10px] font-mono font-semibold text-muted bg-background border border-surface-border px-1.5 py-0.5 rounded">
+                                                    #{cong.code}
+                                                </span>
+                                            )}
+                                            {categoryLabel && (
+                                                <span className="px-1.5 py-0.5 bg-primary-light/50 dark:bg-blue-900/20 text-primary dark:text-blue-400 rounded-md text-[9px] font-black uppercase tracking-tight border border-primary-light dark:border-blue-800/30">
+                                                    {categoryLabel}
+                                                </span>
                                             )}
                                         </div>
-                                    </Link>
-                                ) : (
-                                    <div className="flex items-center gap-4 flex-1 min-w-0 opacity-70">
-                                        <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-muted">
-                                            <Building2 className="w-6 h-6" />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-2 mb-0.5">
-                                                <h3 className="font-bold text-muted truncate">{cong.name}</h3>
-                                            </div>
-                                            <p className="text-[9px] text-orange-500 font-bold uppercase tracking-tight">
+                                        {userCongId !== cong.id && (
+                                            <p className="text-[9px] text-orange-500 font-bold uppercase tracking-tight pt-0.5">
                                                 {t('admin.congregations.enterHint')}
                                             </p>
-                                        </div>
+                                        )}
                                     </div>
-                                )}
-                                <div className="relative">
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenMenuId(openMenuId === cong.id ? null : cong.id);
-                                        }}
-                                        className="p-2 text-muted hover:text-main hover:bg-background rounded-lg transition-colors"
-                                    >
-                                        <MoreVertical className="w-5 h-5" />
-                                    </button>
+                                </>
+                            );
+
+                            return (
+                            <div
+                                key={cong.id}
+                                onClick={() => setOpenMenuId(openMenuId === cong.id ? null : cong.id)}
+                                className="bg-surface rounded-lg p-4 sm:p-5 border border-surface-border shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group cursor-pointer"
+                            >
+                                <div className={`flex items-center gap-3 sm:gap-4 flex-1 min-w-0 ${userCongId !== cong.id ? 'opacity-80' : ''}`}>
+                                    {cardContent}
+                                </div>
+                                <div className="relative" onClick={(e) => e.stopPropagation()}>
 
                                     <ActionSheetModal
                                         isOpen={openMenuId === cong.id}
                                         onClose={() => setOpenMenuId(null)}
                                         title={cong.name}
                                     >
-                                        {isAdminRoleGlobal && (
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Pencil}
-                                                label={t('admin.congregations.actions.edit')}
-                                                variant="neutral"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setOpenMenuId(null);
-                                                    setEditingCongregation(cong);
-                                                    setNewName(cong.name);
-                                                    setNewCity(cong.city || '');
-                                                    setNewCategory(cong.category || 'TRADITIONAL');
-                                                    setNewTermType(cong.termType || 'city');
-                                                    setCustomId(cong.id);
-                                                    setNewCode(cong.code || '');
-                                                    setNewCircuitCode(cong.circuitCode || '');
-                                                    const matchedCircuit = circuits.find(c => c.code === cong.circuitCode);
-                                                    setCircuitSearch(matchedCircuit ? (matchedCircuit.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : matchedCircuit.code) : (cong.circuitCode || ''));
-                                                    setShowCircuitDropdown(false);
-                                                    setIsCreateModalOpen(true);
-                                                }}
-                                            />
-                                        )}
-
                                         {userCongId === cong.id ? (
                                             <DropDownItem
                                                 size="lg"
@@ -539,6 +547,32 @@ export default function CongregationsPage() {
                                         {isAdminRoleGlobal && (
                                             <DropDownItem
                                                 size="lg"
+                                                icon={Pencil}
+                                                label={t('admin.congregations.actions.edit')}
+                                                variant="neutral"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setOpenMenuId(null);
+                                                    setEditingCongregation(cong);
+                                                    setNewName(cong.name);
+                                                    setNewCity(cong.city || '');
+                                                    setNewCategory(cong.category || 'TRADITIONAL');
+                                                    setNewTermType(cong.termType || 'city');
+                                                    setCustomId(cong.id);
+                                                    setNewCode(cong.code || '');
+                                                    setNewCircuitCode(cong.circuitCode || '');
+                                                    setNewStartDate((cong as any).startDate || '2024-09-01');
+                                                    const matchedCircuit = circuits.find(c => c.code === cong.circuitCode);
+                                                    setCircuitSearch(matchedCircuit ? (matchedCircuit.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : matchedCircuit.code) : (cong.circuitCode || ''));
+                                                    setShowCircuitDropdown(false);
+                                                    setIsCreateModalOpen(true);
+                                                }}
+                                            />
+                                        )}
+
+                                        {isAdminRoleGlobal && (
+                                            <DropDownItem
+                                                size="lg"
                                                 icon={Trash2}
                                                 label={t('admin.congregations.actions.delete')}
                                                 variant="danger"
@@ -557,16 +591,17 @@ export default function CongregationsPage() {
                                     </ActionSheetModal>
                                 </div>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </main>
 
             {isCreateModalOpen && (
                 <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="flex min-h-full items-center justify-center p-4 pb-24 text-center sm:p-6">
-                        <div className="relative w-full max-w-md transform rounded-xl bg-surface p-8 text-left shadow-2xl transition-all border border-surface-border animate-in zoom-in-95 duration-300">
-                            <div className="flex justify-between items-start mb-6">
+                    <div className="flex min-h-full items-center justify-center p-2 pb-20 text-center sm:p-6">
+                        <div className="relative w-full max-w-md transform rounded-xl bg-surface p-4 sm:p-8 text-left shadow-2xl transition-all border border-surface-border animate-in zoom-in-95 duration-300">
+                            <div className="flex justify-between items-start mb-4 sm:mb-6">
                                 <h2 className="text-2xl font-bold text-main tracking-tight">{editingCongregation ? t('admin.congregations.modal.editTitle') : t('admin.congregations.modal.createTitle')}</h2>
                                 <button onClick={() => setIsCreateModalOpen(false)} className="p-2 hover:bg-background rounded-full transition-colors">
                                     <X className="w-6 h-6 text-muted" />
@@ -601,8 +636,10 @@ export default function CongregationsPage() {
                                                 setShowCircuitDropdown(true);
                                                 if (!val.trim()) {
                                                     setNewCircuitCode('');
+        setNewStartDate('2024-09-01');
                                                 } else if (newCircuitCode && !val.toUpperCase().startsWith(newCircuitCode)) {
                                                     setNewCircuitCode('');
+        setNewStartDate('2024-09-01');
                                                 }
                                             }}
                                             onFocus={() => setShowCircuitDropdown(true)}
@@ -614,6 +651,7 @@ export default function CongregationsPage() {
                                                 type="button"
                                                 onClick={() => {
                                                     setNewCircuitCode('');
+        setNewStartDate('2024-09-01');
                                                     setCircuitSearch('');
                                                     setShowCircuitDropdown(true);
                                                 }}
@@ -640,6 +678,9 @@ export default function CongregationsPage() {
                                                             type="button"
                                                             onClick={() => {
                                                                 setNewCircuitCode(c.code);
+                                                            if ((c as any).category) {
+                                                                setNewCategory((c as any).category);
+                                                            }
                                                                 setCircuitSearch(c.region ? `${c.code} — ${c.region}` : c.code);
                                                                 setShowCircuitDropdown(false);
                                                             }}
@@ -686,10 +727,10 @@ export default function CongregationsPage() {
                                 <div className="space-y-1.5">
                                     <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.typeLabel')}</label>
                                     <select
-                                        required
+                                        disabled
                                         value={newCategory}
                                         onChange={(e) => setNewCategory(e.target.value)}
-                                        className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main appearance-none"
+                                        className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold text-main appearance-none opacity-70 cursor-not-allowed"
                                     >
                                         <option value="" disabled>{t('admin.congregations.modal.typePlaceholder')}</option>
                                         <option value="TRADITIONAL">{t('settings.congregation.types.traditional')}</option>
@@ -733,6 +774,18 @@ export default function CongregationsPage() {
                                             {t('admin.congregations.modal.customIdWarning')}
                                         </p>
                                     )}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">Data de Início</label>
+                                    <input
+                                        required
+                                        type="date"
+                                        value={newStartDate}
+                                        onChange={e => setNewStartDate(e.target.value)}
+                                        className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main"
+                                    />
+                                    <p className="text-[10px] text-muted italic">Define o início do histórico nos Relatórios e S-13.</p>
                                 </div>
 
                                 <div className="pt-4 flex gap-3">

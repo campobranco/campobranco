@@ -53,6 +53,9 @@ export async function reportVisit(shareId: string, visitData: any) {
         }
 
         const list = listSnap.data()!;
+        if (list.status === 'archived') {
+            throw new Error('Link expirado');
+        }
         if (list.expiresAt) {
             const expiresDate = list.expiresAt.toDate();
             if (new Date() > expiresDate) {

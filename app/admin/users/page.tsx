@@ -435,9 +435,9 @@ export default function AdminUsersPage() {
                                                 <User className="w-6 h-6" />
                                             </div>
                                             <div className="min-w-0">
-                                                <h3 className="font-bold text-main text-base truncate">{u.name || t('admin.users.unnamed')}</h3>
+                                                <h3 className="font-bold text-main text-base">{u.name || t('admin.users.unnamed')}</h3>
                                                 <div className="flex flex-col gap-0.5 mt-1">
-                                                    <span className="text-xs text-muted flex items-center gap-1.5 truncate">
+                                                    <span className="text-xs text-muted flex items-center gap-1.5">
                                                         <Mail className="w-3 h-3 shrink-0" />
                                                         {u.email}
                                                     </span>

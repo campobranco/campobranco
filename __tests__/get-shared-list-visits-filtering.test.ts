@@ -1,5 +1,6 @@
 import { getSharedListWithData } from '../lib/services/shared_lists';
 import { getDoc, getDocs } from 'firebase/firestore';
+import { auth } from '../lib/firebase';
 
 // Mock do Firestore para testar a função getSharedListWithData sem rede externa
 jest.mock('firebase/firestore', () => ({
@@ -12,13 +13,15 @@ jest.mock('firebase/firestore', () => ({
 }));
 
 jest.mock('../lib/firebase', () => ({
-    db: {}
+    db: {},
+    auth: { currentUser: { uid: 'test-user' } }
 }));
 
 describe('Unit: getSharedListWithData — Cycle Visit Filtering', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        (auth as any).currentUser = { uid: 'test-user' };
     });
 
     it('deve filtrar e excluir visitas de designações anteriores (createdAt < assignedAt)', async () => {
@@ -113,6 +116,28 @@ describe('Unit: getSharedListWithData — Cycle Visit Filtering', () => {
 
         expect(result.success).toBe(true);
         expect(result.visits).toHaveLength(2);
+    });
+
+    it('não deve consultar visits quando não há usuário autenticado (auth.currentUser === null)', async () => {
+        (auth as any).currentUser = null;
+
+        (getDoc as jest.Mock).mockImplementation(() => Promise.resolve({
+            exists: () => true,
+            id: 'link-publico',
+            data: () => ({ title: 'Território Público', congregationId: 'CONG-001' })
+        }));
+
+        (getDocs as jest.Mock).mockImplementation(() => Promise.resolve({
+            docs: [
+                { id: 'snap-1', data: () => ({ itemId: 'addr-1', type: 'address', data: { street: 'Rua A', number: '10' } }) }
+            ]
+        }));
+
+        const result = await getSharedListWithData('link-publico');
+
+        expect(result.success).toBe(true);
+        expect(result.visits).toEqual([]);
+        expect(getDocs).toHaveBeenCalledTimes(1);
     });
 
 });

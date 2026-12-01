@@ -29,13 +29,20 @@ import {
 } from "lucide-react";
 import { getServiceYear, getServiceYearLabel, getServiceYearRange } from "@/lib/serviceYearUtils";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ReportsContentSkeleton } from "@/app/components/Skeleton";
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getRegistryData } from "@/lib/services/reports";
+import {
+    getClosedServiceYear,
+    closeServiceYear,
+    reopenServiceYear,
+    ClosedServiceYear,
+    ClosedServiceYearS13Row,
+} from "@/lib/services/serviceYearClosure";
 
 
 export default function ReportsPage() {
@@ -58,7 +65,30 @@ export default function ReportsPage() {
         }
     }, [user, authLoading, isElder, isServant, isAdminRoleGlobal, userCongregationId, router, canViewReports]);
     const [selectedServiceYear, setSelectedServiceYear] = useState<number>(getServiceYear());
+    const [serviceYearHydrated, setServiceYearHydrated] = useState(false);
+
+    useEffect(() => {
+        const saved = sessionStorage.getItem('campo_branco_service_year');
+        const parsed = saved ? parseInt(saved, 10) : NaN;
+        if (!isNaN(parsed)) {
+            setSelectedServiceYear(parsed);
+        }
+        setServiceYearHydrated(true);
+    }, []);
+
+    useEffect(() => {
+        if (serviceYearHydrated) {
+            sessionStorage.setItem('campo_branco_service_year', String(selectedServiceYear));
+        }
+    }, [selectedServiceYear, serviceYearHydrated]);
     const [error, setError] = useState<string | null>(null);
+    const [closedYearData, setClosedYearData] = useState<ClosedServiceYear | null>(null);
+    const [rawReportData, setRawReportData] = useState<{ territories: any[]; shared_lists: any[]; cities?: any[] } | null>(null);
+    const [isClosingYear, setIsClosingYear] = useState(false);
+    const [closureModalMode, setClosureModalMode] = useState<'close' | 'reopen' | null>(null);
+    const [reloadTrigger, setReloadTrigger] = useState(0);
+    const [minServiceYear, setMinServiceYear] = useState<number | null>(null);
+    const canCloseServiceYear = isAdminRoleGlobal || isElder || isServant || role === 'SUPERINTENDENTE_CIRCUITO';
 
     // Stats State
     const [kpis, setKpis] = useState({
@@ -100,6 +130,53 @@ export default function ReportsPage() {
             setError(null);
             setLoading(true);
             try {
+                try {
+                    const congSnap = await getDoc(doc(db, 'congregations', targetCongId));
+                    const startDateStr = (congSnap.exists() ? congSnap.data()?.startDate : null) || '2024-09-01';
+                    if (startDateStr) {
+                        const parsedStart = new Date(`${startDateStr}T12:00:00`);
+                        if (!isNaN(parsedStart.getTime())) {
+                            const minYear = getServiceYear(parsedStart);
+                            setMinServiceYear(minYear);
+                            if (selectedServiceYear < minYear) {
+                                setSelectedServiceYear(minYear);
+                                return;
+                            }
+                        }
+                    } else {
+                        setMinServiceYear(null);
+                    }
+                } catch {
+                    setMinServiceYear(null);
+                }
+
+                const closed = await getClosedServiceYear(targetCongId, selectedServiceYear);
+                setClosedYearData(closed);
+                if (closed && closed.reportsSnapshot) {
+                    const snap = closed.reportsSnapshot;
+                    setKpis({
+                        totalMaps: snap.totalMaps ?? 0,
+                        coveredPercentage: snap.coveredPercentage ?? 0,
+                        avgRotationDays: snap.avgRotationDays ?? 0,
+                        stuckMapsCount: snap.stuckMapsCount ?? 0,
+                    });
+                    if (Array.isArray(snap.chartData)) {
+                        setChartData(snap.chartData);
+                    } else if (Array.isArray(snap.monthlyHistory)) {
+                        const maxVal = Math.max(...snap.monthlyHistory, 1);
+                        setChartData(snap.monthlyHistory.map((count: number, monthIndex: number) => ({
+                            monthIndex,
+                            count,
+                            height: Math.round((count / maxVal) * 100),
+                        })));
+                    }
+                    if (snap.visitPeriods) setVisitPeriods(snap.visitPeriods);
+                    if (Array.isArray(snap.insights)) setInsights(snap.insights);
+                    if (Array.isArray(snap.stuckMapsList)) setStuckMapsList(snap.stuckMapsList);
+                    setRawReportData(null);
+                    return;
+                }
+
                 // Fetch all data via Client Service (consistent with registry page)
                 const resData = await getRegistryData(targetCongId, true);
 
@@ -107,6 +184,8 @@ export default function ReportsPage() {
 
                 const territories = resData.territories || [];
                 const history = resData.shared_lists || [];
+                const cities = resData.cities || [];
+                setRawReportData({ territories, shared_lists: history, cities });
 
 
 
@@ -138,7 +217,7 @@ export default function ReportsPage() {
                 // 1. From History
                 history.forEach((h: any) => {
                     let d = parseDate(h.returnedAt);
-                    if (!d && h.status === 'completed') {
+                    if (!d && (h.status === 'completed' || h.status === 'archived')) {
                         d = new Date(); // Fallback to now if completed but no date recorded
                     }
                     if (d && d >= start && d <= end) {
@@ -225,7 +304,7 @@ export default function ReportsPage() {
                         const d = parseDate(h.returnedAt);
                         if (d && (!lastTouch || d > lastTouch)) lastTouch = d;
 
-                        if (h.status !== 'completed' && h.status !== 'expired') {
+                        if (h.status !== 'completed' && h.status !== 'archived' && h.status !== 'expired') {
                             const hCreateDate = parseDate(h.createdAt);
                             const activeCreateDate = activeAssign ? parseDate(activeAssign.createdAt) : null;
                             
@@ -339,7 +418,182 @@ export default function ReportsPage() {
         };
 
         fetchData();
-    }, [selectedCongregationId, userCongregationId, isElder, isServant, isAdminRoleGlobal, selectedServiceYear, canViewReports]);
+    }, [selectedCongregationId, userCongregationId, isElder, isServant, isAdminRoleGlobal, selectedServiceYear, canViewReports, reloadTrigger]);
+
+    const handleConfirmClosure = async () => {
+        const targetCongId = selectedCongregationId || userCongregationId;
+        if (!targetCongId || !user) return;
+        setIsClosingYear(true);
+        try {
+            if (closureModalMode === 'reopen') {
+                await reopenServiceYear(targetCongId, selectedServiceYear);
+                setClosureModalMode(null);
+                setReloadTrigger(prev => prev + 1);
+                return;
+            }
+
+            // Monta snapshot do S-13 para o ano selecionado
+            const { start, end } = getServiceYearRange(selectedServiceYear);
+            const parseDate = (d: any): Date | null => {
+                if (!d) return null;
+                if (typeof d.toDate === 'function') return d.toDate();
+                if (typeof d.seconds === 'number') return new Date(d.seconds * 1000);
+                const parsed = new Date(d);
+                return isNaN(parsed.getTime()) ? null : parsed;
+            };
+
+            const terrs = rawReportData?.territories || [];
+            const lists = rawReportData?.shared_lists || [];
+            const citiesList = rawReportData?.cities || [];
+            const cityMap = new Map<string, string>(citiesList.map((c: any) => [c.id, c.name]));
+            const s13Rows: ClosedServiceYearS13Row[] = terrs.map((terr: any) => {
+                const assignments: ClosedServiceYearS13Row['assignments'] = [];
+                let lastBeforeYear: Date | null = parseDate(terr.manualLastCompletedDate);
+                if (lastBeforeYear && lastBeforeYear >= start) lastBeforeYear = null;
+
+                lists.forEach((h: any) => {
+                    if (h.type !== 'territory' || !Array.isArray(h.items) || !h.items.includes(terr.id)) return;
+                    const createdDate = parseDate(h.createdAt || h.assignedAt);
+                    const returnDate = parseDate(h.returnedAt) || ((h.status === 'completed' || h.status === 'archived') ? (createdDate || undefined) : undefined);
+                    if (!createdDate) return;
+
+                    if (returnDate && returnDate < start) {
+                        if (!lastBeforeYear || returnDate > lastBeforeYear) lastBeforeYear = returnDate;
+                    }
+
+                    const inRange = (createdDate >= start && createdDate <= end) || (returnDate && returnDate >= start && returnDate <= end);
+                    if (inRange) {
+                        assignments.push({
+                            id: h.id,
+                            publisherName: h.assignedName || '',
+                            assignedDate: createdDate.toISOString(),
+                            ...(returnDate ? { completedDate: returnDate.toISOString() } : {}),
+                        });
+                    }
+                });
+
+                assignments.sort((a, b) => new Date(a.assignedDate).getTime() - new Date(b.assignedDate).getTime());
+
+                return {
+                    territoryId: terr.id,
+                    territoryName: terr.name || '',
+                    cityName: cityMap.get(terr.cityId) || terr.cityName || terr.city || '',
+                    lastCompletedDate: lastBeforeYear ? lastBeforeYear.toISOString() : null,
+                    assignments,
+                };
+            });
+
+            await closeServiceYear(targetCongId, selectedServiceYear, {
+                closedBy: user.uid,
+                closedByName: user.displayName || user.email || 'Admin',
+                reportsSnapshot: {
+                    ...kpis,
+                    chartData,
+                    monthlyHistory: chartData.map(c => c.count),
+                    visitPeriods,
+                    insights,
+                    stuckMapsList,
+                },
+                s13Snapshot: {
+                    rows: s13Rows,
+                },
+            });
+
+            // Fecha também todos os anos anteriores ainda abertos (até 5 anos atrás, independente da Data de Início)
+            const floorYear = selectedServiceYear - 5;
+            if (selectedServiceYear > floorYear) {
+                for (let prevYear = selectedServiceYear - 1; prevYear >= floorYear; prevYear--) {
+                    const alreadyClosed = await getClosedServiceYear(targetCongId, prevYear);
+                    if (alreadyClosed) continue;
+
+                    const { start: pStart, end: pEnd } = getServiceYearRange(prevYear);
+                    const prevWorkedIds = new Set<string>();
+                    const prevMonthlyCounts = Array(12).fill(0);
+                    let prevTotalDays = 0;
+                    let prevCompletedCount = 0;
+
+                    lists.forEach((h: any) => {
+                        const d = parseDate(h.returnedAt) || (h.status === 'completed' ? parseDate(h.createdAt || h.assignedAt) : null);
+                        if (d && d >= pStart && d <= pEnd) {
+                            if (h.territoryId) prevWorkedIds.add(h.territoryId);
+                            const mIdx = (d.getMonth() - 8 + 12) % 12;
+                            prevMonthlyCounts[mIdx]++;
+                            const cDate = parseDate(h.createdAt || h.assignedAt);
+                            if (cDate) {
+                                prevTotalDays += Math.max(1, Math.round((d.getTime() - cDate.getTime()) / 86400000));
+                                prevCompletedCount++;
+                            }
+                        }
+                    });
+
+                    const prevMax = Math.max(...prevMonthlyCounts, 1);
+                    const prevChartData = prevMonthlyCounts.map((count, monthIndex) => ({
+                        monthIndex,
+                        count,
+                        height: Math.round((count / prevMax) * 100),
+                    }));
+
+                    const prevS13Rows: ClosedServiceYearS13Row[] = terrs.map((terr: any) => {
+                        const assignments: ClosedServiceYearS13Row['assignments'] = [];
+                        let lastBefore: Date | null = parseDate(terr.manualLastCompletedDate);
+                        if (lastBefore && lastBefore >= pStart) lastBefore = null;
+
+                        lists.forEach((h: any) => {
+                            if (h.type !== 'territory' || !Array.isArray(h.items) || !h.items.includes(terr.id)) return;
+                            const createdDate = parseDate(h.createdAt || h.assignedAt);
+                            const returnDate = parseDate(h.returnedAt) || ((h.status === 'completed' || h.status === 'archived') ? (createdDate || undefined) : undefined);
+                            if (!createdDate) return;
+                            if (returnDate && returnDate < pStart && (!lastBefore || returnDate > lastBefore)) {
+                                lastBefore = returnDate;
+                            }
+                            if ((createdDate >= pStart && createdDate <= pEnd) || (returnDate && returnDate >= pStart && returnDate <= pEnd)) {
+                                assignments.push({
+                                    id: h.id,
+                                    publisherName: h.assignedName || '',
+                                    assignedDate: createdDate.toISOString(),
+                                    ...(returnDate ? { completedDate: returnDate.toISOString() } : {}),
+                                });
+                            }
+                        });
+                        assignments.sort((a, b) => new Date(a.assignedDate).getTime() - new Date(b.assignedDate).getTime());
+                        return {
+                            territoryId: terr.id,
+                            territoryName: terr.name || '',
+                            cityName: cityMap.get(terr.cityId) || terr.cityName || terr.city || '',
+                            lastCompletedDate: lastBefore ? lastBefore.toISOString() : null,
+                            assignments,
+                        };
+                    });
+
+                    await closeServiceYear(targetCongId, prevYear, {
+                        closedBy: user.uid,
+                        closedByName: user.displayName || user.email || 'Admin',
+                        reportsSnapshot: {
+                            totalMaps: terrs.length,
+                            coveredPercentage: terrs.length > 0 ? Math.floor((prevWorkedIds.size / terrs.length) * 100) : 0,
+                            avgRotationDays: prevCompletedCount > 0 ? Math.round(prevTotalDays / prevCompletedCount) : 0,
+                            stuckMapsCount: 0,
+                            chartData: prevChartData,
+                            monthlyHistory: prevMonthlyCounts,
+                            visitPeriods: { morning: { total: 0, found: 0 }, afternoon: { total: 0, found: 0 }, night: { total: 0, found: 0 } },
+                            insights: [],
+                            stuckMapsList: [],
+                        },
+                        s13Snapshot: { rows: prevS13Rows },
+                    });
+                }
+            }
+
+            setClosureModalMode(null);
+            setReloadTrigger(prev => prev + 1);
+        } catch (err: any) {
+            console.error('Erro ao fechar/reabrir ano de serviço:', err);
+            setError(err?.message || 'Erro ao processar fechamento do ano de serviço.');
+            setClosureModalMode(null);
+        } finally {
+            setIsClosingYear(false);
+        }
+    };
 
     // Role Guard
     if (!loading && !canViewReports) {
@@ -352,7 +606,8 @@ export default function ReportsPage() {
                 <p className="text-muted text-sm mt-2 max-w-xs">
                     {t('reports.restrictedDesc')}
                 </p>
-                <BottomNav />
+
+            <BottomNav />
             </div>
         );
     }
@@ -365,7 +620,7 @@ export default function ReportsPage() {
                         <BarChart3 className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="font-bold text-lg text-main tracking-tight leading-tight truncate">{t('reports.title')}</h1>
+                        <h1 className="font-bold text-lg text-main tracking-tight leading-tight">{t('reports.title')}</h1>
                         <p className="hidden sm:block text-[10px] text-muted font-bold uppercase tracking-widest">{t('reports.subtitle')}</p>
                     </div>
                 </div>
@@ -375,7 +630,8 @@ export default function ReportsPage() {
                 <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-900 rounded-lg p-1 border border-transparent dark:border-gray-800">
                     <button
                         onClick={() => setSelectedServiceYear(prev => prev - 1)}
-                        className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main"
+                        disabled={minServiceYear !== null && selectedServiceYear <= minServiceYear}
+                        className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -383,8 +639,9 @@ export default function ReportsPage() {
                         {getServiceYearLabel(selectedServiceYear)}
                     </span>
                     <button
-                        onClick={() => setSelectedServiceYear(prev => prev + 1)}
-                        className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main"
+                        onClick={() => setSelectedServiceYear(prev => Math.min(getServiceYear(), prev + 1))}
+                        disabled={selectedServiceYear >= getServiceYear()}
+                        className="p-1 hover:bg-white dark:hover:bg-gray-800 rounded-md shadow-sm transition-all text-main disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                         <ChevronRight className="w-4 h-4" />
                     </button>
@@ -394,6 +651,36 @@ export default function ReportsPage() {
 
 
             <main className="max-w-4xl mx-auto px-3 py-4 sm:p-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                {!loading && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
+                    <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface border-surface-border">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <Lock className="w-4 h-4 shrink-0 text-muted" />
+                            <div className="text-xs">
+                                {closedYearData ? (
+                                    <>
+                                        <span className="font-bold text-main">Ano de Serviço Fechado</span>
+                                        <span className="text-muted ml-1.5">
+                                            (Fechado em {new Date(closedYearData.closedAt).toLocaleDateString('pt-BR')})
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="font-medium text-muted">
+                                        Ano anterior em aberto — feche para congelar os relatórios e o S-13.
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                        {canCloseServiceYear && (
+                            <button
+                                onClick={() => setClosureModalMode(closedYearData ? 'reopen' : 'close')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 ${closedYearData ? 'bg-background border border-surface-border text-main hover:bg-gray-100 dark:hover:bg-gray-800' : 'bg-primary text-white hover:bg-primary-dark'}`}
+                            >
+                                {closedYearData ? 'Reabrir Ano' : 'Fechar Ano'}
+                            </button>
+                        )}
+                    </div>
+                )}
+
                 {error && (
                     <div className={`border p-4 rounded-lg flex items-start gap-3 animate-in zoom-in-95 ${error.includes('building') ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'}`}>
                         {error.includes('building') ? (
@@ -402,29 +689,37 @@ export default function ReportsPage() {
                             <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                         )}
                         <div>
-                            <h3 className={`font-bold text-sm ${error.includes('building') ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'}`}>
-                                {error.includes('building') ? t('reports.preparingDb') : t('reports.dataError')}
-                            </h3>
-                            <p className={`text-xs mt-1 break-all ${error.includes('building') ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'}`}>
-                                {error?.includes('https://') ? (
+                            {(() => {
+                                const isBuilding = error.includes('building');
+                                const isQuotaError = error.toLowerCase().includes('quota') || error.toLowerCase().includes('resource-exhausted');
+                                return (
                                     <>
-                                        {error.includes('building') ? t('reports.indexBuildingDesc') : error.split('https://')[0]}
-                                        <a
-                                            href={`https://${error.split('https://')[1]}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className={`underline font-extrabold transition-colors block mt-2 p-2 rounded border ${error.includes('building') ? 'bg-blue-500/10 border-blue-500/20 hover:text-blue-800' : 'bg-red-500/10 border-red-500/20 hover:text-red-800'}`}
-                                        >
-                                            {error.includes('building') ? t('reports.viewProgressConsole') : t('reports.createIndexConsole')}
-                                        </a>
+                                        <h3 className={`font-bold text-sm ${isBuilding ? 'text-blue-800 dark:text-blue-400' : 'text-red-800 dark:text-red-400'}`}>
+                                            {isBuilding ? t('reports.preparingDb') : isQuotaError ? t('reports.quotaExceededTitle') : t('reports.dataError')}
+                                        </h3>
+                                        <p className={`text-xs mt-1 break-words ${isBuilding ? 'text-blue-600 dark:text-blue-500' : 'text-red-600 dark:text-red-500'}`}>
+                                            {isQuotaError ? t('reports.quotaExceededDesc') : error?.includes('https://') ? (
+                                                <>
+                                                    {isBuilding ? t('reports.indexBuildingDesc') : error.split('https://')[0]}
+                                                    <a
+                                                        href={`https://${error.split('https://')[1]}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className={`underline font-extrabold transition-colors block mt-2 p-2 rounded border ${isBuilding ? 'bg-blue-500/10 border-blue-500/20 hover:text-blue-800' : 'bg-red-500/10 border-red-500/20 hover:text-red-800'}`}
+                                                    >
+                                                        {isBuilding ? t('reports.viewProgressConsole') : t('reports.createIndexConsole')}
+                                                    </a>
+                                                </>
+                                            ) : error}
+                                        </p>
+                                        {!isBuilding && !isQuotaError && (
+                                            <p className="text-red-500 dark:text-red-400 text-[10px] mt-2 leading-relaxed">
+                                                {t('reports.schemaHint')}
+                                            </p>
+                                        )}
                                     </>
-                                ) : error}
-                            </p>
-                            {!error.includes('building') && (
-                                <p className="text-red-500 dark:text-red-400 text-[10px] mt-2 leading-relaxed">
-                                    {t('reports.schemaHint')}
-                                </p>
-                            )}
+                                );
+                            })()}
                         </div>
                     </div>
                 )}
@@ -678,6 +973,62 @@ export default function ReportsPage() {
                     </>
                 )}
             </main>
+            {closureModalMode && (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+                    onClick={() => !isClosingYear && setClosureModalMode(null)}
+                >
+                    <div
+                        className="bg-surface border border-surface-border rounded-xl max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className={`p-2 rounded-lg shrink-0 ${closureModalMode === 'reopen' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' : 'bg-primary-light/50 text-primary dark:bg-primary-dark/30'}`}>
+                                    <Lock className="w-5 h-5" />
+                                </div>
+                                <h3 className="font-bold text-sm sm:text-base text-main leading-snug">
+                                    {closureModalMode === 'reopen'
+                                        ? `Reabrir Ano ${getServiceYearLabel(selectedServiceYear)}?`
+                                        : `Fechar Ano ${getServiceYearLabel(selectedServiceYear)}?`}
+                                </h3>
+                            </div>
+                            <button
+                                onClick={() => setClosureModalMode(null)}
+                                disabled={isClosingYear}
+                                className="p-1.5 rounded-lg hover:bg-background text-muted shrink-0 disabled:opacity-50"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-muted leading-relaxed">
+                            {closureModalMode === 'reopen'
+                                ? 'Ao reabrir, o snapshot congelado será descartado e os dados voltarão ao cálculo dinâmico. Novos mapas ou alterações feitas após o fechamento passarão a afetar este ano.'
+                                : 'Ao fechar este ano de serviço, os números dos Relatórios e a lista de territórios do Registro S-13 serão congelados. Novas alterações nos territórios não afetarão este ano.'}
+                        </p>
+
+                        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2">
+                            <button
+                                onClick={() => setClosureModalMode(null)}
+                                disabled={isClosingYear}
+                                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-muted border border-surface-border sm:border-transparent bg-background sm:bg-transparent hover:bg-background transition-colors disabled:opacity-50"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                onClick={handleConfirmClosure}
+                                disabled={isClosingYear}
+                                className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${closureModalMode === 'reopen' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-primary hover:bg-primary-dark'}`}
+                            >
+                                {isClosingYear && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {closureModalMode === 'reopen' ? 'Confirmar Reabertura' : 'Confirmar Fechamento'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <BottomNav />
 
             {/* Stuck Maps Full List Modal */}

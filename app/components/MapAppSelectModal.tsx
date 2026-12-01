@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Map as MapIcon, ChevronRight } from 'lucide-react';
 import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
@@ -32,7 +33,7 @@ function cleanOptionalLink(link?: string | null): string {
 
 export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSelectModalProps) {
     const { t } = useTranslation();
-    if (!isOpen) return null;
+    if (!isOpen || typeof document === 'undefined') return null;
 
     const fullAddress = [address.street, address.number].filter(Boolean).join(', ');
     const { googleMapsLink: googleLink, wazeLink } = resolveNavigationLinks({
@@ -44,7 +45,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
         cityName: address.cityName,
     });
 
-    return (
+    return createPortal(
         <div
             className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={onClose}
@@ -108,6 +109,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                     {t('mapAppModal.cancel')}
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

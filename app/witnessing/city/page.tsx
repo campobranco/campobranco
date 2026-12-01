@@ -77,6 +77,7 @@ function WitnessingPointListContent() {
     const [loading, setLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
     const [cityName, setCityName] = useState('');
 
     // Modal State
@@ -470,22 +471,47 @@ function WitnessingPointListContent() {
                 </div>
                 <div className="flex items-center gap-2">
                     {!cityId ? (
-                        <div className="bg-gray-100 dark:bg-slate-800 p-1 rounded-lg flex items-center border border-gray-200 dark:border-slate-700">
-                            <Link
-                                href={`/witnessing/congregation?congregationId=${congregationId}`}
-                                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-gray-500 hover:text-gray-900 dark:hover:text-gray-300"
-                            >
-                                <Store className="w-3.5 h-3.5" />
-                                <span>{termType === 'neighborhood' ? t('witnessing.neighborhoods') : t('witnessing.cities')}</span>
-                            </Link>
-                            <button
-                                disabled
-                                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm"
-                            >
-                                <MapIcon className="w-3.5 h-3.5" />
-                                <span>{t('witnessing.all')}</span>
-                            </button>
-                        </div>
+                        <>
+                            <div className="hidden md:flex bg-gray-100 dark:bg-slate-800 p-1 rounded-lg items-center border border-gray-200 dark:border-slate-700">
+                                <Link
+                                    href={`/witnessing/congregation?congregationId=${congregationId}`}
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-gray-500 hover:text-gray-900 dark:hover:text-gray-300"
+                                >
+                                    <Store className="w-3.5 h-3.5" />
+                                    <span>{termType === 'neighborhood' ? t('witnessing.neighborhoods') : t('witnessing.cities')}</span>
+                                </Link>
+                                <button
+                                    disabled
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm"
+                                >
+                                    <MapIcon className="w-3.5 h-3.5" />
+                                    <span>{t('witnessing.all')}</span>
+                                </button>
+                            </div>
+                            <div className="md:hidden">
+                                <button
+                                    onClick={() => setIsHeaderMenuOpen(true)}
+                                    className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                    aria-label="Opções"
+                                >
+                                    <MoreVertical className="w-5 h-5" />
+                                </button>
+                                <ActionSheetModal
+                                    isOpen={isHeaderMenuOpen}
+                                    onClose={() => setIsHeaderMenuOpen(false)}
+                                    title={t('witnessing.selectForPublic')}
+                                >
+                                    <Link
+                                        href={`/witnessing/congregation?congregationId=${congregationId}`}
+                                        onClick={() => setIsHeaderMenuOpen(false)}
+                                        className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-main hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                                    >
+                                        <Store className="w-4 h-4 text-amber-500" />
+                                        <span>{termType === 'neighborhood' ? t('witnessing.neighborhoods') : t('witnessing.cities')}</span>
+                                    </Link>
+                                </ActionSheetModal>
+                            </div>
+                        </>
                     ) : (
                         canCreateWitnessing && (
                             <button

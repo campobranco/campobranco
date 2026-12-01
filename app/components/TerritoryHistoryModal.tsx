@@ -112,9 +112,9 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
 
     return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-            <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-lg shadow-2xl animate-in zoom-in-95 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-lg shadow-2xl animate-in zoom-in-95 overflow-hidden flex flex-col max-h-[85dvh]">
                 {/* Header */}
-                <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
+                <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50 shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="p-2 bg-primary/10 dark:bg-primary/20 rounded-xl">
                             <History className="w-5 h-5 text-primary" />
@@ -133,7 +133,7 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted">
                             <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -152,11 +152,11 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
                                 <div key={entry.id} className="relative pl-10 animate-in slide-in-from-left duration-300" style={{ animationDelay: `${index * 50}ms` }}>
                                     {/* Icon Indicator */}
                                     <div className={`absolute left-0 top-0 w-8 h-8 rounded-full border-2 border-white dark:border-gray-900 flex items-center justify-center z-10 ${
-                                        entry.status === 'completed' 
+                                        (entry.status === 'completed' || entry.status === 'archived')
                                         ? 'bg-green-500 shadow-sm shadow-green-200 dark:shadow-none' 
                                         : 'bg-primary shadow-sm shadow-blue-200 dark:shadow-none'
                                     }`}>
-                                        {entry.status === 'completed' 
+                                        {(entry.status === 'completed' || entry.status === 'archived')
                                             ? <CheckCircle2 className="w-4 h-4 text-white" />
                                             : <User className="w-4 h-4 text-white" />
                                         }
@@ -168,11 +168,11 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
                                             <div className="flex items-center gap-2">
                                                 <span className="font-bold text-main">{entry.userName}</span>
                                                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                                                    entry.status === 'completed'
+                                                    (entry.status === 'completed' || entry.status === 'archived')
                                                     ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                                                     : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
                                                 }`}>
-                                                    {entry.status === 'completed' ? t('territoryHistory.completed') : t('territoryHistory.open')}
+                                                    {(entry.status === 'completed' || entry.status === 'archived') ? t('territoryHistory.completed') : t('territoryHistory.open')}
                                                 </span>
                                             </div>
                                         </div>

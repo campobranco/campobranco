@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sanitizeUrl } from '@/lib/validation';
 import { getMapTileConfig } from '@/lib/map-tiles';
@@ -118,6 +119,26 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     const [showLockHint, setShowLockHint] = useState(false);
     const [isMapReady, setIsMapReady] = useState(false);
     const lockHintTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    type ActivePopupState =
+        | {
+              kind: 'item';
+              item: MapItem;
+              lat: number;
+              lng: number;
+              displayColor: string;
+              statusLabel: string;
+              hasNav: boolean;
+          }
+        | {
+              kind: 'reference';
+              point: ReferencePointItem;
+              lat: number;
+              lng: number;
+              circleColor: string;
+          };
+
+    const [activePopup, setActivePopup] = useState<ActivePopupState | null>(null);
 
     // Sync Leaflet Handlers with Interaction State
     useEffect(() => {
@@ -466,6 +487,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                     }
                 })
                 .on('click', (e: any) => {
+                    L.DomEvent.stopPropagation(e);
                     if (isDoNotVisit) {
                         const el = e.target.getElement();
                         if (el && el.firstChild) {
@@ -476,88 +498,20 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                     if (onMarkerClickRef.current) {
                         onMarkerClickRef.current(item);
                     }
-                })
-                .bindPopup((() => {
-                    // Create safe DOM structure to prevent XSS
-                    const container = document.createElement('div');
-                    container.className = 'font-sans min-w-[250px]';
-
-                    // --- Header: Address (Full) ---
-                    const header = document.createElement('div');
-                    header.className = 'border-l-4 pl-3 py-1 mb-4';
-                    header.style.borderColor = displayColor;
-
-                    const title = document.createElement('h3');
-                    title.className = 'font-black text-lg text-gray-900 leading-tight';
-                    title.textContent = item.title;
-                    header.appendChild(title);
-                    container.appendChild(header);
-
-                    // --- Footer: Status & Actions ---
-                    const footer = document.createElement('div');
-                    footer.className = 'flex items-end justify-between mt-2 pt-0 gap-4';
-
-                    // Left Side: Status Info
-                    const infoStack = document.createElement('div');
-                    infoStack.className = 'flex flex-col gap-1.5 pb-1';
-
-                    if (item.lastVisit || statusLabel) {
-                        const stLabel = document.createElement('span');
-                        stLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-gray-400';
-                        stLabel.textContent = 'Status';
-                        infoStack.appendChild(stLabel);
-
-                        // 1. Status Badge
-                        if (statusLabel) {
-                            const stBadge = document.createElement('span');
-                            stBadge.className = 'inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold uppercase mb-1 w-fit';
-                            stBadge.style.backgroundColor = `${displayColor}20`;
-                            stBadge.style.color = displayColor;
-                            stBadge.textContent = statusLabel;
-                            infoStack.appendChild(stBadge);
-                        }
-
-                        // 2. Last Visit Date (Below status)
-                        if (item.lastVisit) {
-                            const lvContainer = document.createElement('div');
-                            lvContainer.className = 'flex items-center gap-1 text-xs text-gray-500 font-medium';
-                            lvContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg> `;
-                            lvContainer.appendChild(document.createTextNode(String(item.lastVisit)));
-                            infoStack.appendChild(lvContainer);
-                        }
-                    }
-
-                    footer.appendChild(infoStack);
-
-                    // Right Side: Action Button (Bottom Right)
                     const sanitizedGoogleLink = item.googleMapsLink ? sanitizeUrl(item.googleMapsLink) : '';
                     const sanitizedWazeLink = item.wazeLink ? sanitizeUrl(item.wazeLink) : '';
                     const hasValidGoogle = Boolean(sanitizedGoogleLink && sanitizedGoogleLink.trim() !== '' && sanitizedGoogleLink !== 'undefined');
                     const hasValidWaze = Boolean(sanitizedWazeLink && sanitizedWazeLink.trim() !== '' && sanitizedWazeLink !== 'undefined');
-
-                    if (hasValidGoogle || hasValidWaze || (item.lat != null && item.lng != null) || item.title) {
-                        const navBtn = document.createElement('button');
-                        navBtn.type = 'button';
-                        // Use standard Green-600 (#16a34a) which matches var(--primary)
-                        navBtn.className = 'flex items-center gap-2 bg-[#16a34a] !text-white px-5 py-2.5 rounded-xl text-sm font-black uppercase tracking-wide hover:bg-[#15803d] transition-transform active:scale-95 shadow-lg shadow-green-600/20';
-                        navBtn.innerHTML = `
-                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                            Ir
-                        `;
-                        navBtn.onclick = (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setNavModalItem(item);
-                        };
-                        footer.appendChild(navBtn);
-                    }
-
-                    container.appendChild(footer);
-
-                    return container;
-                })(), {
-                    closeButton: false,
-                    className: 'custom-popup-clean'
+                    const hasNav = Boolean(hasValidGoogle || hasValidWaze || (item.lat != null && item.lng != null) || item.title);
+                    setActivePopup({
+                        kind: 'item',
+                        item,
+                        lat: item.lat!,
+                        lng: item.lng!,
+                        displayColor,
+                        statusLabel,
+                        hasNav
+                    });
                 });
 
             markersRef.current.push(marker);
@@ -619,36 +573,15 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                     draggable: false
                 })
                     .addTo(map)
-                    .bindPopup((() => {
-                        const container = document.createElement('div');
-                        container.className = 'font-sans min-w-[200px]';
-
-                        const header = document.createElement('div');
-                        header.className = 'border-l-4 pl-3 py-1 mb-2';
-                        header.style.borderColor = circleColor;
-
-                        const title = document.createElement('h3');
-                        title.className = 'font-black text-base text-gray-900 leading-tight';
-                        title.textContent = point.title;
-                        header.appendChild(title);
-                        container.appendChild(header);
-
-                        const tag = document.createElement('span');
-                        tag.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold uppercase mb-3 bg-orange-100 text-orange-700';
-                        tag.textContent = 'Ponto de Referência';
-                        container.appendChild(tag);
-
-                        if (point.observations) {
-                            const obsDiv = document.createElement('div');
-                            obsDiv.className = 'text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg border border-gray-100';
-                            obsDiv.textContent = point.observations;
-                            container.appendChild(obsDiv);
-                        }
-
-                        return container;
-                    })(), {
-                        closeButton: false,
-                        className: 'custom-popup-clean'
+                    .on('click', (e: any) => {
+                        L.DomEvent.stopPropagation(e);
+                        setActivePopup({
+                            kind: 'reference',
+                            point,
+                            lat: point.lat,
+                            lng: point.lng,
+                            circleColor
+                        });
                     });
 
                 markersRef.current.push(marker);
@@ -723,15 +656,17 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         }
     }, [isFullscreen, isInteractionEnabled]);
 
+
+
     return (
         <div className="flex flex-col w-full h-full">
         <div
-            className={`w-full flex-1 min-h-0 relative overflow-hidden rounded-lg shadow-sm border border-gray-100 ${isFullscreen ? 'fixed inset-0 z-[5000] rounded-none border-0 bg-white' : ''}`}
+            className={`w-full flex-1 min-h-0 relative isolate overflow-hidden rounded-lg shadow-sm border border-gray-100 ${isFullscreen ? 'fixed inset-0 z-[5000] rounded-none border-0 bg-white' : ''}`}
             style={isFullscreen ? { height: '100dvh', width: '100vw' } : {}}
             onMouseDown={(e) => {
                 if (isInteractionEnabled) return;
                 const target = e.target as HTMLElement | null;
-                if (target?.closest('.leaflet-marker-icon, .custom-map-marker, .leaflet-popup, .leaflet-control, button, a')) {
+                if (target?.closest('.leaflet-marker-icon, .custom-map-marker, .custom-map-popup, .leaflet-popup, .leaflet-control, button, a')) {
                     return;
                 }
                 setShowLockHint(true);
@@ -912,6 +847,94 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                   border-radius: 4px;
                 }
             `}</style>
+            {typeof document !== 'undefined' && activePopup && createPortal(
+                <div
+                    className="fixed inset-0 z-[9500] flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px] animate-in fade-in duration-150"
+                    onClick={() => setActivePopup(null)}
+                >
+                    <div
+                        className="custom-map-popup relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-100 dark:border-slate-800 p-5 font-sans animate-in zoom-in-95 duration-150"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setActivePopup(null)}
+                            className="absolute top-2.5 right-2.5 p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                            aria-label="Fechar"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+
+                        {activePopup.kind === 'item' ? (
+                            <>
+                                <div className="border-l-4 pl-3 py-0.5 mb-3 pr-5" style={{ borderColor: activePopup.displayColor }}>
+                                    <h3 className="font-black text-base text-gray-900 dark:text-white leading-tight break-words">
+                                        {activePopup.item.title}
+                                    </h3>
+                                </div>
+
+                                <div className="flex items-end justify-between gap-3">
+                                    <div className="flex flex-col gap-1 min-w-0">
+                                        {(activePopup.item.lastVisit || activePopup.statusLabel) && (
+                                            <>
+                                                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Status</span>
+                                                {activePopup.statusLabel && (
+                                                    <span
+                                                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase w-fit"
+                                                        style={{ backgroundColor: `${activePopup.displayColor}20`, color: activePopup.displayColor }}
+                                                    >
+                                                        {activePopup.statusLabel}
+                                                    </span>
+                                                )}
+                                                {activePopup.item.lastVisit && (
+                                                    <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+                                                        <Calendar className="w-3 h-3 shrink-0" />
+                                                        <span>{String(activePopup.item.lastVisit)}</span>
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+
+                                    {activePopup.hasNav && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                setNavModalItem(activePopup.item);
+                                                setActivePopup(null);
+                                            }}
+                                            className="flex items-center gap-1.5 bg-[#16a34a] text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide hover:bg-[#15803d] transition-transform active:scale-95 shadow-sm shrink-0"
+                                        >
+                                            <Navigation className="w-3.5 h-3.5" />
+                                            Ir
+                                        </button>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="border-l-4 pl-3 py-0.5 mb-2 pr-5" style={{ borderColor: activePopup.circleColor }}>
+                                    <h3 className="font-black text-base text-gray-900 dark:text-white leading-tight break-words">
+                                        {activePopup.point.title}
+                                    </h3>
+                                </div>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold uppercase mb-2 bg-orange-100 text-orange-700">
+                                    Ponto de Referência
+                                </span>
+                                {activePopup.point.observations && (
+                                    <div className="text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-slate-800 p-2.5 rounded-lg border border-gray-100 dark:border-slate-700">
+                                        {activePopup.point.observations}
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                </div>,
+                document.body
+            )}
+
             <MapAppSelectModal
                 isOpen={!!navModalItem}
                 onClose={() => setNavModalItem(null)}
