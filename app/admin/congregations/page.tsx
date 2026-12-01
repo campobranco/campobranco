@@ -194,7 +194,10 @@ export default function CongregationsPage() {
                 toast.error(t('admin.congregations.modal.codeInvalid'));
                 return;
             }
-            const trimmedCircuitCode = newCircuitCode.trim().toUpperCase();
+            const effectiveCircuitCode = (!isAdminRoleGlobal && isCircuitOverseer && userCircuitId)
+                ? userCircuitId
+                : newCircuitCode;
+            const trimmedCircuitCode = effectiveCircuitCode.trim().toUpperCase();
             if (!/^[A-Z]{2}-\d{2}$/.test(trimmedCircuitCode)) {
                 toast.error(t('admin.congregations.modal.circuitCodeInvalid'));
                 return;
@@ -348,7 +351,7 @@ export default function CongregationsPage() {
                             </p>
                         </div>
                     </div>
-                    {isAdminRoleGlobal && (
+                    {(isAdminRoleGlobal || isCircuitOverseer) && (
                         <>
                             <button
                                 onClick={() => {
@@ -544,7 +547,7 @@ export default function CongregationsPage() {
                                             />
                                         )}
 
-                                        {isAdminRoleGlobal && (
+                                        {(isAdminRoleGlobal || isCircuitOverseer) && (
                                             <DropDownItem
                                                 size="lg"
                                                 icon={Pencil}
@@ -570,7 +573,7 @@ export default function CongregationsPage() {
                                             />
                                         )}
 
-                                        {isAdminRoleGlobal && (
+                                        {(isAdminRoleGlobal || isCircuitOverseer) && (
                                             <DropDownItem
                                                 size="lg"
                                                 icon={Trash2}
@@ -629,8 +632,10 @@ export default function CongregationsPage() {
                                         <input
                                             required
                                             type="text"
-                                            value={circuitSearch}
+                                            disabled={!isAdminRoleGlobal}
+                                            value={circuitSearch || (!isAdminRoleGlobal ? (userCircuitId || '') : '')}
                                             onChange={e => {
+                                                if (!isAdminRoleGlobal) return;
                                                 const val = e.target.value;
                                                 setCircuitSearch(val);
                                                 setShowCircuitDropdown(true);
@@ -642,11 +647,11 @@ export default function CongregationsPage() {
         setNewStartDate('2024-09-01');
                                                 }
                                             }}
-                                            onFocus={() => setShowCircuitDropdown(true)}
+                                            onFocus={() => { if (isAdminRoleGlobal) setShowCircuitDropdown(true); }}
                                             placeholder={t('admin.circuits.searchPlaceholder')}
-                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-9 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted"
+                                            className={`w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-9 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted ${!isAdminRoleGlobal ? 'opacity-70 cursor-not-allowed' : ''}`}
                                         />
-                                        {(circuitSearch || newCircuitCode) && (
+                                        {isAdminRoleGlobal && (circuitSearch || newCircuitCode) && (
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -763,9 +768,10 @@ export default function CongregationsPage() {
                                     <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.customIdLabel')}</label>
                                     <input
                                         type="text"
+                                        disabled={!isAdminRoleGlobal}
                                         value={customId}
                                         onChange={e => setCustomId(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
-                                        className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted"
+                                        className={`w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-primary-light/500/20 focus:border-primary-light/500 transition-all text-main placeholder-muted ${!isAdminRoleGlobal ? 'opacity-70 cursor-not-allowed' : ''}`}
                                         placeholder={t('admin.congregations.modal.customIdPlaceholder')}
                                     />
                                     <p className="text-[10px] text-muted italic">{t('admin.congregations.modal.customIdHint')}</p>

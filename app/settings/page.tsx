@@ -1074,6 +1074,7 @@ const [uploading, setUploading] = useState(false);
 
                         </section>
 
+                        {!!congregationId && (
                         <section className="space-y-4 animate-in slide-in-from-bottom-5 fade-in duration-500">
                             {/* Invite Link (Visible to Elders/Servants) */}
                             <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border">
@@ -1114,6 +1115,7 @@ const [uploading, setUploading] = useState(false);
                                 )}
                             </div>
                         </section>
+                        )}
                     </>
                 )}
 
@@ -1231,6 +1233,7 @@ const [uploading, setUploading] = useState(false);
                             </div>
 
                             {/* Member Management */}
+                            {!!congregationId && (
                             <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border mb-6">
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center gap-3">
@@ -1356,6 +1359,7 @@ const [uploading, setUploading] = useState(false);
                                     )}
                                 </div>
                             </div>
+                            )}
 
                             {/* Admin & Circuit Overseer - Congregations */}
                             {(isAdminRoleGlobal || isCircuitOverseer) && (
