@@ -18,46 +18,34 @@ export default function Error({
 
     return (
         <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center">
-            <div className="relative mb-8">
-                <div className="absolute inset-0 bg-red-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                <div className="relative bg-white dark:bg-slate-900 p-8 rounded-full shadow-2xl border border-red-100 dark:border-red-900/30">
-                    <AlertCircle className="w-20 h-20 text-red-500" />
-                </div>
+            <div className="mb-6 bg-white dark:bg-slate-900 p-5 rounded-full shadow-sm border border-red-100 dark:border-red-900/30">
+                <AlertCircle className="w-12 h-12 text-red-500" />
             </div>
 
-            <h1 className="text-4xl font-black text-main mb-4 tracking-tight">
-                Ops! Algo deu errado.
+            <h1 className="text-2xl sm:text-3xl font-black text-main mb-3 tracking-tight">
+                Não foi possível carregar esta página
             </h1>
 
-            <p className="text-muted text-lg max-w-md mx-auto mb-10 leading-relaxed">
-                Ocorreu um erro inesperado no sistema. Não se preocupe, seus dados estão seguros, mas a página precisou ser interrompida.
+            <p className="text-muted text-sm sm:text-base max-w-sm mx-auto mb-8 leading-relaxed">
+                Seus dados estão seguros. Tente novamente ou volte para o início.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 w-full max-w-xs sm:max-w-md mx-auto">
+            <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs sm:max-w-sm mx-auto">
                 <button
                     onClick={() => reset()}
-                    className="flex-1 bg-primary hover:bg-primary-dark text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="flex-1 bg-primary hover:bg-primary-dark text-white font-bold py-3.5 px-6 rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
                 >
-                    <RefreshCcw className="w-5 h-5" />
+                    <RefreshCcw className="w-4 h-4" />
                     Tentar Novamente
                 </button>
 
                 <Link
                     href="/dashboard"
-                    className="flex-1 bg-surface border border-surface-border text-main font-bold py-4 px-8 rounded-2xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="flex-1 bg-surface border border-surface-border text-main font-bold py-3.5 px-6 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
                 >
-                    <Home className="w-5 h-5" />
+                    <Home className="w-4 h-4" />
                     Ir para o Início
                 </Link>
-            </div>
-
-            <div className="mt-20 p-4 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/20 max-w-sm mx-auto">
-                <p className="text-[10px] font-mono text-red-600 dark:text-red-400 break-all opacity-80">
-                    ID do Erro: {error.digest || 'n/a'}
-                </p>
-                <p className="text-[10px] font-bold text-red-500 mt-1 uppercase tracking-widest">
-                    Erro crítico de Runtime
-                </p>
             </div>
         </div>
     );

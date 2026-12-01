@@ -70,7 +70,7 @@ const formatDate = (dateValue: any) => {
 
 export default function DashboardPage() {
     const { t } = useTranslation();
-    const { user, role, isElder, isServant, congregationId, congregationName, loading, profileName, isAdminRoleGlobal, congregationType, can } = useAuth();
+    const { user, role, isElder, isServant, congregationId, congregationName, loading, profileName, isAdminRoleGlobal, isCircuitOverseer, circuitId, congregationType, can } = useAuth();
     const router = useRouter();
     const [sharedHistory, setSharedHistory] = useState<any[]>([]);
     const [myAssignments, setMyAssignments] = useState<any[]>([]);
@@ -283,7 +283,7 @@ export default function DashboardPage() {
     }, [congregationId, role, isElder, isServant, user, profileName]);
 
     useEffect(() => {
-        if (!congregationId && role !== 'ADMIN') {
+        if (!congregationId && role !== 'ADMIN' && !isCircuitOverseer) {
             setStatsLoading(false);
             return;
         }
@@ -330,13 +330,29 @@ export default function DashboardPage() {
                     ? query(addressesRef, where('congregationId', '==', targetCong), where('visitStatus', '==', 'doNotVisit'))
                     : query(addressesRef, where('visitStatus', '==', 'doNotVisit'), limit(100));
 
+                let circuitCongIds: Set<string> | null = null;
+                if (!targetCong && isCircuitOverseer && circuitId) {
+                    const congsSnap = await getDocs(collection(db, 'congregations'));
+                    circuitCongIds = new Set(
+                        congsSnap.docs
+                            .filter(d => {
+                                const data = d.data() as any;
+                                return (data.circuitCode || data.circuitId || '') === circuitId;
+                            })
+                            .map(d => d.id)
+                    );
+                }
+
                 const [citiesSnap, territoriesSnap, addressesSnap, pointsSnap, visitsSnap, historySnap, dnvSnap] = await Promise.all([
                     getDocs(qCities), getDocs(qTerritories), getDocs(qAddresses),
                     getDocs(qPoints), getDocs(qVisits), getDocs(qHistory), getDocs(qDnvAddresses)
                 ]);
 
-                const citiesData = citiesSnap.docs.map(s => ({ id: s.id, ...s.data() })) as any[];
-                const territoriesData = territoriesSnap.docs.map(s => ({ id: s.id, ...s.data() })) as any[];
+                const filterByCircuit = (docs: any[]) =>
+                    circuitCongIds ? docs.filter(s => circuitCongIds!.has(s.data()?.congregationId)) : docs;
+
+                const citiesData = filterByCircuit(citiesSnap.docs).map(s => ({ id: s.id, ...s.data() })) as any[];
+                const territoriesData = filterByCircuit(territoriesSnap.docs).map(s => ({ id: s.id, ...s.data() })) as any[];
                 const cityMap: Record<string, string> = {};
                 citiesData.forEach(c => cityMap[c.id] = c.name);
                 const validCityIds = new Set(citiesData.map(c => c.id));
@@ -456,7 +472,7 @@ export default function DashboardPage() {
             }
         };
         if (loading) return;
-        if (!congregationId && role !== 'ADMIN') {
+        if (!congregationId && role !== 'ADMIN' && !isCircuitOverseer) {
             setStatsLoading(false);
             return;
         }
@@ -621,7 +637,7 @@ export default function DashboardPage() {
                                                         variant="neutral"
                                                         onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
-                                                    {(isElder || isServant || role === 'ADMIN') && (
+                                                    {(isElder || isServant || role === 'ADMIN') && (!isCircuitOverseer || !!congregationId) && (
                                                         <DropDownItem
                                                             size="lg"
                                                             icon={UserMinus}
@@ -752,7 +768,7 @@ export default function DashboardPage() {
                     <VisitsHistory scope="mine" />
                 </section>
 
-                {(isElder || isServant || role === 'ADMIN') && (
+                {(isElder || isServant || role === 'ADMIN') && (!isCircuitOverseer || !!congregationId) && (
                     <section className="space-y-6">
                         <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-purple-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.territoryManagementSection')}</h2></div>
                         <SharedHistoryListComponent title={t('dashboard.sentCards')} items={sharedHistory.filter(l => (l.status !== 'completed' && l.status !== 'archived') || isElder || isServant).slice(0, 15)} isLoading={historyLoading} />
@@ -762,7 +778,7 @@ export default function DashboardPage() {
 
                 {(isElder || isServant || role === 'ADMIN') && (
                     <section className="space-y-6">
-                        <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-emerald-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.congregationSection')}</h2></div>
+                        <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-emerald-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{isCircuitOverseer && !congregationId ? t('dashboard.circuitSection') : t('dashboard.congregationSection')}</h2></div>
                         <div className="grid grid-cols-2 gap-4">
                             {role === 'ADMIN' && !congregationId && (
                                 <div className="col-span-2 bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statCongregations')}</p><p className="text-2xl font-bold text-main">{stats.congregations}</p></div>
@@ -775,7 +791,7 @@ export default function DashboardPage() {
                             </div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statMaps')}</p><p className="text-2xl font-bold text-main">{stats.maps}</p></div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statAddresses')}</p><p className="text-2xl font-bold text-main">{stats.addresses}</p></div>
-                            {(congregationType === 'SIGN_LANGUAGE' || congregationType === 'FOREIGN_LANGUAGE') && (
+                            {(congregationType === 'SIGN_LANGUAGE' || congregationType === 'FOREIGN_LANGUAGE' || (isCircuitOverseer && !congregationId && stats.residents > 0)) && (
                                 <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border">
                                     <p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statResidents')}</p>
                                     <p className="text-2xl font-bold text-main">{stats.residents}</p>

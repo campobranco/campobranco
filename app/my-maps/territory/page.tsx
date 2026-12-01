@@ -967,7 +967,7 @@ function TerritoryListContent() {
                                                                 </div>
                                                                 {lastCompleted && (
                                                                     <p className="text-[10px] text-muted font-medium mt-0.5">
-                                                                        Última conclusão: {lastCompleted}
+                                                                        {t('myMaps.territory.lastCompletion', { date: lastCompleted })}
                                                                     </p>
                                                                 )}
                                                             </div>
@@ -985,19 +985,19 @@ function TerritoryListContent() {
                                                             <div className="flex items-center justify-between gap-2 text-[10px] pt-0.5">
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="text-muted font-medium">
-                                                                        {doneAddr}/{totalAddr} {totalAddr === 1 ? 'endereço' : 'endereços'}
+                                                                        {doneAddr}/{totalAddr} {totalAddr === 1 ? t('myMaps.territory.addressSingular') : t('myMaps.territory.addressPlural')}
                                                                     </span>
                                                                     {timesCompleted > 0 ? (
                                                                         <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                                                                            ✓ Concluído {timesCompleted}x
+                                                                            {t('myMaps.territory.completedTimes', { count: timesCompleted })}
                                                                         </span>
                                                                     ) : isNeverWorked ? (
                                                                         <span className="text-red-600 dark:text-red-400 font-bold">
-                                                                            Nunca trabalhado
+                                                                            {t('myMaps.territory.neverWorked')}
                                                                         </span>
                                                                     ) : isOver6Months ? (
                                                                         <span className="text-amber-600 dark:text-amber-400 font-bold">
-                                                                            Parado
+                                                                            {t('myMaps.territory.stalled')}
                                                                         </span>
                                                                     ) : null}
                                                                 </div>

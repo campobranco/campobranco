@@ -6,6 +6,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/context/I18nContext";
 import {
     FileText,
+    Search,
     Lock,
     Send,
     Users,
@@ -48,22 +49,48 @@ import {
 export default function ReportsPage() {
     const { t } = useTranslation();
     const router = useRouter();
-    const { user, role, isElder, isServant, isAdminRoleGlobal, congregationId: userCongregationId, loading: authLoading, canViewReports, canViewS13 } = useAuth();
+    const { user, role, isElder, isServant, isAdminRoleGlobal, isCircuitOverseer, circuitId: userCircuitId, congregationId: userCongregationId, loading: authLoading, canViewReports, canViewS13 } = useAuth();
     const [loading, setLoading] = useState(true);
     const [selectedCongregationId, setSelectedCongregationId] = useState<string | null>(null);
+    const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string }[]>([]);
+    const [congSearch, setCongSearch] = useState('');
+    const [showCongDropdown, setShowCongDropdown] = useState(false);
+
+    useEffect(() => {
+        if (!isCircuitOverseer || !userCircuitId) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const snap = await getDocs(collection(db, 'congregations'));
+                if (cancelled) return;
+                const list = snap.docs
+                    .map(d => ({ id: d.id, ...(d.data() as any) }))
+                    .filter(c => (c.circuitCode || c.circuitId || '') === userCircuitId)
+                    .map(c => ({ id: c.id, name: c.name || c.id, startDate: c.startDate || '2024-09-01' }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                setCircuitCongregations(list);
+                if (!userCongregationId && !selectedCongregationId) {
+                    setSelectedCongregationId('ALL');
+                }
+            } catch (err) {
+                console.error('Erro ao carregar congregações do circuito:', err);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [isCircuitOverseer, userCircuitId, userCongregationId]);
 
     // Redirect if not Elder/Servant or if Admin has no congregation
     useEffect(() => {
         if (!authLoading && user) {
             if (isAdminRoleGlobal && !userCongregationId) {
                 router.replace('/admin/congregations');
-            } else if (!userCongregationId) {
+            } else if (!userCongregationId && !isCircuitOverseer) {
                 router.replace('/dashboard');
             } else if (!canViewReports) {
                 router.replace('/dashboard');
             }
         }
-    }, [user, authLoading, isElder, isServant, isAdminRoleGlobal, userCongregationId, router, canViewReports]);
+    }, [user, authLoading, isElder, isServant, isAdminRoleGlobal, isCircuitOverseer, userCongregationId, router, canViewReports]);
     const [selectedServiceYear, setSelectedServiceYear] = useState<number>(getServiceYear());
     const [serviceYearHydrated, setServiceYearHydrated] = useState(false);
 
@@ -130,6 +157,37 @@ export default function ReportsPage() {
             setError(null);
             setLoading(true);
             try {
+                const isAllCircuit = targetCongId === 'ALL' && isCircuitOverseer;
+                let territories: any[] = [];
+                let history: any[] = [];
+                let cities: any[] = [];
+
+                if (isAllCircuit) {
+                    const years = circuitCongregations
+                        .map(c => {
+                            const d = new Date(`${c.startDate || '2024-09-01'}T12:00:00`);
+                            return isNaN(d.getTime()) ? null : getServiceYear(d);
+                        })
+                        .filter((y): y is number => y !== null);
+                    const oldestMinYear = years.length > 0 ? Math.min(...years) : null;
+                    setMinServiceYear(oldestMinYear);
+                    if (oldestMinYear !== null && selectedServiceYear < oldestMinYear) {
+                        setSelectedServiceYear(oldestMinYear);
+                        return;
+                    }
+                    setClosedYearData(null);
+                    const results = await Promise.all(
+                        circuitCongregations.map(c => getRegistryData(c.id, true))
+                    );
+                    for (const r of results) {
+                        if (r.success) {
+                            territories = territories.concat(r.territories || []);
+                            history = history.concat(r.shared_lists || []);
+                            cities = cities.concat(r.cities || []);
+                        }
+                    }
+                    setRawReportData({ territories, shared_lists: history, cities });
+                } else {
                 try {
                     const congSnap = await getDoc(doc(db, 'congregations', targetCongId));
                     const startDateStr = (congSnap.exists() ? congSnap.data()?.startDate : null) || '2024-09-01';
@@ -182,10 +240,11 @@ export default function ReportsPage() {
 
                 if (!resData.success) throw new Error(resData.error || t('reports.fetchError'));
 
-                const territories = resData.territories || [];
-                const history = resData.shared_lists || [];
-                const cities = resData.cities || [];
+                territories = resData.territories || [];
+                history = resData.shared_lists || [];
+                cities = resData.cities || [];
                 setRawReportData({ territories, shared_lists: history, cities });
+                }
 
 
 
@@ -651,6 +710,87 @@ export default function ReportsPage() {
 
 
             <main className="max-w-4xl mx-auto px-3 py-4 sm:p-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                {isCircuitOverseer && circuitCongregations.length > 0 && (
+                    <div className="bg-surface border border-surface-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 relative">
+                        <span className="text-xs font-bold text-muted uppercase tracking-wider">
+                            {(selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
+                                ? `Circuito ${userCircuitId}`
+                                : `Circuito ${userCircuitId} — Congregação`}
+                        </span>
+                        <div className="relative w-full sm:w-72">
+                            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                value={showCongDropdown ? congSearch : (
+                                    (selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
+                                        ? `Todas as congregações do circuito (${circuitCongregations.length})`
+                                        : (circuitCongregations.find(c => c.id === (selectedCongregationId || userCongregationId))?.name || '')
+                                )}
+                                onChange={(e) => {
+                                    setCongSearch(e.target.value);
+                                    setShowCongDropdown(true);
+                                }}
+                                onFocus={() => {
+                                    setCongSearch('');
+                                    setShowCongDropdown(true);
+                                }}
+                                placeholder="Buscar congregação..."
+                                className="w-full bg-background border border-surface-border rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-main outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                            {(selectedCongregationId && selectedCongregationId !== 'ALL') && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedCongregationId('ALL');
+                                        setCongSearch('');
+                                        setShowCongDropdown(false);
+                                    }}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-main p-0.5"
+                                    aria-label="Todas as congregações"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                            {showCongDropdown && (
+                                <>
+                                    <div className="fixed inset-0 z-10" onClick={() => setShowCongDropdown(false)} />
+                                    <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedCongregationId('ALL');
+                                                setCongSearch('');
+                                                setShowCongDropdown(false);
+                                            }}
+                                            className={`w-full text-left px-3 py-2.5 text-xs font-bold border-b border-surface-border hover:bg-background transition-colors ${(selectedCongregationId || userCongregationId || 'ALL') === 'ALL' ? 'text-primary' : 'text-main'}`}
+                                        >
+                                            Todas as congregações do circuito ({circuitCongregations.length})
+                                        </button>
+                                        {circuitCongregations
+                                            .filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()))
+                                            .map(c => (
+                                                <button
+                                                    key={c.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedCongregationId(c.id);
+                                                        setCongSearch('');
+                                                        setShowCongDropdown(false);
+                                                    }}
+                                                    className={`w-full text-left px-3 py-2.5 text-xs font-bold hover:bg-background transition-colors ${selectedCongregationId === c.id ? 'text-primary bg-primary/5' : 'text-main'}`}
+                                                >
+                                                    {c.name}
+                                                </button>
+                                            ))}
+                                        {circuitCongregations.filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase())).length === 0 && (
+                                            <p className="px-3 py-3 text-xs text-muted text-center">Nenhuma congregação encontrada.</p>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
                 {!loading && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
                     <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface border-surface-border">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -658,14 +798,14 @@ export default function ReportsPage() {
                             <div className="text-xs">
                                 {closedYearData ? (
                                     <>
-                                        <span className="font-bold text-main">Ano de Serviço Fechado</span>
+                                        <span className="font-bold text-main">{t('reports.serviceYearClosed')}</span>
                                         <span className="text-muted ml-1.5">
-                                            (Fechado em {new Date(closedYearData.closedAt).toLocaleDateString('pt-BR')})
+                                            {t('reports.closedOn', { date: new Date(closedYearData.closedAt).toLocaleDateString('pt-BR') })}
                                         </span>
                                     </>
                                 ) : (
                                     <span className="font-medium text-muted">
-                                        Ano anterior em aberto — feche para congelar os relatórios e o S-13.
+                                        {t('reports.previousYearOpen')}
                                     </span>
                                 )}
                             </div>
@@ -675,7 +815,7 @@ export default function ReportsPage() {
                                 onClick={() => setClosureModalMode(closedYearData ? 'reopen' : 'close')}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 ${closedYearData ? 'bg-background border border-surface-border text-main hover:bg-gray-100 dark:hover:bg-gray-800' : 'bg-primary text-white hover:bg-primary-dark'}`}
                             >
-                                {closedYearData ? 'Reabrir Ano' : 'Fechar Ano'}
+                                {closedYearData ? t('reports.reopenYearBtn') : t('reports.closeYearBtn')}
                             </button>
                         )}
                     </div>
@@ -930,7 +1070,7 @@ export default function ReportsPage() {
                         </div>
 
                         {/* Registry Section */}
-                        {canViewS13 && (
+                        {canViewS13 && (selectedCongregationId || userCongregationId) && selectedCongregationId !== 'ALL' && (
                             <div>
                                 <h2 className="font-bold text-main text-lg mb-4 px-1">{t('reports.recordsTitle')}</h2>
                                 <div className="flex flex-col gap-4">
@@ -989,8 +1129,8 @@ export default function ReportsPage() {
                                 </div>
                                 <h3 className="font-bold text-sm sm:text-base text-main leading-snug">
                                     {closureModalMode === 'reopen'
-                                        ? `Reabrir Ano ${getServiceYearLabel(selectedServiceYear)}?`
-                                        : `Fechar Ano ${getServiceYearLabel(selectedServiceYear)}?`}
+                                        ? t('reports.reopenYearTitle', { year: getServiceYearLabel(selectedServiceYear) })
+                                        : t('reports.closeYearTitle', { year: getServiceYearLabel(selectedServiceYear) })}
                                 </h3>
                             </div>
                             <button
@@ -1004,8 +1144,8 @@ export default function ReportsPage() {
 
                         <p className="text-xs sm:text-sm text-muted leading-relaxed">
                             {closureModalMode === 'reopen'
-                                ? 'Ao reabrir, o snapshot congelado será descartado e os dados voltarão ao cálculo dinâmico. Novos mapas ou alterações feitas após o fechamento passarão a afetar este ano.'
-                                : 'Ao fechar este ano de serviço, os números dos Relatórios e a lista de territórios do Registro S-13 serão congelados. Novas alterações nos territórios não afetarão este ano.'}
+                                ? t('reports.reopenYearDesc')
+                                : t('reports.closeYearDesc')}
                         </p>
 
                         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2">
@@ -1014,7 +1154,7 @@ export default function ReportsPage() {
                                 disabled={isClosingYear}
                                 className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-muted border border-surface-border sm:border-transparent bg-background sm:bg-transparent hover:bg-background transition-colors disabled:opacity-50"
                             >
-                                Cancelar
+                                {t('reports.cancel')}
                             </button>
                             <button
                                 onClick={handleConfirmClosure}
@@ -1022,7 +1162,7 @@ export default function ReportsPage() {
                                 className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-bold text-white flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${closureModalMode === 'reopen' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-primary hover:bg-primary-dark'}`}
                             >
                                 {isClosingYear && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                                {closureModalMode === 'reopen' ? 'Confirmar Reabertura' : 'Confirmar Fechamento'}
+                                {closureModalMode === 'reopen' ? t('reports.confirmReopen') : t('reports.confirmClose')}
                             </button>
                         </div>
                     </div>

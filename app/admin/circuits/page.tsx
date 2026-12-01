@@ -345,9 +345,9 @@ export default function AdminCircuitsPage() {
             </main>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-surface border border-surface-border rounded-2xl w-full max-w-md shadow-xl overflow-visible">
-                        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-border">
+                <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-surface border border-surface-border rounded-2xl w-full max-w-md max-h-[90vh] shadow-xl flex flex-col overflow-hidden">
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-border shrink-0">
                             <h2 className="font-bold text-main">
                                 {editingCircuit ? t('admin.circuits.modal.editTitle') : t('admin.circuits.modal.createTitle')}
                             </h2>
@@ -359,7 +359,7 @@ export default function AdminCircuitsPage() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSave} className="p-5 space-y-4">
+                        <form onSubmit={handleSave} className="p-5 space-y-4 overflow-y-auto flex-1">
                             <div className="space-y-1.5">
                                 <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">
                                     {t('admin.circuits.modal.codeLabel')}

@@ -38,13 +38,13 @@ export default function BottomNav() {
     // Filter menu items based on fine-grained permissions
     menuItems = menuItems.filter(item => {
         if (item.id === 'reports' && !canViewReports) return false;
-        if (item.id === 'maps' && !canManageMaps) return false;
-        if (item.id === 'witnessing' && !canManageWitnessing && !congregationId) return false;
+        if (item.id === 'maps' && (!canManageMaps || (!isAdminRoleGlobal && !congregationId))) return false;
+        if (item.id === 'witnessing' && !isAdminRoleGlobal && !congregationId) return false;
         return true;
     });
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-surface-border pb-safe pt-2 z-50 flex justify-center shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
+        <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-surface-border pb-safe pt-2 z-40 flex justify-center shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
             <div className={`flex items-center w-full max-w-lg px-6 py-2 ${menuItems.length <= 2 ? 'justify-center gap-16' : 'justify-around'}`}>
                 {menuItems.map((item) => {
                     const active = isActive(item.path);

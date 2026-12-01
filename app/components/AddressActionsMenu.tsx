@@ -173,7 +173,7 @@ export default function AddressActionsMenu({
                     <DropDownItem
                         size="lg"
                         icon={Compass}
-                        label="Pontos de Referência"
+                        label={t('referencePoints.titleList')}
                         variant="orange"
                         onClick={() => {
                             setIsShareMenuOpen(false);

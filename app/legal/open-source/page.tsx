@@ -303,7 +303,15 @@ export default function OpenSourceLicensePage() {
                                     <h4 className="font-bold text-main">{credit.name}</h4>
                                     <ExternalLink className="w-3.5 h-3.5 text-muted shrink-0" />
                                 </div>
-                                <p className="text-xs text-muted mt-1">{credit.role}</p>
+                                <p className="text-xs text-muted mt-1">
+                                    {credit.name === 'OpenStreetMap'
+                                        ? t('legal.openSource.mapRoleOsm')
+                                        : credit.name === 'CARTO Basemaps'
+                                            ? t('legal.openSource.mapRoleCarto')
+                                            : credit.name === 'Nominatim & Photon'
+                                                ? t('legal.openSource.mapRoleGeocoding')
+                                                : credit.role}
+                                </p>
                             </div>
                             <span className="text-[11px] font-bold text-primary">{credit.license}</span>
                         </a>

@@ -82,7 +82,7 @@ const ROLE_DEFINITIONS = [
 
 export default function AdminUsersPage() {
     const { t } = useTranslation();
-    const { user, isAdminRoleGlobal, isElder, congregationId, loading } = useAuth();
+    const { user, isAdminRoleGlobal, isElder, isCircuitOverseer, circuitId: userCircuitId, congregationId, loading } = useAuth();
 
     const getRoleLabel = (role: string) => {
         if (role === 'ADMIN' || role === 'SC' || role === 'ANCIAO' || role === 'SERVO' || role === 'PUBLICADOR') {
@@ -133,7 +133,13 @@ export default function AdminUsersPage() {
         const fetchCongs = async () => {
             try {
                 const congsSnap = await getDocs(query(collection(db, 'congregations'), orderBy('name')));
-                const congs = congsSnap.docs.map(doc => ({ id: doc.id, name: doc.data().name }));
+                const congs = congsSnap.docs.map(doc => ({
+                    id: doc.id,
+                    name: doc.data().name,
+                    circuitId: doc.data().circuitId || null,
+                    circuitCode: doc.data().circuitCode || null,
+                    circuit: doc.data().circuit || null
+                }));
                 setCongregations(congs);
 
                 if (isAdminRoleGlobal) {
@@ -152,7 +158,7 @@ export default function AdminUsersPage() {
         fetchCongs();
 
         let usersQuery;
-        if (isAdminRoleGlobal) {
+        if (isAdminRoleGlobal || isCircuitOverseer) {
             usersQuery = query(collection(db, 'users'));
         } else if (congregationId) {
             usersQuery = query(collection(db, 'users'), where('congregationId', '==', congregationId));
@@ -356,6 +362,17 @@ export default function AdminUsersPage() {
     };
 
     const filteredUsers = users.filter(u => {
+        const isTargetAdmin = u.role === 'ADMIN' || (Array.isArray(u.roles) && u.roles.includes('ADMIN'));
+        if (!isAdminRoleGlobal && isTargetAdmin) return false;
+        if (isCircuitOverseer && !isAdminRoleGlobal && userCircuitId) {
+            const circuitCongIds = new Set(
+                congregations
+                    .filter(c => ((c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '') === userCircuitId)
+                    .map(c => c.id)
+            );
+            const belongsToCircuit = (u.congregationId && circuitCongIds.has(u.congregationId)) || u.circuitId === userCircuitId;
+            if (!belongsToCircuit) return false;
+        }
         const nameMatch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase());
         const emailMatch = (u.email || '').toLowerCase().includes(searchTerm.toLowerCase());
         return nameMatch || emailMatch;
@@ -441,13 +458,17 @@ export default function AdminUsersPage() {
                                                         <Mail className="w-3 h-3 shrink-0" />
                                                         {u.email}
                                                     </span>
-                                                    {u.congregationId && (
-                                                        <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1.5 uppercase tracking-tight">
-                                                            <Building2 className="w-3 h-3 shrink-0" />
-                                                            {congregations.find(c => c.id === u.congregationId)?.name}
-                                                        </span>
-                                                    )}
-                                                    {u.circuitId && (
+                                                    {u.congregationId && (() => {
+                                                        const cong = congregations.find(c => c.id === u.congregationId);
+                                                        const congCircuit = (cong as any)?.circuitId || (cong as any)?.circuitCode || (cong as any)?.circuit || u.circuitId;
+                                                        return (
+                                                            <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1.5 uppercase tracking-tight">
+                                                                <Building2 className="w-3 h-3 shrink-0" />
+                                                                {cong?.name}{congCircuit ? ` - ${congCircuit}` : ''}
+                                                            </span>
+                                                        );
+                                                    })()}
+                                                    {!u.congregationId && u.circuitId && (
                                                         <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5 uppercase tracking-tight">
                                                             <Globe className="w-3 h-3 shrink-0" />
                                                             {t('admin.congregations.circuitFilterBadge', { code: u.circuitId })}
@@ -700,7 +721,17 @@ export default function AdminUsersPage() {
                                     </label>
                                     <select
                                         value={editCircuitId}
-                                        onChange={(e) => setEditCircuitId(e.target.value)}
+                                        onChange={(e) => {
+                                            const nextCircuit = e.target.value;
+                                            setEditCircuitId(nextCircuit);
+                                            if (editCongId) {
+                                                const currentCong = congregations.find(c => c.id === editCongId);
+                                                if (nextCircuit && (currentCong as any)?.circuitId !== nextCircuit) {
+                                                    setEditCongId('');
+                                                    setCongSearchEdit('');
+                                                }
+                                            }
+                                        }}
                                         className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
                                     >
                                         <option value="">{t('admin.users.noCircuit')}</option>
@@ -710,6 +741,62 @@ export default function AdminUsersPage() {
                                             </option>
                                         ))}
                                     </select>
+                                </div>
+                            )}
+
+                            {isAdminRoleGlobal && !editRoles.includes('SC') && (
+                                <div className="relative">
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
+                                        <input
+                                            type="text"
+                                            value={congSearchEdit}
+                                            onChange={(e) => { setCongSearchEdit(e.target.value); setShowCongDropEdit(true); if (!e.target.value) { setEditCongId(''); } }}
+                                            onFocus={() => setShowCongDropEdit(true)}
+                                            placeholder={editCongId ? (congregations.find(c => c.id === editCongId)?.name || t('admin.congregations.searchPlaceholder')) : t('admin.congregations.searchPlaceholder')}
+                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                                        />
+                                    </div>
+                                    {showCongDropEdit && (
+                                        <>
+                                            <div className="fixed inset-0 z-10" onClick={() => setShowCongDropEdit(false)} />
+                                            <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setEditCongId(''); setCongSearchEdit(''); setShowCongDropEdit(false); }}
+                                                    className="w-full text-left px-4 py-2.5 text-sm text-muted hover:bg-background font-medium border-b border-surface-border"
+                                                >
+                                                    {t('admin.users.editModal.noLink')}
+                                                </button>
+                                                {congregations.filter(c => {
+                                                    if (!editCircuitId) return false;
+                                                    const selectedCircuit = circuits.find(cir => cir.code === editCircuitId || cir.id === editCircuitId);
+                                                    const congCircuit = (c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '';
+                                                    const matchesCircuit = congCircuit === editCircuitId || (selectedCircuit && congCircuit === selectedCircuit.id);
+                                                    return matchesCircuit && c.name.toLowerCase().includes(congSearchEdit.toLowerCase());
+                                                }).map(c => (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onClick={() => { setEditCongId(c.id); setCongSearchEdit(c.name); setShowCongDropEdit(false); }}
+                                                        className={`w-full text-left px-4 py-2.5 text-sm font-bold hover:bg-background transition-colors ${ editCongId === c.id ? 'text-primary font-extrabold' : 'text-main'}`}
+                                                    >
+                                                        {c.name}
+                                                    </button>
+                                                ))}
+                                                {congregations.filter(c => {
+                                                    if (!editCircuitId) return false;
+                                                    const selectedCircuit = circuits.find(cir => cir.code === editCircuitId || cir.id === editCircuitId);
+                                                    const congCircuit = (c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '';
+                                                    const matchesCircuit = congCircuit === editCircuitId || (selectedCircuit && congCircuit === selectedCircuit.id);
+                                                    return matchesCircuit && c.name.toLowerCase().includes(congSearchEdit.toLowerCase());
+                                                }).length === 0 && (
+                                                    <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
+                                                )}
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                             )}
 
@@ -751,50 +838,6 @@ export default function AdminUsersPage() {
                                     </div>
                                 )}
                             </div>
-
-                            {isAdminRoleGlobal && !editRoles.includes('SC') && (
-                                <div className="relative">
-                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
-                                        <input
-                                            type="text"
-                                            value={congSearchEdit}
-                                            onChange={(e) => { setCongSearchEdit(e.target.value); setShowCongDropEdit(true); if (!e.target.value) { setEditCongId(''); } }}
-                                            onFocus={() => setShowCongDropEdit(true)}
-                                            placeholder={editCongId ? (congregations.find(c => c.id === editCongId)?.name || t('admin.congregations.searchPlaceholder')) : t('admin.congregations.searchPlaceholder')}
-                                            className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                                        />
-                                    </div>
-                                    {showCongDropEdit && (
-                                        <>
-                                            <div className="fixed inset-0 z-10" onClick={() => setShowCongDropEdit(false)} />
-                                            <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setEditCongId(''); setCongSearchEdit(''); setShowCongDropEdit(false); }}
-                                                    className="w-full text-left px-4 py-2.5 text-sm text-muted hover:bg-background font-medium border-b border-surface-border"
-                                                >
-                                                    {t('admin.users.editModal.noLink')}
-                                                </button>
-                                                {congregations.filter(c => (!editCircuitId || (c as any).circuitId === editCircuitId) && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).map(c => (
-                                                    <button
-                                                        key={c.id}
-                                                        type="button"
-                                                        onClick={() => { setEditCongId(c.id); setCongSearchEdit(c.name); setShowCongDropEdit(false); }}
-                                                        className={`w-full text-left px-4 py-2.5 text-sm font-bold hover:bg-background transition-colors ${ editCongId === c.id ? 'text-primary font-extrabold' : 'text-main'}`}
-                                                    >
-                                                        {c.name}
-                                                    </button>
-                                                ))}
-                                                {congregations.filter(c => (!editCircuitId || (c as any).circuitId === editCircuitId) && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).length === 0 && (
-                                                    <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
-                                                )}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            )}
 
                             <button
                                 onClick={handleSaveUser}
