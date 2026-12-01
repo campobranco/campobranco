@@ -17,6 +17,10 @@ if (typeof window !== 'undefined') {
 
     console.error = (...args) => {
         const fullMessage = args.map(a => (typeof a === 'object' ? (a?.message || JSON.stringify(a)) : String(a))).join(' ');
+        const lowerMsg = fullMessage.toLowerCase();
+        if (lowerMsg.includes('quota') || lowerMsg.includes('resource-exhausted')) {
+            window.dispatchEvent(new CustomEvent('campobranco:quota-exceeded'));
+        }
         // Ignora erros comuns de extensões do navegador e avisos internos de reconnect do SDK do Firestore
         if (
             fullMessage.includes('message channel closed') ||

@@ -11,6 +11,7 @@ import FloatingReportButton from './components/FloatingReportButton';
 import CookieBanner from './components/CookieBanner';
 import TermsConsentModal from './components/TermsConsentModal';
 import PreviewIndicator from './components/PreviewIndicator';
+import QuotaUnavailableBanner from './components/QuotaUnavailableBanner';
 import { appVersion } from '@/lib/version';
 import { Toaster } from 'sonner';
 
@@ -164,6 +165,7 @@ export default function RootLayout({
             <AuthProvider>
               <ThemeProvider>
                 <PreviewIndicator />
+                <QuotaUnavailableBanner />
                 {/* <FCMManager /> Removed */}
                 <FloatingReportButton />
                 <TermsConsentModal />
