@@ -1065,6 +1065,8 @@ const [uploading, setUploading] = useState(false);
                 {canInviteMembers && (
                     <>
                         <hr className="border-surface-border" />
+                        {!!congregationId && (
+                        <>
                         <section className="space-y-4 animate-in slide-in-from-bottom-5 fade-in duration-500">
                             <div className="flex items-center gap-2 text-primary dark:text-primary-light mb-2">
                                 <FileText className="w-5 h-5" />
@@ -1074,7 +1076,6 @@ const [uploading, setUploading] = useState(false);
 
                         </section>
 
-                        {!!congregationId && (
                         <section className="space-y-4 animate-in slide-in-from-bottom-5 fade-in duration-500">
                             {/* Invite Link (Visible to Elders/Servants) */}
                             <div className="bg-surface p-6 rounded-lg shadow-sm border border-surface-border">
@@ -1115,6 +1116,7 @@ const [uploading, setUploading] = useState(false);
                                 )}
                             </div>
                         </section>
+                        </>
                         )}
                     </>
                 )}

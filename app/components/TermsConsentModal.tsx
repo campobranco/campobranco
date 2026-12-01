@@ -31,6 +31,7 @@ export default function TermsConsentModal() {
         } catch (err) {
             console.error('[TermsConsentModal] Erro ao salvar aceite:', err);
             toast.error(t('legalConsent.saveError'));
+        } finally {
             setSaving(false);
         }
     };

@@ -742,7 +742,7 @@ export default function DashboardPage() {
                             userName={profileName || user?.displayName || user?.email || 'Publicador'}
                             pendingMapsCount={pendingMapsCount}
                             hasPendingAnnotation={false}
-                            noCongregation={!congregationId}
+                            noCongregation={!congregationId && !isAdminRoleGlobal}
                             doNotVisitAddresses={(isElder || isServant || role === 'ADMIN') ? doNotVisitAddresses : []}
                             idleTerritories={(isElder || isServant || role === 'ADMIN') ? idleTerritories : []}
                             cityCompletion={(isElder || isServant || role === 'ADMIN') ? cityCompletion : undefined}

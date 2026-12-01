@@ -906,6 +906,7 @@
       "expiringDescPlural": "{title} expires in {days} days.",
       "territory100Short": "Territory 100%",
       "city100Title": "City 100% Covered",
+      "neighborhood100Title": "Neighborhood 100% Covered",
       "city100Desc": "{city} has been completed!",
       "viewReportBtn": "VIEW REPORT",
       "idleWarningBadge": "OVERDUE FOR FOLLOW-UP",

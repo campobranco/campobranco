@@ -52,12 +52,15 @@ export default function ReportsPage() {
     const { user, role, isElder, isServant, isAdminRoleGlobal, isCircuitOverseer, circuitId: userCircuitId, congregationId: userCongregationId, loading: authLoading, canViewReports, canViewS13 } = useAuth();
     const [loading, setLoading] = useState(true);
     const [selectedCongregationId, setSelectedCongregationId] = useState<string | null>(null);
-    const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string }[]>([]);
+    const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string; circuitCode?: string }[]>([]);
     const [congSearch, setCongSearch] = useState('');
     const [showCongDropdown, setShowCongDropdown] = useState(false);
 
+    const canSelectCongregation = isAdminRoleGlobal || isCircuitOverseer;
+
     useEffect(() => {
-        if (!isCircuitOverseer || !userCircuitId) return;
+        if (!canSelectCongregation) return;
+        if (!isAdminRoleGlobal && !userCircuitId) return;
         let cancelled = false;
         (async () => {
             try {
@@ -65,32 +68,35 @@ export default function ReportsPage() {
                 if (cancelled) return;
                 const list = snap.docs
                     .map(d => ({ id: d.id, ...(d.data() as any) }))
-                    .filter(c => (c.circuitCode || c.circuitId || '') === userCircuitId)
-                    .map(c => ({ id: c.id, name: c.name || c.id, startDate: c.startDate || '2024-09-01' }))
+                    .filter(c => isAdminRoleGlobal || (c.circuitCode || c.circuitId || '') === userCircuitId)
+                    .map(c => ({
+                        id: c.id,
+                        name: c.name || c.id,
+                        startDate: c.startDate || '2024-09-01',
+                        circuitCode: c.circuitCode || c.circuitId || ''
+                    }))
                     .sort((a, b) => a.name.localeCompare(b.name));
                 setCircuitCongregations(list);
                 if (!userCongregationId && !selectedCongregationId) {
                     setSelectedCongregationId('ALL');
                 }
             } catch (err) {
-                console.error('Erro ao carregar congregações do circuito:', err);
+                console.error('Erro ao carregar congregações:', err);
             }
         })();
         return () => { cancelled = true; };
-    }, [isCircuitOverseer, userCircuitId, userCongregationId]);
+    }, [canSelectCongregation, isAdminRoleGlobal, userCircuitId, userCongregationId]);
 
-    // Redirect if not Elder/Servant or if Admin has no congregation
+    // Redirect if not Elder/Servant or if user has no congregation (except Admin/SC)
     useEffect(() => {
         if (!authLoading && user) {
-            if (isAdminRoleGlobal && !userCongregationId) {
-                router.replace('/admin/congregations');
-            } else if (!userCongregationId && !isCircuitOverseer) {
+            if (!userCongregationId && !canSelectCongregation) {
                 router.replace('/dashboard');
             } else if (!canViewReports) {
                 router.replace('/dashboard');
             }
         }
-    }, [user, authLoading, isElder, isServant, isAdminRoleGlobal, isCircuitOverseer, userCongregationId, router, canViewReports]);
+    }, [user, authLoading, canSelectCongregation, userCongregationId, router, canViewReports]);
     const [selectedServiceYear, setSelectedServiceYear] = useState<number>(getServiceYear());
     const [serviceYearHydrated, setServiceYearHydrated] = useState(false);
 
@@ -157,7 +163,7 @@ export default function ReportsPage() {
             setError(null);
             setLoading(true);
             try {
-                const isAllCircuit = targetCongId === 'ALL' && isCircuitOverseer;
+                const isAllCircuit = targetCongId === 'ALL' && canSelectCongregation;
                 let territories: any[] = [];
                 let history: any[] = [];
                 let cities: any[] = [];
@@ -377,7 +383,7 @@ export default function ReportsPage() {
                     if (!activeAssign && !lastTouch) {
                         stuckMaps.push({
                             name: t.name,
-                            description: t.notes || '',
+                            description: t.description || t.notes || '',
                             days: null,
                             assigneeName: null,
                             isAvailable: true
@@ -394,7 +400,7 @@ export default function ReportsPage() {
                             if (diffDays > 180) {
                                 stuckMaps.push({
                                     name: t.name,
-                                    description: t.notes || '',
+                                    description: t.description || t.notes || '',
                                     days: diffDays,
                                     assigneeName: activeAssign ? (activeAssign.assignedName || null) : null,
                                     isAvailable: !activeAssign
@@ -430,15 +436,29 @@ export default function ReportsPage() {
 
                 // --- VISITS BY PERIOD (Firestore) ---
                 const visitsRef = collection(db, 'visits');
-                const visitsQuery = query(
-                    visitsRef,
-                    where('congregationId', '==', targetCongId),
-                    where('visitDate', '>=', syStart.toISOString()),
-                    where('visitDate', '<=', syEnd.toISOString())
-                );
-
-                const visitsSnap = await getDocs(visitsQuery);
-                const visits = visitsSnap.docs.map(doc => doc.data());
+                let visits: any[] = [];
+                if (isAllCircuit) {
+                    const snaps = await Promise.all(
+                        circuitCongregations.map(c =>
+                            getDocs(query(
+                                visitsRef,
+                                where('congregationId', '==', c.id),
+                                where('visitDate', '>=', syStart.toISOString()),
+                                where('visitDate', '<=', syEnd.toISOString())
+                            ))
+                        )
+                    );
+                    visits = snaps.flatMap(s => s.docs.map(d => d.data()));
+                } else {
+                    const visitsQuery = query(
+                        visitsRef,
+                        where('congregationId', '==', targetCongId),
+                        where('visitDate', '>=', syStart.toISOString()),
+                        where('visitDate', '<=', syEnd.toISOString())
+                    );
+                    const visitsSnap = await getDocs(visitsQuery);
+                    visits = visitsSnap.docs.map(doc => doc.data());
+                }
 
                 let morningArr = { total: 0, found: 0 };
                 let afternoonArr = { total: 0, found: 0 };
@@ -710,12 +730,14 @@ export default function ReportsPage() {
 
 
             <main className="max-w-4xl mx-auto px-3 py-4 sm:p-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                {isCircuitOverseer && circuitCongregations.length > 0 && (
+                {canSelectCongregation && circuitCongregations.length > 0 && (
                     <div className="bg-surface border border-surface-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 relative">
                         <span className="text-xs font-bold text-muted uppercase tracking-wider">
-                            {(selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
-                                ? `Circuito ${userCircuitId}`
-                                : `Circuito ${userCircuitId} — Congregação`}
+                            {isAdminRoleGlobal
+                                ? ((selectedCongregationId || userCongregationId || 'ALL') === 'ALL' ? 'Visão Global' : 'Congregação')
+                                : ((selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
+                                    ? `Circuito ${userCircuitId}`
+                                    : `Circuito ${userCircuitId} — Congregação`)}
                         </span>
                         <div className="relative w-full sm:w-72">
                             <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -723,7 +745,9 @@ export default function ReportsPage() {
                                 type="text"
                                 value={showCongDropdown ? congSearch : (
                                     (selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
-                                        ? `Todas as congregações do circuito (${circuitCongregations.length})`
+                                        ? (isAdminRoleGlobal
+                                            ? `Todas as congregações (${circuitCongregations.length})`
+                                            : `Todas as congregações do circuito (${circuitCongregations.length})`)
                                         : (circuitCongregations.find(c => c.id === (selectedCongregationId || userCongregationId))?.name || '')
                                 )}
                                 onChange={(e) => {
@@ -764,10 +788,12 @@ export default function ReportsPage() {
                                             }}
                                             className={`w-full text-left px-3 py-2.5 text-xs font-bold border-b border-surface-border hover:bg-background transition-colors ${(selectedCongregationId || userCongregationId || 'ALL') === 'ALL' ? 'text-primary' : 'text-main'}`}
                                         >
-                                            Todas as congregações do circuito ({circuitCongregations.length})
+                                            {isAdminRoleGlobal
+                                                ? `Todas as congregações (${circuitCongregations.length})`
+                                                : `Todas as congregações do circuito (${circuitCongregations.length})`}
                                         </button>
                                         {circuitCongregations
-                                            .filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()))
+                                            .filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()) || (c.circuitCode || '').toLowerCase().includes(congSearch.trim().toLowerCase()))
                                             .map(c => (
                                                 <button
                                                     key={c.id}
@@ -779,10 +805,10 @@ export default function ReportsPage() {
                                                     }}
                                                     className={`w-full text-left px-3 py-2.5 text-xs font-bold hover:bg-background transition-colors ${selectedCongregationId === c.id ? 'text-primary bg-primary/5' : 'text-main'}`}
                                                 >
-                                                    {c.name}
+                                                    {c.name}{isAdminRoleGlobal && c.circuitCode ? ` • ${c.circuitCode}` : ''}
                                                 </button>
                                             ))}
-                                        {circuitCongregations.filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase())).length === 0 && (
+                                        {circuitCongregations.filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()) || (c.circuitCode || '').toLowerCase().includes(congSearch.trim().toLowerCase())).length === 0 && (
                                             <p className="px-3 py-3 text-xs text-muted text-center">Nenhuma congregação encontrada.</p>
                                         )}
                                     </div>
@@ -791,7 +817,7 @@ export default function ReportsPage() {
                         </div>
                     </div>
                 )}
-                {!loading && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
+                {!loading && (selectedCongregationId || userCongregationId || 'ALL') !== 'ALL' && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
                     <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface border-surface-border">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <Lock className="w-4 h-4 shrink-0 text-muted" />
@@ -1031,11 +1057,11 @@ export default function ReportsPage() {
                                                             {map.name}{map.description ? ` - ${map.description}` : ''}
                                                         </p>
                                                         <p className="text-xs text-muted mt-0.5">
-                                                            {t('reports.withAssignee', {
-                                                                assignee: map.isAvailable
-                                                                    ? t('reports.available')
-                                                                    : (map.assigneeName || t('reports.publisherFallback'))
-                                                            })}
+                                                            {map.isAvailable
+                                                                ? t('reports.available')
+                                                                : t('reports.withAssignee', {
+                                                                    assignee: map.assigneeName || t('reports.publisherFallback')
+                                                                })}
                                                         </p>
                                                     </div>
                                                     <div className="text-right">
@@ -1196,11 +1222,11 @@ export default function ReportsPage() {
                                                 {map.name}{map.description ? ` - ${map.description}` : ''}
                                             </p>
                                             <p className="text-xs text-muted mt-0.5">
-                                                {t('reports.withAssignee', {
-                                                    assignee: map.isAvailable
-                                                        ? t('reports.available')
-                                                        : (map.assigneeName || t('reports.publisherFallback'))
-                                                })}
+                                                {map.isAvailable
+                                                    ? t('reports.available')
+                                                    : t('reports.withAssignee', {
+                                                        assignee: map.assigneeName || t('reports.publisherFallback')
+                                                    })}
                                             </p>
                                         </div>
                                         <div className="text-right">
