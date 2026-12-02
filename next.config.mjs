@@ -55,6 +55,7 @@ const withPWA = withPWAPkg({
     workboxOptions: {
         disableDevLogs: true,
         cleanupOutdatedCaches: true,
+        exclude: [/middleware-manifest\.json$/, /_buildManifest\.js$/],
     },
 });
 
