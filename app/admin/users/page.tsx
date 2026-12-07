@@ -15,6 +15,10 @@ import {
 // eslint-disable-next-line no-restricted-imports
     setDoc,
     serverTimestamp,
+    limit,
+    startAfter,
+    documentId,
+    QueryDocumentSnapshot,
     onSnapshot
 } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -60,11 +64,15 @@ interface UserProfile {
     provider?: string;
     congregationId?: string | null;
     circuitId?: string | null;
+    circuitCode?: string | null;
 }
 
 interface Congregation {
     id: string;
     name: string;
+    circuitCode?: string | null;
+    circuitId?: string | null;
+    circuit?: string | null;
 }
 
 interface CircuitOption {
@@ -72,6 +80,28 @@ interface CircuitOption {
     code: string;
     region?: string | null;
 }
+
+// O cadastro de congregação grava `circuitCode`. `circuitId` e `circuit` são campos antigos,
+// mantidos até confirmar que nenhuma congregação em produção depende deles.
+const getCongCircuit = (cong?: Congregation) => cong?.circuitCode || cong?.circuitId || cong?.circuit || '';
+
+// SC: o circuito fica em `circuitId`. Demais: vem da congregação ou, sem vínculo, de `circuitCode`.
+const getUserCircuit = (u: UserProfile, congs: Congregation[]) => {
+    if (u.role === 'SC') return u.circuitId || '';
+    if (!u.congregationId) return u.circuitCode || '';
+    return getCongCircuit(congs.find(c => c.id === u.congregationId));
+};
+
+const ADMIN_PAGE_SIZE = 200;
+
+// Ordenação em memória para não ignorar documentos sem o campo createdAt
+const sortByCreation = (list: UserProfile[]) => [...list].sort((a: any, b: any) => {
+    const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return dateB - dateA;
+});
+
+const toUsers = (docs: QueryDocumentSnapshot[]) => docs.map(d => ({ id: d.id, ...d.data() })) as UserProfile[];
 
 const ROLE_DEFINITIONS = [
     { label: 'Publicador', value: 'PUBLICADOR', color: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800/30' },
@@ -83,6 +113,9 @@ const ROLE_DEFINITIONS = [
 export default function AdminUsersPage() {
     const { t } = useTranslation();
     const { user, isAdminRoleGlobal, isElder, isCircuitOverseer, circuitId: userCircuitId, congregationId, loading } = useAuth();
+
+    // Espelha o firestore.rules: SC e ADMIN só são atribuídos pelo admin global
+    const canAssignRole = (role: string) => isAdminRoleGlobal || (role !== 'SC' && role !== 'ADMIN');
 
     const getRoleLabel = (role: string) => {
         if (role === 'ADMIN' || role === 'SC' || role === 'ANCIAO' || role === 'SERVO' || role === 'PUBLICADOR') {
@@ -116,6 +149,77 @@ export default function AdminUsersPage() {
     const [showCongDropEdit, setShowCongDropEdit] = useState(false);
     const router = useRouter();
 
+    // Falhas de carga ficam visíveis; sem as congregações, salvar apagaria o circuito do membro
+    const [usersError, setUsersError] = useState(false);
+    const [congsError, setCongsError] = useState(false);
+    const [congsReady, setCongsReady] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
+    // Paginação da lista do admin global
+    const [lastUserDoc, setLastUserDoc] = useState<QueryDocumentSnapshot | null>(null);
+    const [loadingMore, setLoadingMore] = useState(false);
+
+    const fetchAdminPage = async (cursor: QueryDocumentSnapshot | null) => {
+        const snap = await getDocs(query(
+            collection(db, 'users'),
+            orderBy(documentId()),
+            ...(cursor ? [startAfter(cursor)] : []),
+            limit(ADMIN_PAGE_SIZE + 1)
+        ));
+        const docs = snap.docs.slice(0, ADMIN_PAGE_SIZE);
+        return {
+            items: toUsers(docs),
+            next: snap.docs.length > ADMIN_PAGE_SIZE ? docs[docs.length - 1] : null
+        };
+    };
+
+    const loadMoreUsers = async () => {
+        if (!lastUserDoc || loadingMore) return;
+        setLoadingMore(true);
+        try {
+            const page = await fetchAdminPage(lastUserDoc);
+            // Evita duplicar quem foi criado nesta sessão e já está na lista
+            setUsers(prev => sortByCreation([...prev, ...page.items.filter(n => !prev.some(u => u.id === n.id))]));
+            setLastUserDoc(page.next);
+        } catch (error) {
+            console.error("Erro ao carregar mais usuários:", error);
+            toast.error(t('admin.users.loadError'));
+        } finally {
+            setLoadingMore(false);
+        }
+    };
+
+    // A busca precisa considerar todos: na primeira pesquisa, carrega de uma vez o que falta
+    const [searchLoadFailed, setSearchLoadFailed] = useState(false);
+    const isSearching = searchTerm.trim() !== '';
+    const needsAllUsers = isSearching && !!lastUserDoc && !searchLoadFailed;
+
+    useEffect(() => {
+        // Limpar a busca permite tentar de novo após uma falha
+        if (!isSearching) setSearchLoadFailed(false);
+    }, [isSearching]);
+
+    useEffect(() => {
+        if (!needsAllUsers || !lastUserDoc) return;
+        let cancelled = false;
+
+        getDocs(query(collection(db, 'users'), orderBy(documentId()), startAfter(lastUserDoc)))
+            .then((snap) => {
+                if (cancelled) return;
+                const rest = toUsers(snap.docs);
+                setUsers(prev => sortByCreation([...prev, ...rest.filter(n => !prev.some(u => u.id === n.id))]));
+                setLastUserDoc(null);
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                console.error("Erro ao carregar todos os usuários para a busca:", error);
+                setSearchLoadFailed(true);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [needsAllUsers, lastUserDoc]);
+
     useEffect(() => {
         if (loading) return;
         if (!user) {
@@ -128,6 +232,10 @@ export default function AdminUsersPage() {
         }
 
         setLoadingData(true);
+        setUsersError(false);
+        setCongsError(false);
+        setCongsReady(false);
+        setLastUserDoc(null);
 
         // Busca congregações e circuitos (circuitos apenas para Admin global)
         const fetchCongs = async () => {
@@ -141,6 +249,7 @@ export default function AdminUsersPage() {
                     circuit: doc.data().circuit || null
                 }));
                 setCongregations(congs);
+                setCongsReady(true);
 
                 if (isAdminRoleGlobal) {
                     const circuitsSnap = await getDocs(query(collection(db, 'circuits'), orderBy('code')));
@@ -153,42 +262,45 @@ export default function AdminUsersPage() {
                 }
             } catch (e) {
                 console.error("Erro ao buscar congregações/circuitos:", e);
+                setCongsReady(false);
+                setCongsError(true);
             }
         };
         fetchCongs();
 
-        let usersQuery;
-        if (isAdminRoleGlobal || isCircuitOverseer) {
-            usersQuery = query(collection(db, 'users'));
-        } else if (congregationId) {
-            usersQuery = query(collection(db, 'users'), where('congregationId', '==', congregationId));
-        } else {
-            setLoadingData(false);
-            return;
-        }
+        let isMounted = true;
 
-        const unsubscribe = onSnapshot(usersQuery, (snapshot) => {
-            const usersData = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as UserProfile[];
+        const loadUsers = async () => {
+            if (isAdminRoleGlobal) return fetchAdminPage(null);
 
-            // Ordenação segura em memória para não ignorar documentos sem o campo createdAt
-            usersData.sort((a: any, b: any) => {
-                const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-                const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-                return dateB - dateA;
+            const filter = isCircuitOverseer
+                ? (userCircuitId ? where('circuitCode', '==', userCircuitId) : null)
+                : (congregationId ? where('congregationId', '==', congregationId) : null);
+            if (!filter) return { items: [], next: null };
+
+            const snap = await getDocs(query(collection(db, 'users'), filter));
+            return { items: toUsers(snap.docs), next: null };
+        };
+
+        loadUsers()
+            .then((page) => {
+                if (!isMounted) return;
+                setUsers(sortByCreation(page.items));
+                setLastUserDoc(page.next);
+            })
+            .catch((error) => {
+                if (!isMounted) return;
+                console.error("Erro ao carregar usuários:", error);
+                setUsersError(true);
+            })
+            .finally(() => {
+                if (isMounted) setLoadingData(false);
             });
 
-            setUsers(usersData);
-            setLoadingData(false);
-        }, (error) => {
-            console.error("Erro no listener de usuários:", error);
-            setLoadingData(false);
-        });
-
-        return () => unsubscribe();
-    }, [user, isAdminRoleGlobal, isElder, congregationId, loading, router]);
+        return () => {
+            isMounted = false;
+        };
+    }, [user, isAdminRoleGlobal, isElder, isCircuitOverseer, userCircuitId, congregationId, loading, router, reloadKey]);
 
     useEffect(() => {
         const handleClickOutside = () => setOpenMenuId(null);
@@ -201,6 +313,10 @@ export default function AdminUsersPage() {
     const handleSaveUser = async () => {
         if (!isAdminRoleGlobal && !isElder) return;
         if (!editingUser) return;
+        if (!congsReady) {
+            toast.error(t('admin.users.congLoadError'));
+            return;
+        }
 
         if (!isAdminRoleGlobal && editingUser.congregationId !== congregationId) {
             toast.error("Você só pode editar usuários da sua própria congregação.");
@@ -232,10 +348,13 @@ export default function AdminUsersPage() {
                     editRoles.includes('ANCIAO') ? 'ANCIAO' :
                         editRoles.includes('SERVO') ? 'SERVO' : 'PUBLICADOR';
 
+            const selectedCong = congregations.find(c => c.id === editCongId);
+            const resolvedCircuitCode = (selectedCong ? getCongCircuit(selectedCong) : editCircuitId) || null;
             const payload: any = {
                 name: editName.trim(),
                 role: legacyRole,
-                congregationId: editCongId || null
+                congregationId: editCongId || null,
+                circuitCode: resolvedCircuitCode
             };
             if (isAdminRoleGlobal) {
                 payload.circuitId = legacyRole === 'SC' ? (editCircuitId || null) : null;
@@ -261,6 +380,7 @@ export default function AdminUsersPage() {
                         role: legacyRole,
                         roles: undefined,
                         congregationId: editCongId || null,
+                        circuitCode: resolvedCircuitCode,
                         ...(isAdminRoleGlobal ? { circuitId: payload.circuitId } : {})
                     }
                     : u
@@ -279,21 +399,38 @@ export default function AdminUsersPage() {
     const handleCreateUser = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!isAdminRoleGlobal && !isElder) return;
+        if (!congsReady) {
+            toast.error(t('admin.users.congLoadError'));
+            return;
+        }
 
         setLoadingData(true);
         try {
             const newUserId = crypto.randomUUID();
 
-            await setDoc(doc(db, 'users', newUserId), {
+            const newCongId = createRole === 'SC' ? null : (isAdminRoleGlobal ? (newUser.congregationId || null) : congregationId);
+            const newCong = congregations.find(c => c.id === newCongId);
+            const newCircuitId = createRole === 'SC' ? (createCircuitId || null) : null;
+            const newCircuitCode = newCong
+                ? getCongCircuit(newCong)
+                : (createCircuitId || (isCircuitOverseer ? userCircuitId : null));
+            const newUserData = {
                 name: newUser.name.trim(),
                 email: newUser.email.trim().toLowerCase(),
-                congregationId: createRole === 'SC' ? null : (isAdminRoleGlobal ? (newUser.congregationId || null) : congregationId),
+                congregationId: newCongId,
                 role: createRole,
                 roles: [createRole],
-                circuitId: createRole === 'SC' ? (createCircuitId || null) : null,
+                circuitId: newCircuitId,
+                circuitCode: newCircuitCode || null,
+            };
+            await setDoc(doc(db, 'users', newUserId), {
+                ...newUserData,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp()
             });
+
+            // A lista não usa mais listener em tempo real: inclui o novo membro localmente
+            setUsers(prev => [{ id: newUserId, ...newUserData } as unknown as UserProfile, ...prev]);
 
             setShowCreateModal(false);
             setNewUser({ name: '', email: '', congregationId: '' });
@@ -367,10 +504,10 @@ export default function AdminUsersPage() {
         if (isCircuitOverseer && !isAdminRoleGlobal && userCircuitId) {
             const circuitCongIds = new Set(
                 congregations
-                    .filter(c => ((c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '') === userCircuitId)
+                    .filter(c => getCongCircuit(c) === userCircuitId)
                     .map(c => c.id)
             );
-            const belongsToCircuit = (u.congregationId && circuitCongIds.has(u.congregationId)) || u.circuitId === userCircuitId;
+            const belongsToCircuit = (u.congregationId && circuitCongIds.has(u.congregationId)) || getUserCircuit(u, congregations) === userCircuitId;
             if (!belongsToCircuit) return false;
         }
         const nameMatch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase());
@@ -423,6 +560,22 @@ export default function AdminUsersPage() {
                     />
                 </div>
 
+                {(usersError || congsError) && (
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-900/20 p-4 text-sm font-bold text-red-600 dark:text-red-400">
+                        <span>{usersError ? t('admin.users.loadError') : t('admin.users.congLoadError')}</span>
+                        <button type="button" onClick={() => setReloadKey(k => k + 1)} className="underline">
+                            {t('admin.users.retry')}
+                        </button>
+                    </div>
+                )}
+
+                {needsAllUsers && (
+                    <p role="status" className="text-xs text-muted text-center">{t('admin.users.searchingAll')}</p>
+                )}
+                {isSearching && searchLoadFailed && (
+                    <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400 text-center">{t('admin.users.searchIncomplete')}</p>
+                )}
+
                 {loadingData ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4" role="status" aria-busy="true">
                         <span className="sr-only">{t('common.loading')}</span>
@@ -438,7 +591,7 @@ export default function AdminUsersPage() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {filteredUsers.length === 0 ? (
+                        {filteredUsers.length === 0 && !usersError && !needsAllUsers ? (
                             <div className="col-span-full py-20 text-center opacity-50">
                                 <Users className="w-12 h-12 mx-auto mb-3 text-muted" />
                                 <p className="text-muted font-medium">{t('admin.users.empty')}</p>
@@ -460,7 +613,7 @@ export default function AdminUsersPage() {
                                                     </span>
                                                     {u.congregationId && (() => {
                                                         const cong = congregations.find(c => c.id === u.congregationId);
-                                                        const congCircuit = (cong as any)?.circuitId || (cong as any)?.circuitCode || (cong as any)?.circuit || u.circuitId;
+                                                        const congCircuit = getUserCircuit(u, congregations);
                                                         return (
                                                             <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1.5 uppercase tracking-tight">
                                                                 <Building2 className="w-3 h-3 shrink-0" />
@@ -468,10 +621,10 @@ export default function AdminUsersPage() {
                                                             </span>
                                                         );
                                                     })()}
-                                                    {!u.congregationId && u.circuitId && (
+                                                    {!u.congregationId && getUserCircuit(u, congregations) && (
                                                         <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5 uppercase tracking-tight">
                                                             <Globe className="w-3 h-3 shrink-0" />
-                                                            {t('admin.congregations.circuitFilterBadge', { code: u.circuitId })}
+                                                            {t('admin.congregations.circuitFilterBadge', { code: getUserCircuit(u, congregations) })}
                                                         </span>
                                                     )}
                                                 </div>
@@ -517,7 +670,7 @@ export default function AdminUsersPage() {
                                                 setEditName(u.name || '');
                                                 setEditRoles(u.roles || [u.role] || ['PUBLICADOR']);
                                                 setEditCongId(u.congregationId || '');
-                                                setEditCircuitId(u.circuitId || '');
+                                                setEditCircuitId(getUserCircuit(u, congregations));
                                                 const congName = congregations.find(c => c.id === u.congregationId)?.name || '';
                                                 setCongSearchEdit(congName);
                                                 setShowCongDropEdit(false);
@@ -545,6 +698,19 @@ export default function AdminUsersPage() {
                                 </div>
                             ))
                         )}
+                    </div>
+                )}
+                {!loadingData && lastUserDoc && !isSearching && (
+                    <div className="flex flex-col items-center gap-2">
+                        <p className="text-xs text-muted text-center">{t('admin.users.partialList', { count: users.length })}</p>
+                        <button
+                            type="button"
+                            onClick={loadMoreUsers}
+                            disabled={loadingMore}
+                            className="px-5 py-2 rounded-full bg-surface border border-surface-border text-xs font-bold text-primary disabled:opacity-50"
+                        >
+                            {loadingMore ? t('common.loading') : t('common.loadMore')}
+                        </button>
                     </div>
                 )}
             </main>
@@ -594,8 +760,13 @@ export default function AdminUsersPage() {
                                     </label>
                                     <select
                                         value={createCircuitId}
-                                        onChange={(e) => setCreateCircuitId(e.target.value)}
-                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none"
+                                        disabled={!isAdminRoleGlobal}
+                                        onChange={(e) => {
+                                            setCreateCircuitId(e.target.value);
+                                            setNewUser(prev => ({ ...prev, congregationId: '' }));
+                                            setCongSearchCreate('');
+                                        }}
+                                        className="w-full bg-background border border-surface-border rounded-lg p-3.5 font-bold text-sm text-main focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
                                     >
                                         <option value="">{t('admin.users.noCircuit')}</option>
                                         {circuits.map(c => (
@@ -610,7 +781,7 @@ export default function AdminUsersPage() {
                             <div>
                                 <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.editModal.roleLabel')}</label>
                                 <div className="flex flex-col gap-2">
-                                    {ROLE_DEFINITIONS.filter(r => r.value !== 'SC' || isAdminRoleGlobal).map(role => {
+                                    {ROLE_DEFINITIONS.filter(r => canAssignRole(r.value)).map(role => {
                                         const isActive = createRole === role.value;
                                         return (
                                             <button
@@ -647,7 +818,7 @@ export default function AdminUsersPage() {
                                             className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
                                         />
                                     </div>
-                                    {showCongDropCreate && (
+                                    {showCongDropCreate && congSearchCreate.trim().length >= 3 && (
                                         <>
                                             <div className="fixed inset-0 z-10" onClick={() => setShowCongDropCreate(false)} />
                                             <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
@@ -658,7 +829,7 @@ export default function AdminUsersPage() {
                                                 >
                                                     {t('admin.users.createModal.noInitialLink')}
                                                 </button>
-                                                {congregations.filter(c => (!createCircuitId || (c as any).circuitId === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).map(c => (
+                                                {congregations.filter(c => (!createCircuitId || getCongCircuit(c) === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).map(c => (
                                                     <button
                                                         key={c.id}
                                                         type="button"
@@ -668,7 +839,7 @@ export default function AdminUsersPage() {
                                                         {c.name}
                                                     </button>
                                                 ))}
-                                                {congregations.filter(c => (!createCircuitId || (c as any).circuitId === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).length === 0 && (
+                                                {congregations.filter(c => (!createCircuitId || getCongCircuit(c) === createCircuitId) && c.name.toLowerCase().includes(congSearchCreate.toLowerCase())).length === 0 && (
                                                     <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
                                                 )}
                                             </div>
@@ -679,7 +850,7 @@ export default function AdminUsersPage() {
 
                             <button
                                 type="submit"
-                                disabled={loadingData}
+                                disabled={loadingData || !congsReady}
                                 className="w-full py-4 bg-primary hover:bg-primary-dark text-white rounded-lg font-bold shadow-lg mt-2 flex items-center justify-center gap-2 active:scale-95 transition-transform"
                             >
                                 {loadingData ? <Loader2 className="w-5 h-5 animate-spin" /> : t('admin.users.createModal.submit')}
@@ -726,7 +897,7 @@ export default function AdminUsersPage() {
                                             setEditCircuitId(nextCircuit);
                                             if (editCongId) {
                                                 const currentCong = congregations.find(c => c.id === editCongId);
-                                                if (nextCircuit && (currentCong as any)?.circuitId !== nextCircuit) {
+                                                if (nextCircuit && getCongCircuit(currentCong) !== nextCircuit) {
                                                     setEditCongId('');
                                                     setCongSearchEdit('');
                                                 }
@@ -744,7 +915,7 @@ export default function AdminUsersPage() {
                                 </div>
                             )}
 
-                            {isAdminRoleGlobal && !editRoles.includes('SC') && (
+                            {isAdminRoleGlobal && (
                                 <div className="relative">
                                     <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 text-left">{t('admin.users.createModal.congregationLabel')}</label>
                                     <div className="relative">
@@ -758,7 +929,7 @@ export default function AdminUsersPage() {
                                             className="w-full bg-background border border-surface-border rounded-lg py-3 pl-10 pr-4 font-bold text-main placeholder-muted focus:ring-2 focus:ring-primary/20 outline-none text-sm"
                                         />
                                     </div>
-                                    {showCongDropEdit && (
+                                    {showCongDropEdit && congSearchEdit.trim().length >= 3 && (
                                         <>
                                             <div className="fixed inset-0 z-10" onClick={() => setShowCongDropEdit(false)} />
                                             <div className="absolute left-0 right-0 top-full mt-1 bg-surface rounded-xl shadow-2xl border border-surface-border z-20 max-h-48 overflow-y-auto">
@@ -769,13 +940,7 @@ export default function AdminUsersPage() {
                                                 >
                                                     {t('admin.users.editModal.noLink')}
                                                 </button>
-                                                {congregations.filter(c => {
-                                                    if (!editCircuitId) return false;
-                                                    const selectedCircuit = circuits.find(cir => cir.code === editCircuitId || cir.id === editCircuitId);
-                                                    const congCircuit = (c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '';
-                                                    const matchesCircuit = congCircuit === editCircuitId || (selectedCircuit && congCircuit === selectedCircuit.id);
-                                                    return matchesCircuit && c.name.toLowerCase().includes(congSearchEdit.toLowerCase());
-                                                }).map(c => (
+                                                {congregations.filter(c => !!editCircuitId && getCongCircuit(c) === editCircuitId && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).map(c => (
                                                     <button
                                                         key={c.id}
                                                         type="button"
@@ -785,13 +950,7 @@ export default function AdminUsersPage() {
                                                         {c.name}
                                                     </button>
                                                 ))}
-                                                {congregations.filter(c => {
-                                                    if (!editCircuitId) return false;
-                                                    const selectedCircuit = circuits.find(cir => cir.code === editCircuitId || cir.id === editCircuitId);
-                                                    const congCircuit = (c as any).circuitId || (c as any).circuitCode || (c as any).circuit || '';
-                                                    const matchesCircuit = congCircuit === editCircuitId || (selectedCircuit && congCircuit === selectedCircuit.id);
-                                                    return matchesCircuit && c.name.toLowerCase().includes(congSearchEdit.toLowerCase());
-                                                }).length === 0 && (
+                                                {congregations.filter(c => !!editCircuitId && getCongCircuit(c) === editCircuitId && c.name.toLowerCase().includes(congSearchEdit.toLowerCase())).length === 0 && (
                                                     <p className="px-4 py-3 text-xs text-muted text-center">{t('admin.congregations.empty')}</p>
                                                 )}
                                             </div>
@@ -814,7 +973,7 @@ export default function AdminUsersPage() {
                                     </div>
                                 ) : (
                                     <div className="flex flex-col gap-2">
-                                        {ROLE_DEFINITIONS.filter(r => r.value !== 'SC' || isAdminRoleGlobal).map(role => {
+                                        {ROLE_DEFINITIONS.filter(r => canAssignRole(r.value)).map(role => {
                                             const isActive = editRoles.includes(role.value);
                                             return (
                                                 <button
@@ -841,7 +1000,7 @@ export default function AdminUsersPage() {
 
                             <button
                                 onClick={handleSaveUser}
-                                disabled={updatingId === editingUser.id}
+                                disabled={updatingId === editingUser.id || !congsReady}
                                 className="w-full py-4 bg-primary hover:bg-primary-dark text-white rounded-lg font-bold shadow-lg mt-2 flex items-center justify-center gap-2 active:scale-95 transition-transform"
                             >
                                 {updatingId === editingUser.id ? <Loader2 className="w-5 h-5 animate-spin" /> : t('admin.users.editModal.submit')}

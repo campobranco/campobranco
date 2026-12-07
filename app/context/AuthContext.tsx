@@ -5,7 +5,8 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import { User, signOut } from "firebase/auth";
-import { doc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, onSnapshot, getDoc, getDocFromServer } from "firebase/firestore";
+import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { auth, db } from "@/lib/firebase";
@@ -239,6 +240,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const userRef = doc(db, 'users', user.uid);
 
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
+            // Mantém a tela carregando enquanto o perfil real não chega do servidor
+            let awaitingServer = false;
             try {
                 const data = userSnap.exists() ? userSnap.data() : null;
                 const masterEmail = (process.env.NEXT_PUBLIC_MASTER_EMAIL || '').trim().toLowerCase();
@@ -269,6 +272,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     setProfileName(data.name || user.displayName || user.email);
                     setNotificationsEnabledInternal(data.notificationsEnabled ?? true);
                 } else {
+                    // Cache sem o documento não prova que ele não existe: confirma no servidor antes de criar
+                    if (userSnap.metadata.fromCache) {
+                        try {
+                            if ((await getDocFromServer(userRef)).exists()) {
+                                awaitingServer = true;
+                                return;
+                            }
+                        } catch (serverError) {
+                            toast.error("Não foi possível carregar seu perfil. Verifique sua conexão e recarregue a página.");
+                            throw serverError;
+                        }
+                    }
                     console.log(`[AUTH] Documento de perfil não encontrado em users/${user.uid}. Criando com createdAt...`);
                     const res = await ensureUserProfileMutation({
                         uid: user.uid,
@@ -304,7 +319,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 console.error("[AUTH] Erro no listener de perfil:", error);
             } finally {
                 // Sincronização completa concluída: só libera após o ciclo do React processar
-                setTimeout(() => setLoading(false), 50);
+                if (!awaitingServer) setTimeout(() => setLoading(false), 50);
             }
         }, (error) => {
             console.error("[AUTH] Erro fatal no listener de perfil:", error);
