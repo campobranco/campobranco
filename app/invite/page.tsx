@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Users, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { InviteCardSkeleton } from '@/app/components/Skeleton';
 import { toast } from 'sonner';
-import ConfirmationModal from '@/app/components/ConfirmationModal';
+import { getInviteBlockReason } from '@/lib/utils/inviteBlock';
 import { db } from '@/lib/firebase';
 import { logActivityMutation as logActivity } from '@/lib/contracts/mutations/auditMutations';
 import {
@@ -36,13 +36,8 @@ function InviteContent() {
     const [congregationId, setCongregationId] = useState<string | null>(null);
     const [accepting, setAccepting] = useState(false);
 
-    const [confirmModal, setConfirmModal] = useState<{
-        isOpen: boolean;
-        title: string;
-        message: string;
-        onConfirm: () => void;
-        variant?: 'danger' | 'info';
-    }>({ isOpen: false, title: '', message: '', onConfirm: () => { } });
+    // Explicação exibida na tela. `canRetry` mantém o botão quando a falha é temporária.
+    const [notice, setNotice] = useState<{ message: string; canRetry: boolean } | null>(null);
 
     useEffect(() => {
         const checkInvite = async () => {
@@ -89,14 +84,23 @@ function InviteContent() {
         checkInvite();
     }, [token, user, authLoading]);
 
+    const explainFailure = (e: any) => {
+        setNotice(e?.code === 'permission-denied'
+            ? { message: 'O sistema não autorizou o vínculo da sua conta a esta congregação. Peça ao administrador do sistema para fazer o vínculo.', canRetry: false }
+            : { message: 'Não foi possível concluir o convite. Verifique sua conexão com a internet e tente novamente.', canRetry: true });
+        setAccepting(false);
+    };
+
     const proceedWithAccept = async () => {
         if (!congregationId || !user) return;
         setAccepting(true);
         try {
             // Update User in Firestore
             const userRef = doc(db, 'users', user.uid);
+            const congSnap = await getDoc(doc(db, 'congregations', congregationId));
             await setDoc(userRef, {
                 congregationId: congregationId,
+                circuitCode: congSnap.data()?.circuitCode || null,
                 role: 'PUBLICADOR',
                 updatedAt: serverTimestamp(),
                 email: user.email,
@@ -120,8 +124,7 @@ function InviteContent() {
 
         } catch (e) {
             console.error("Error accepting invite:", e);
-            toast.error("Erro ao aceitar convite.");
-            setAccepting(false);
+            explainFailure(e);
         }
     };
 
@@ -142,46 +145,33 @@ function InviteContent() {
         }
 
         setAccepting(true);
+        setNotice(null);
         try {
             // Check if user already has a congregation
             const userRef = doc(db, 'users', user.uid);
             const userSnap = await getDoc(userRef);
 
-            if (userSnap.exists()) {
-                const userData = userSnap.data();
-                const currentCongId = userData.congregationId;
+            const userData = userSnap.exists() ? userSnap.data() : null;
 
-                if (currentCongId) {
-                    // Already bound logic
-                    if (currentCongId === congregationId) {
-                        setSuccess(true);
-                        // Force refresh to ensure AuthContext picks up the change
-                        setTimeout(() => window.location.href = '/dashboard', 2000);
-                        return;
-                    } else {
-                        setConfirmModal({
-                            isOpen: true,
-                            title: "Mudar de Congregação",
-                            message: "Você já pertence a outra congregação. Deseja mudar para esta?",
-                            variant: 'info',
-                            onConfirm: () => {
-                                setConfirmModal(prev => ({ ...prev, isOpen: false }));
-                                proceedWithAccept();
-                            }
-                        });
-                        setAccepting(false); // Stop loader while waiting for confirmation
-                        return;
-                    }
-                }
+            if (userData?.congregationId === congregationId) {
+                setSuccess(true);
+                // Force refresh to ensure AuthContext picks up the change
+                setTimeout(() => window.location.href = '/dashboard', 2000);
+                return;
             }
 
-            // Normal case
-            proceedWithAccept();
+            const blockReason = getInviteBlockReason(userData, congregationId, congregationName);
+            if (blockReason) {
+                setNotice({ message: blockReason, canRetry: false });
+                setAccepting(false);
+                return;
+            }
+
+            await proceedWithAccept();
 
         } catch (e) {
             console.error("Error checking user congregation:", e);
-            toast.error("Erro ao verificar dados do usuário.");
-            setAccepting(false);
+            explainFailure(e);
         }
     };
 
@@ -217,6 +207,20 @@ function InviteContent() {
                 </div>
             ) : (
                 <div className="space-y-4">
+                    {notice && (
+                        <div role="alert" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 p-4 rounded-2xl flex items-start gap-3 text-sm font-bold text-left">
+                            <AlertCircle className="w-5 h-5 shrink-0" />
+                            {notice.message}
+                        </div>
+                    )}
+                    {notice && !notice.canRetry ? (
+                        <button
+                            onClick={() => router.push('/dashboard')}
+                            className="w-full bg-primary hover:bg-primary-dark text-white font-black py-4 rounded-2xl active:scale-95 transition-all"
+                        >
+                            Ir para o painel
+                        </button>
+                    ) : (
                     <button
                         onClick={handleAccept}
                         disabled={accepting}
@@ -225,6 +229,7 @@ function InviteContent() {
                         {accepting ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
                         {user ? 'Aceitar Convite' : 'Fazer Login para Aceitar'}
                     </button>
+                    )}
 
                     {!user && (
                         <p className="text-xs text-muted">Você será redirecionado para login google</p>
@@ -232,15 +237,6 @@ function InviteContent() {
                 </div>
             )}
 
-            {/* Confirmation Modal */}
-            <ConfirmationModal
-                isOpen={confirmModal.isOpen}
-                onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                onConfirm={confirmModal.onConfirm}
-                title={confirmModal.title}
-                description={confirmModal.message}
-                variant={confirmModal.variant}
-            />
         </div>
     );
 }

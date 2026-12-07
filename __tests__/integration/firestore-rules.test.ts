@@ -1,0 +1,237 @@
+/**
+ * Testes das regras de segurança do Firestore para papéis e isolamento entre congregações.
+ *
+ * Executar com:
+ *   npx firebase emulators:exec --only firestore --project demo-rules "npx jest __tests__/integration/firestore-rules"
+ */
+import { readFileSync } from 'fs';
+import {
+    assertFails,
+    assertSucceeds,
+    initializeTestEnvironment,
+    RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+
+let env: RulesTestEnvironment;
+
+const MASTER_EMAIL = 'campobrancojw@gmail.com';
+
+beforeAll(async () => {
+    env = await initializeTestEnvironment({
+        projectId: 'demo-rules',
+        firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+    });
+});
+
+afterAll(async () => {
+    await env?.cleanup();
+});
+
+beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await setDoc(doc(db, 'congregations/congA'), { name: 'A', circuitCode: 'C1' });
+        await setDoc(doc(db, 'congregations/congB'), { name: 'B', circuitCode: 'C2' });
+
+        const users: Record<string, object> = {
+            admin: { role: 'ADMIN', congregationId: null },
+            elderA: { role: 'ANCIAO', congregationId: 'congA' },
+            elderA2: { role: 'ANCIAO', congregationId: 'congA' },
+            servantA: { role: 'SERVO', congregationId: 'congA' },
+            pubA: { role: 'PUBLICADOR', congregationId: 'congA', name: 'Pub A' },
+            pubB: { role: 'PUBLICADOR', congregationId: 'congB', circuitCode: 'C2' },
+            loose: { role: 'PUBLICADOR', congregationId: null },
+            pre: { role: 'PUBLICADOR', congregationId: 'congA', email: 'novo@teste.com' },
+            sc: { role: 'SC', congregationId: null, circuitId: 'C2' },
+            scNoCircuit: { role: 'SC', congregationId: null },
+            noCircuitCode: { role: 'PUBLICADOR', congregationId: 'congB', circuitCode: null },
+        };
+        for (const [id, data] of Object.entries(users)) {
+            await setDoc(doc(db, 'users', id), data);
+        }
+        await setDoc(doc(db, 'cities/cityB'), { name: 'Cidade B', congregationId: 'congB' });
+    });
+});
+
+const as = (uid: string, email = `${uid}@teste.com`) => env.authenticatedContext(uid, { email }).firestore();
+const user = (uid: string, id = uid) => doc(as(uid), 'users', id);
+
+describe('criação do próprio perfil', () => {
+    const base = { email: 'x@teste.com', congregationId: null, permissions: null };
+
+    it.each(['ADMIN', 'SUPER_ADMIN', 'ANCIAO', 'SERVO', 'SC'])('bloqueia criar como %s', async (role) => {
+        await assertFails(setDoc(user('novo'), { ...base, role }));
+    });
+
+    it('bloqueia permissions, circuitId e circuitCode arbitrários', async () => {
+        await assertFails(setDoc(user('novo'), { ...base, role: 'PUBLICADOR', permissions: { members: { manage: true } } }));
+        await assertFails(setDoc(user('novo'), { ...base, role: 'PUBLICADOR', circuitId: 'C1' }));
+        await assertFails(setDoc(user('novo'), { ...base, role: 'PUBLICADOR', circuitCode: 'C1' }));
+    });
+
+    it('bloqueia apagar o perfil e recriar como ADMIN', async () => {
+        await assertSucceeds(deleteDoc(user('pubA')));
+        await assertFails(setDoc(user('pubA'), { ...base, role: 'ADMIN' }));
+    });
+
+    it('permite o primeiro login e o convite', async () => {
+        await assertSucceeds(setDoc(user('novo'), { ...base, role: 'PUBLICADOR' }));
+        await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA' }, { merge: true }));
+    });
+
+    it('permite o e-mail mestre criar o próprio perfil ADMIN', async () => {
+        await assertSucceeds(setDoc(doc(as('mestre', MASTER_EMAIL), 'users/mestre'), { ...base, role: 'ADMIN' }));
+    });
+});
+
+describe('criação de membros por terceiros', () => {
+    const member = (role: string, congregationId: string | null = 'congA') =>
+        ({ role, roles: [role], congregationId, circuitId: null, circuitCode: 'C1' });
+
+    it('servo cria apenas publicador na própria congregação', async () => {
+        await assertSucceeds(setDoc(user('servantA', 'm1'), member('PUBLICADOR')));
+        await assertFails(setDoc(user('servantA', 'm2'), member('SERVO')));
+        await assertFails(setDoc(user('servantA', 'm3'), member('ADMIN')));
+    });
+
+    it('ancião cria publicador, servo ou ancião, nunca SC ou admin', async () => {
+        await assertSucceeds(setDoc(user('elderA', 'm1'), member('PUBLICADOR')));
+        await assertSucceeds(setDoc(user('elderA', 'm2'), member('SERVO')));
+        await assertSucceeds(setDoc(user('elderA', 'm3'), member('ANCIAO')));
+        for (const role of ['SC', 'ADMIN']) {
+            await assertFails(setDoc(user('elderA', `m-${role}`), member(role)));
+        }
+    });
+
+    it('ancião não cria membro em outra congregação', async () => {
+        await assertFails(setDoc(user('elderA', 'm1'), { ...member('PUBLICADOR', 'congB'), circuitCode: 'C2' }));
+    });
+
+    it('SC sem congregação cadastra membro avulso apenas no próprio circuito', async () => {
+        const loose = { role: 'PUBLICADOR', congregationId: null, circuitId: null };
+        await assertSucceeds(setDoc(user('sc', 'm1'), { ...loose, circuitCode: 'C2' }));
+        await assertFails(setDoc(user('sc', 'm2'), { ...loose, circuitCode: 'C1' }));
+        await assertFails(setDoc(user('sc', 'm3'), { ...loose, circuitCode: 'C2', role: 'ADMIN' }));
+        await assertFails(setDoc(user('scNoCircuit', 'm4'), { ...loose, circuitCode: null }));
+    });
+
+    it('admin global cria qualquer cargo', async () => {
+        await assertSucceeds(setDoc(user('admin', 'm1'), member('ANCIAO', 'congB')));
+    });
+});
+
+describe('ancião restrito à própria congregação', () => {
+    it('não se promove a ADMIN', async () => {
+        await assertFails(updateDoc(user('elderA'), { role: 'ADMIN' }));
+    });
+
+    it('não lê, edita nem apaga usuário de outra congregação', async () => {
+        await assertFails(getDoc(user('elderA', 'pubB')));
+        await assertFails(updateDoc(user('elderA', 'pubB'), { name: 'x' }));
+        await assertFails(deleteDoc(user('elderA', 'pubB')));
+    });
+
+    it('não altera dados de outra congregação em outras coleções', async () => {
+        await assertFails(updateDoc(doc(as('elderA'), 'cities/cityB'), { name: 'x' }));
+    });
+
+    it('não transforma membro em ADMIN ou SC', async () => {
+        for (const role of ['ADMIN', 'SC']) {
+            await assertFails(updateDoc(user('elderA', 'pubA'), { role }));
+        }
+    });
+
+    it('não altera nem apaga o ADMIN ou outro ancião além do previsto', async () => {
+        await assertFails(updateDoc(user('elderA', 'admin'), { name: 'x' }));
+        await assertFails(deleteDoc(user('elderA', 'elderA2')));
+    });
+
+    it('promove e rebaixa anciãos apenas na própria congregação', async () => {
+        await assertSucceeds(updateDoc(user('elderA', 'pubA'), { role: 'ANCIAO' }));
+        await assertSucceeds(updateDoc(user('elderA', 'pubA'), { role: 'PUBLICADOR' }));
+        await assertSucceeds(updateDoc(user('elderA', 'servantA'), { role: 'ANCIAO' }));
+        await assertSucceeds(updateDoc(user('elderA', 'servantA'), { role: 'SERVO' }));
+        await assertFails(updateDoc(user('elderA', 'pubB'), { role: 'ANCIAO' }));
+    });
+
+    it('servo e gestor sem cargo de ancião não mexem em anciãos', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'users/manager'), {
+                role: 'PUBLICADOR', congregationId: 'congA', permissions: { members: { manage: true } },
+            });
+        });
+        for (const actor of ['servantA', 'manager']) {
+            await assertFails(updateDoc(user(actor, 'pubA'), { role: 'ANCIAO' }));
+            await assertFails(updateDoc(user(actor, 'elderA2'), { role: 'SERVO' }));
+        }
+    });
+
+    it('lista e gerencia os membros da própria congregação', async () => {
+        await assertSucceeds(getDocs(query(collection(as('elderA'), 'users'), where('congregationId', '==', 'congA'))));
+        // Formato gravado pela tela de membros: nome, cargo, congregação e circuito juntos
+        await assertSucceeds(updateDoc(user('elderA', 'pubA'), { name: 'Novo', role: 'SERVO', congregationId: 'congA', circuitCode: 'C1' }));
+        await assertSucceeds(updateDoc(user('elderA', 'pubA'), { permissions: { maps: { edit: true } } }));
+        await assertSucceeds(updateDoc(user('elderA', 'elderA2'), { role: 'SERVO' }));
+        await assertSucceeds(updateDoc(user('elderA', 'servantA'), { congregationId: null, circuitCode: null, role: 'PUBLICADOR', permissions: {} }));
+        await assertSucceeds(deleteDoc(user('elderA', 'pubA')));
+    });
+});
+
+describe('vínculo do próprio usuário a uma congregação', () => {
+    it.each(['ANCIAO', 'SERVO', 'SC'])('%s sem congregação não escolhe uma sozinho', async (role) => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'users/unlinked'), { role, congregationId: null, circuitId: 'C1' });
+        });
+        // congB está fora do circuito C1
+        await assertFails(updateDoc(user('unlinked'), { congregationId: 'congB' }));
+    });
+
+    it('publicador sem congregação se vincula (convite)', async () => {
+        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA' }));
+    });
+
+    it('SC entra e sai de congregação do próprio circuito', async () => {
+        await assertSucceeds(updateDoc(user('sc'), { congregationId: 'congB' }));
+        await assertSucceeds(updateDoc(user('sc'), { congregationId: null }));
+    });
+
+    it('admin vincula um ancião', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'users/unlinked'), { role: 'ANCIAO', congregationId: null });
+        });
+        await assertSucceeds(updateDoc(user('admin', 'unlinked'), { congregationId: 'congA' }));
+    });
+});
+
+describe('circuito', () => {
+    it('usuário não define um circuitCode diferente do da sua congregação', async () => {
+        await assertFails(updateDoc(user('pubA'), { circuitCode: 'C2' }));
+        await assertSucceeds(updateDoc(user('pubA'), { circuitCode: 'C1' }));
+        await assertSucceeds(updateDoc(user('pubA'), { name: 'Outro nome' }));
+    });
+
+    it('convite grava o vínculo junto com o circuito', async () => {
+        await assertFails(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C2' }));
+        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C1' }));
+    });
+
+    it('SC lê apenas usuários do próprio circuito', async () => {
+        await assertSucceeds(getDoc(user('sc', 'pubB')));
+        await assertSucceeds(getDocs(query(collection(as('sc'), 'users'), where('circuitCode', '==', 'C2'))));
+        await assertFails(getDoc(user('sc', 'pubA')));
+    });
+
+    it('SC sem circuito não lê usuários sem circuitCode', async () => {
+        await assertFails(getDoc(user('scNoCircuit', 'noCircuitCode')));
+        await assertFails(getDoc(user('scNoCircuit', 'loose')));
+    });
+});
+
+describe('pré-cadastro (limitação conhecida)', () => {
+    it('usuário sem perfil não consegue buscar o pré-cadastro pelo e-mail', async () => {
+        const db = as('novo', 'novo@teste.com');
+        await assertFails(getDocs(query(collection(db, 'users'), where('email', '==', 'novo@teste.com'))));
+    });
+});

@@ -912,8 +912,14 @@ export async function processSharedListAction(id: string, action: string, payloa
                 const userDoc = await getDoc(userRef);
                 if (userDoc.exists()) {
                     const userData = userDoc.data() as any;
-                    if (userData && !userData.congregationId) {
-                        await updateDoc(userRef, { congregationId: userCongregationId });
+                    // Só publicador é vinculado automaticamente (firestore.rules); quem tem cargo aceita o cartão sem vínculo
+                    const isPublisher = !userData?.role || userData.role === 'PUBLICADOR';
+                    if (userData && !userData.congregationId && isPublisher) {
+                        const congSnap = await getDoc(doc(db, 'congregations', userCongregationId));
+                        await updateDoc(userRef, {
+                            congregationId: userCongregationId,
+                            circuitCode: congSnap.data()?.circuitCode || null
+                        });
                         reloadRequired = true;
                         // O Firestore client lida com caching, mas um pequeno log ajuda a rastrear a ordem
                         console.log('[processSharedListAction] User congregation updated PRE-transaction.');

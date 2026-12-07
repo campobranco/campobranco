@@ -731,6 +731,7 @@ const [uploading, setUploading] = useState(false);
                     const userRef = doc(db, "users", uid);
                     await updateDoc(userRef, {
                         congregationId: null,
+                        circuitCode: null,
                         role: 'PUBLICADOR',
                         permissions: {},
                         updatedAt: serverTimestamp()
@@ -1261,11 +1262,6 @@ const [uploading, setUploading] = useState(false);
 
                                 <div className="space-y-3">
                                     {members.map(member => {
-                                        const canOpenMenu = member.id !== user?.uid && (
-                                            isAdminRoleGlobal ||
-                                            (isElder && member.role !== 'ADMIN' && member.role !== 'ANCIAO')
-                                        );
-
                                         return (
                                             <div key={member.id} className="flex items-center justify-between gap-2 p-3 bg-background rounded-lg border border-surface-border">
                                                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1275,10 +1271,7 @@ const [uploading, setUploading] = useState(false);
                                                     <div className="min-w-0 flex-1">
                                                         <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>
                                                         <div className="flex flex-col items-start gap-1 mt-0.5 min-w-0">
-                                                            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate ${member.role === 'ANCIAO' ? 'bg-primary-light/80 text-primary-dark dark:bg-primary-dark/80 dark:text-primary-light' :
-                                                                member.role === 'SERVO' ? 'bg-primary-light/50 text-primary-dark dark:bg-primary-dark/50 dark:text-primary-light' :
-                                                                    'bg-surface-border text-muted dark:bg-surface-border'
-                                                                }`}>
+                                                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate bg-surface-border text-muted dark:bg-surface-border">
                                                                 {t(`settings.admin.roleBadges.${member.role || 'PUBLICADOR'}`)}
                                                             </span>
                                                             <span className="text-[11px] text-muted truncate w-full" title={member.email || ''}>{member.email}</span>
@@ -1287,7 +1280,7 @@ const [uploading, setUploading] = useState(false);
                                                 </div>
 
                                                 {/* Actions - Only Elders can manage, Admin manages everyone */}
-                                                {(isAdminRoleGlobal || (isElder && member.role !== 'ADMIN' && member.role !== 'ANCIAO')) && member.id !== user?.uid && (
+                                                {(isAdminRoleGlobal || (isElder && member.role !== 'ADMIN' && member.role !== 'SC')) && member.id !== user?.uid && (
                                                     <div className="relative shrink-0">
                                                         <button
                                                             onClick={(e) => {
@@ -1328,8 +1321,8 @@ const [uploading, setUploading] = useState(false);
                                                                 </button>
                                                             )}
 
-                                                            {/* Promover a Ancião (estritamente Admin global) */}
-                                                            {isAdminRoleGlobal && member.role === 'SERVO' && (
+                                                            {/* Promover a Ancião (o menu já é restrito a ancião, SC e admin) */}
+                                                            {member.role === 'SERVO' && (
                                                                 <button
                                                                     onClick={() => {
                                                                         handleSetAnciao(member.id);
@@ -1342,14 +1335,16 @@ const [uploading, setUploading] = useState(false);
                                                                 </button>
                                                             )}
 
-                                                            {/* Remover da Congregação */}
-                                                            <button
-                                                                onClick={() => handleRemove(member.id)}
-                                                                className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors w-full text-left"
-                                                            >
-                                                                <UserMinus className="w-5 h-5 shrink-0" />
-                                                                {t('settings.admin.actions.removeFromCongregation')}
-                                                            </button>
+                                                            {/* Remover da Congregação (um ancião precisa ser rebaixado antes) */}
+                                                            {(isAdminRoleGlobal || member.role !== 'ANCIAO') && (
+                                                                <button
+                                                                    onClick={() => handleRemove(member.id)}
+                                                                    className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors w-full text-left"
+                                                                >
+                                                                    <UserMinus className="w-5 h-5 shrink-0" />
+                                                                    {t('settings.admin.actions.removeFromCongregation')}
+                                                                </button>
+                                                            )}
                                                         </ActionSheetModal>
                                                     </div>
                                                 )}
