@@ -30,7 +30,11 @@ function waitForPort(port, host = '127.0.0.1', timeoutMs = 60000) {
     });
 }
 
-const emulator = spawn('npx', [
+// Com um emulador já rodando (ex.: `firebase emulators:exec` no CI), reutiliza-o sem rodar o seed.
+// Subir um segundo falharia por porta ocupada e derrubaria este processo.
+const reuseEmulator = await waitForPort(8080, '127.0.0.1', 0).then(() => true, () => false);
+
+const emulator = reuseEmulator ? null : spawn('npx', [
     'firebase',
     'emulators:start',
     '--only',
@@ -51,6 +55,7 @@ function shutdown(signal) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     if (nextDev && !nextDev.killed) nextDev.kill(signal);
+    if (!emulator) process.exit(0);
     if (!emulator.killed) emulator.kill('SIGINT');
     // Aguarda o emulador concluir --export-on-exit antes de encerrar o processo pai
     setTimeout(() => process.exit(0), 8000).unref();
@@ -59,7 +64,7 @@ function shutdown(signal) {
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-emulator.on('exit', (code) => {
+emulator?.on('exit', (code) => {
     if (nextDev && !nextDev.killed) nextDev.kill('SIGTERM');
     process.exit(code ?? 0);
 });
@@ -95,7 +100,7 @@ async function runSeedIfEmpty() {
 }
 
 Promise.all([waitForPort(8080), waitForPort(9099)])
-    .then(() => runSeedIfEmpty())
+    .then(() => (reuseEmulator ? undefined : runSeedIfEmpty()))
     .then(() => {
         nextDev = spawn('npx', ['next', 'dev'], {
             stdio: 'inherit',
