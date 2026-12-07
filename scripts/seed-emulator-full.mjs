@@ -89,7 +89,7 @@ async function main() {
         addSet('circuits', circuit.code, {
             code: circuit.code,
             region: circuit.region,
-            type: circuit.type,
+            category: circuit.type,
             overseerId: null,
             overseerName: null,
             createdAt: Timestamp.now(),
@@ -212,8 +212,8 @@ async function main() {
                                 title: `${terrNum} • ${cityName}`,
                                 status: 'completed',
                                 assignedName: PUBLISHER_NAMES[(tIdx + yIdx + cityIdx + cyc) % PUBLISHER_NAMES.length],
-                                createdAt: histCreated.toISOString(),
-                                returnedAt: histReturned.toISOString(),
+                                createdAt: Timestamp.fromDate(histCreated),
+                                returnedAt: Timestamp.fromDate(histReturned),
                             });
                             await commitIfNeeded();
                         }
@@ -235,8 +235,8 @@ async function main() {
                             title: `${terrNum} • ${cityName}`,
                             status: isInProgress ? 'active' : 'completed',
                             assignedName: PUBLISHER_NAMES[(tIdx + cityIdx) % PUBLISHER_NAMES.length],
-                            createdAt: histCreated.toISOString(),
-                            ...(isInProgress ? {} : { returnedAt: histReturned.toISOString() }),
+                            createdAt: Timestamp.fromDate(histCreated),
+                            ...(isInProgress ? {} : { returnedAt: Timestamp.fromDate(histReturned) }),
                         });
                         await commitIfNeeded();
                     } else {
@@ -290,6 +290,15 @@ async function main() {
                         }
 
                         addSet('addresses', addrId, addrData);
+                        if (tIdx <= currentLimit) {
+                            addSet('shared_list_snapshots', `${terrId}_list_current_${addrId}`, {
+                                sharedListId: `${terrId}_list_current`,
+                                itemId: addrId,
+                                congregationId: congId,
+                                territoryId: terrId,
+                                data: { id: addrId, ...addrData },
+                            });
+                        }
                         terrAddresses.push({ id: addrId, ...addrData });
                         await commitIfNeeded();
 

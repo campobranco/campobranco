@@ -45,24 +45,57 @@ const emulator = spawn('npx', [
 });
 
 let nextDev = null;
+let isShuttingDown = false;
 
 function shutdown(signal) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     if (nextDev && !nextDev.killed) nextDev.kill(signal);
-    if (!emulator.killed) emulator.kill(signal);
-    process.exit(0);
+    if (!emulator.killed) emulator.kill('SIGINT');
+    // Aguarda o emulador concluir --export-on-exit antes de encerrar o processo pai
+    setTimeout(() => process.exit(0), 8000).unref();
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 emulator.on('exit', (code) => {
-    if (code && code !== 0) {
-        if (nextDev && !nextDev.killed) nextDev.kill('SIGTERM');
-        process.exit(code);
-    }
+    if (nextDev && !nextDev.killed) nextDev.kill('SIGTERM');
+    process.exit(code ?? 0);
 });
 
+async function runSeedIfEmpty() {
+    try {
+        // Mesmo projeto/banco usados pelo seed; 'Bearer owner' ignora as regras no emulador
+        const res = await fetch(
+            'http://127.0.0.1:8080/v1/projects/campobrancodev/databases/default/documents/congregations?pageSize=1',
+            { headers: { Authorization: 'Bearer owner' } }
+        );
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.documents) && data.documents.length > 0) {
+                return;
+            }
+        }
+    } catch {
+        // Se falhar a checagem, tenta executar o seed por segurança
+    }
+    console.log('[dev] Emulador sem congregações detectado. Executando seed inicial...');
+    await new Promise((resolve, reject) => {
+        const seed = spawn('node', ['scripts/seed-emulator-full.mjs'], {
+            stdio: 'inherit',
+            shell: true,
+            env: emulatorEnv,
+        });
+        seed.on('exit', (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`Seed falhou com código ${code}`));
+        });
+    });
+}
+
 Promise.all([waitForPort(8080), waitForPort(9099)])
+    .then(() => runSeedIfEmpty())
     .then(() => {
         nextDev = spawn('npx', ['next', 'dev'], {
             stdio: 'inherit',
