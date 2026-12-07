@@ -20,6 +20,24 @@ export async function getCongregations() {
 }
 
 /**
+ * Copia o circuito da congregação para `users.circuitCode`, campo usado pela consulta e pela
+ * regra do Superintendente de Circuito. Grava apenas quem está divergente.
+ * SC e ADMIN ficam de fora: o circuito do SC é o `circuitId`.
+ */
+export async function syncMembersCircuitCode(congregationId: string, circuitCode: string | null) {
+    const snap = await getDocs(query(collection(db, 'users'), where('congregationId', '==', congregationId)));
+    const outdated = snap.docs.filter(d => {
+        const data = d.data() as any;
+        return !['SC', 'ADMIN', 'SUPER_ADMIN'].includes(data.role) && (data.circuitCode ?? null) !== circuitCode;
+    });
+
+    // Um por um: cada gravação consome leituras próprias nas regras, e um lote grande estouraria o limite
+    for (const d of outdated) {
+        await updateDoc(d.ref, { circuitCode, updatedAt: new Date().toISOString() });
+    }
+}
+
+/**
  * Salva ou cria uma congregação
  */
 export const VALID_CONGREGATION_CATEGORIES = ['TRADITIONAL', 'SIGN_LANGUAGE', 'FOREIGN_LANGUAGE'] as const;
@@ -49,6 +67,8 @@ export async function saveCongregation(data: any) {
             startDate: startDate || null,
             updatedAt: new Date().toISOString()
         }, { merge: true });
+
+        await syncMembersCircuitCode(finalId, circuitCode || null);
 
         return { success: true, id: finalId };
     } catch (error: any) {
@@ -154,6 +174,10 @@ export async function migrateCongregation(oldId: string, newId: string) {
                 }
             }
         }
+
+        // A congregação de destino pode já existir em outro circuito
+        const finalCongSnap = await getDoc(newCongRef);
+        await syncMembersCircuitCode(newId, finalCongSnap.data()?.circuitCode || null);
 
         // 4. Delete old congregation
         await deleteDoc(oldCongRef);

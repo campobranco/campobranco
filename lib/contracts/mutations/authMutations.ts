@@ -1,4 +1,4 @@
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, getDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { MutationResult } from './types';
 import { logActivity } from '@/lib/services/audit_logs';
@@ -71,12 +71,19 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
             const finalCongId = preCreatedData?.congregationId || null;
             const finalPermissions = preCreatedData?.permissions || null;
 
+            // Circuito do membro vem da congregação; sem vínculo, mantém o do pré-cadastro
+            const finalCircuitCode = finalCongId
+                ? (await getDoc(doc(db, 'congregations', finalCongId))).data()?.circuitCode || null
+                : preCreatedData?.circuitCode || null;
+
             console.log(`[AUTH MUTATION] Criando/vinculando perfil para users/${input.uid}. Admin? ${isMaster}`);
             await setDoc(userRef, {
                 name: finalName,
                 email: userEmail,
                 role: finalRole,
                 congregationId: finalCongId,
+                circuitId: preCreatedData?.circuitId || null,
+                circuitCode: finalCircuitCode,
                 permissions: finalPermissions,
                 updatedAt: serverTimestamp(),
                 createdAt: preCreatedData?.createdAt || serverTimestamp(),
