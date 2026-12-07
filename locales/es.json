@@ -1,5 +1,6 @@
 {
   "common": {
+    "loadMore": "Cargar más",
     "loading": "Cargando...",
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -267,7 +268,13 @@
         "title": "Eliminar Miembro",
         "message": "¿Seguro que deseas eliminar a \"{name}\"? Esta acción no se puede deshacer."
       },
-      "circuitLabel": "Circuito (para SC)",
+      "circuitLabel": "Circuito",
+      "loadError": "No se pudieron cargar los miembros.",
+      "congLoadError": "No se pudieron cargar las congregaciones. Guardar está bloqueado.",
+      "retry": "Reintentar",
+      "partialList": "Mostrando {count} miembros.",
+      "searchingAll": "Buscando entre todos los miembros...",
+      "searchIncomplete": "No se pudo buscar entre todos. El resultado está incompleto; borra la búsqueda e inténtalo de nuevo.",
       "noCircuit": "Sin circuito"
     },
     "orphanedData": {
@@ -757,8 +764,8 @@
       "nameCol": "Nombre",
       "statusCol": "Estado",
       "noDescription": "Sin descripción",
-      "addressSingular": "{count} Dirección",
-      "addressPlural": "{count} Direcciones",
+      "addressSingular": "Dirección",
+      "addressPlural": "Direcciones",
       "openTerritory": "Abrir Territorio",
       "viewHistory": "Ver Historial",
       "editSettings": "Editar Configuración",
@@ -925,7 +932,7 @@
     },
     "visitsHistory": {
       "title": "Historial Reciente",
-      "last4": "Últimas 4",
+      "last4": "Últimas 5",
       "viewAll": "Ver Todo",
       "loadingHistory": "Cargando historial...",
       "empty": "Ninguna visita realizada recientemente.",

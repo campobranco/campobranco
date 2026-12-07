@@ -1,5 +1,6 @@
 {
   "common": {
+    "loadMore": "Load more",
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",
@@ -267,7 +268,13 @@
         "title": "Delete Member",
         "message": "Are you sure you want to remove \"{name}\"? This action cannot be undone."
       },
-      "circuitLabel": "Circuit (for CO)",
+      "circuitLabel": "Circuit",
+      "loadError": "Could not load members.",
+      "congLoadError": "Could not load congregations. Saving is blocked.",
+      "retry": "Try again",
+      "partialList": "Showing {count} members.",
+      "searchingAll": "Searching all members...",
+      "searchIncomplete": "Could not search all members. Results are incomplete; clear the search and try again.",
       "noCircuit": "No circuit"
     },
     "orphanedData": {
@@ -757,8 +764,8 @@
       "nameCol": "Name",
       "statusCol": "Status",
       "noDescription": "No description",
-      "addressSingular": "{count} Address",
-      "addressPlural": "{count} Addresses",
+      "addressSingular": "Address",
+      "addressPlural": "Addresses",
       "openTerritory": "Open Territory",
       "viewHistory": "View History",
       "editSettings": "Edit Settings",
@@ -925,7 +932,7 @@
     },
     "visitsHistory": {
       "title": "Recent History",
-      "last4": "Last 4",
+      "last4": "Last 5",
       "viewAll": "View All",
       "loadingHistory": "Loading history...",
       "empty": "No recent visits recorded.",

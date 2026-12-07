@@ -504,8 +504,13 @@ function AddressListContent() {
                 where('territoryId', '==', territoryId)
             );
 
+            let isInitialAddr = true;
             unsubscribeAddresses = onSnapshot(q, {
                 next: () => {
+                    if (isInitialAddr) {
+                        isInitialAddr = false;
+                        return;
+                    }
                     fetchAddresses();
                 },
                 error: (error) => {
@@ -522,8 +527,13 @@ function AddressListContent() {
                 where('cityId', '==', effectiveCityId)
             );
 
+            let isInitialRef = true;
             unsubscribeRefPoints = onSnapshot(qRef, {
                 next: () => {
+                    if (isInitialRef) {
+                        isInitialRef = false;
+                        return;
+                    }
                     fetchReferencePoints();
                 },
                 error: (error) => {

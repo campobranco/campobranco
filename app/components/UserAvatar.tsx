@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getCachedUserSummary } from '@/lib/utils/userCache';
 
 interface UserAvatarProps {
     userId?: string;
@@ -23,15 +21,10 @@ export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10
         // Optimistic check: maybe we already have the photo URL in a global cache? 
         // For now, simpler to just fetch. Firestore SDK caches reads well.
         const fetchUser = async () => {
-            try {
-                const snap = await getDoc(doc(db, "users", userId));
-                if (isMounted && snap.exists()) {
-                    const data = snap.data();
-                    if (data.photoURL) setPhotoURL(data.photoURL);
-                    if (data.name) setDisplayName(data.name);
-                }
-            } catch (e) {
-                // ignore
+            const data = await getCachedUserSummary(userId);
+            if (isMounted && data) {
+                if (data.photoURL) setPhotoURL(data.photoURL);
+                if (data.name) setDisplayName(data.name);
             }
         };
 

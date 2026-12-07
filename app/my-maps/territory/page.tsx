@@ -244,7 +244,12 @@ function TerritoryListContent() {
                 where('congregationId', '==', congregationId)
             );
 
+            let isInitialSnapshot = true;
             const unsubscribe = onSnapshot(q, () => {
+                if (isInitialSnapshot) {
+                    isInitialSnapshot = false;
+                    return;
+                }
                 fetchTerritories();
             }, (err: any) => {
                 console.error("Territory listener error:", err);
