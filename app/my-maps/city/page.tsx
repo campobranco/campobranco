@@ -105,8 +105,7 @@ function CityListContent() {
     const [coverageStats, setCoverageStats] = useState<Record<string, {
         total: number,
         completedUnique: number,
-        completedVolume: number,
-        statusBreakdown: { contacted: number, notContacted: number, moved: number, doNotVisit: number, totalVisits: number }
+        completedVolume: number
     }>>({});
 
     // Edit State
@@ -237,12 +236,10 @@ function CityListContent() {
 
                 const territories = data.territories || [];
                 const history = data.history || [];
-                const addresses = data.addresses || [];
 
                 // Debug logs
                 console.log('[DEBUG] Territories:', territories.length, territories);
                 console.log('[DEBUG] History:', history.length, history);
-                console.log('[DEBUG] Addresses:', addresses.length, addresses);
 
                 const cityTotals: Record<string, number> = {};
                 const territoryCityMap: Record<string, string> = {};
@@ -283,37 +280,17 @@ function CityListContent() {
                     }
                 });
 
-                const statusByCity: Record<string, { contacted: number, notContacted: number, moved: number, doNotVisit: number, totalVisits: number }> = {};
-
-                addresses.forEach((a: any) => {
-                    const cityId = a.cityId;
-                    const territoryId = a.territoryId;
-                    const cId = cityId || (territoryId ? territoryCityMap[territoryId] : null);
-                    if (!cId) return;
-
-                    if (!statusByCity[cId]) statusByCity[cId] = { contacted: 0, notContacted: 0, moved: 0, doNotVisit: 0, totalVisits: 0 };
-
-                    statusByCity[cId].totalVisits++;
-                    const visitStatus = a.visitStatus;
-                    if (visitStatus === 'contacted') statusByCity[cId].contacted++;
-                    else if (visitStatus === 'notContacted') statusByCity[cId].notContacted++;
-                    else if (visitStatus === 'moved') statusByCity[cId].moved++;
-                    else if (visitStatus === 'doNotVisit') statusByCity[cId].doNotVisit++;
-                });
-
                 const stats: Record<string, {
                     total: number,
                     completedUnique: number,
-                    completedVolume: number,
-                    statusBreakdown: { contacted: number, notContacted: number, moved: number, doNotVisit: number, totalVisits: number }
+                    completedVolume: number
                 }> = {};
 
                 Object.keys(cityTotals).forEach(cityId => {
                     stats[cityId] = {
                         total: cityTotals[cityId],
                         completedUnique: completedUniqueByCity[cityId]?.size || 0,
-                        completedVolume: completedVolumeByCity[cityId] || 0,
-                        statusBreakdown: statusByCity[cityId] || { contacted: 0, notContacted: 0, moved: 0, doNotVisit: 0, totalVisits: 0 }
+                        completedVolume: completedVolumeByCity[cityId] || 0
                     };
                 });
 

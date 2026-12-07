@@ -83,7 +83,7 @@ export default function ActionCenter({
     const items: React.ReactNode[] = [];
 
     // -1. Usuário sem congregação vinculada
-    if (noCongregation) {
+    if (noCongregation && !isCircuitOverseer) {
         items.push(
             <div
                 key="no-congregation"

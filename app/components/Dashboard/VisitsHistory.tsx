@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
 import {
     doc,
     getDoc,
@@ -11,6 +12,9 @@ import {
     where,
     orderBy,
     limit,
+    startAfter,
+    QueryDocumentSnapshot,
+    DocumentData,
     serverTimestamp,
     documentId
 } from "firebase/firestore";
@@ -37,7 +41,7 @@ import DropDownItem from "@/app/components/DropDownItem";
 import ActionSheetModal from "@/app/components/ActionSheetModal";
 import { VisitsHistoryCardSkeleton } from "@/app/components/Skeleton";
 import { useTranslation } from "@/app/context/I18nContext";
-export default function VisitsHistory({ scope = 'all', showViewAll = true }: { scope?: 'mine' | 'all', showViewAll?: boolean }) {
+export default function VisitsHistory({ scope = 'all', showViewAll = true, serviceYear }: { scope?: 'mine' | 'all', showViewAll?: boolean, serviceYear?: number }) {
     const { t } = useTranslation();
     const { user, congregationId, role, isElder, isServant, profileName, loading: authLoading, congregationType } = useAuth();
     const [visits, setVisits] = useState<any[]>([]);
@@ -46,6 +50,9 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
     const [editingId, setEditingId] = useState<string | null>(null);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
+    const lastDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
 
     // Edit Form State
     const [editForm, setEditForm] = useState({
@@ -63,34 +70,65 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
         variant?: 'danger' | 'info';
     }>({ isOpen: false, title: '', message: '', onConfirm: () => { } });
 
-    const fetchVisits = useCallback(async () => {
-        setLoading(true);
+    const fetchVisits = useCallback(async (isLoadMore = false) => {
+        if (isLoadMore) {
+            setLoadingMore(true);
+        } else {
+            setLoading(true);
+            lastDocRef.current = null;
+            setHasMore(false);
+        }
         try {
             const visitsRef = collection(db, 'visits');
-            let q = query(visitsRef, orderBy('visitDate', 'desc'), limit(showViewAll ? 20 : 100));
+            const pageSize = showViewAll ? 5 : 10;
+            const constraints: any[] = [];
 
-            if (role !== 'ADMIN') {
-                if (congregationId) {
-                    q = query(visitsRef, where('congregationId', '==', congregationId), orderBy('visitDate', 'desc'), limit(showViewAll ? 20 : 100));
-                } else {
-                    setVisits([]);
-                    setLoading(false);
-                    return;
-                }
+            if (congregationId) {
+                constraints.push(where('congregationId', '==', congregationId));
+            } else if (role !== 'ADMIN') {
+                setVisits([]);
+                setLoading(false);
+                setLoadingMore(false);
+                return;
             }
 
-            const querySnapshot = await getDocs(q);
-            const rawVisits = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            if (scope === 'mine' && user?.uid) {
+                constraints.push(where('userId', '==', user.uid));
+            } else if (scope === 'all' && role !== 'ADMIN' && !isElder && !isServant && user?.uid) {
+                constraints.push(where('userId', '==', user.uid));
+            }
 
-            // 2. Filter logic (Scope)
-            const filteredVisits = rawVisits.filter((v: any) => {
-                const visitUserId = v.userId;
-                if (scope === 'mine' && visitUserId !== user?.uid) return false;
-                if (scope === 'all' && role !== 'ADMIN' && !isElder && !isServant) {
-                    if (visitUserId !== user?.uid) return false;
-                }
-                return true;
-            });
+            // Na página completa (Ver Tudo), restringe ao Ano de Serviço selecionado (ou atual)
+            if (!showViewAll) {
+                const { start, end } = getServiceYearRange(serviceYear ?? getServiceYear());
+                constraints.push(where('visitDate', '>=', start.toISOString()));
+                constraints.push(where('visitDate', '<=', end.toISOString()));
+            }
+
+            constraints.push(orderBy('visitDate', 'desc'));
+            if (isLoadMore && lastDocRef.current) {
+                constraints.push(startAfter(lastDocRef.current));
+            }
+            constraints.push(limit(pageSize + 1));
+
+            const q = query(visitsRef, ...constraints);
+            const querySnapshot = await getDocs(q);
+            const docs = querySnapshot.docs;
+            const hasNextPage = docs.length > pageSize;
+            const pageDocs = docs.slice(0, pageSize);
+
+            setHasMore(!showViewAll && hasNextPage);
+            lastDocRef.current = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+
+            const myName = (profileName || user?.displayName || '').trim().toLowerCase();
+            const filteredVisits = pageDocs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .filter((v: any) => {
+                    if (scope === 'mine' && myName && v.publisherName) {
+                        return String(v.publisherName).trim().toLowerCase() === myName;
+                    }
+                    return true;
+                });
 
             // 3. Fetch Related Names manually
             const addressIds = Array.from(new Set(filteredVisits.map((v: any) => v.addressId).filter(id => !!id)));
@@ -99,7 +137,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
             const addressMap: Record<string, string> = {};
             const userMap: Record<string, string> = {};
 
-            // Fetch addresses (limite de 30 para 'in' no firestore)
+            // Fetch addresses (limite de 30 para 'in' no firestore, sem filtro extra para não exigir índice composto)
             if (addressIds.length > 0) {
                 const chunkedAddressIds = [];
                 for (let i = 0; i < addressIds.length; i += 30) {
@@ -107,11 +145,9 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                 }
 
                 await Promise.all(chunkedAddressIds.map(async (chunk) => {
-                    // Usamos documentId() para buscar pelos IDs reais dos documentos
                     const qAddr = query(
-                        collection(db, 'addresses'), 
-                        where(documentId(), 'in', chunk),
-                        where('congregationId', '==', congregationId)
+                        collection(db, 'addresses'),
+                        where(documentId(), 'in', chunk)
                     );
                     const addrSnap = await getDocs(qAddr);
                     addrSnap.forEach(docSnap => addressMap[docSnap.id] = docSnap.data().street);
@@ -131,7 +167,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                 try {
                     await Promise.all(chunkedUserIds.map(async (chunk) => {
                         const qUser = query(
-                            collection(db, 'users'), 
+                            collection(db, 'users'),
                             where(documentId(), 'in', chunk)
                         );
                         const userSnap = await getDocs(qUser);
@@ -162,8 +198,8 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                 };
             });
 
-            if (showViewAll) {
-                setVisits(mergedVisits.slice(0, 4));
+            if (isLoadMore) {
+                setVisits(prev => [...prev, ...mergedVisits]);
             } else {
                 setVisits(mergedVisits);
             }
@@ -173,8 +209,9 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
             setHasError(true);
         } finally {
             setLoading(false);
+            setLoadingMore(false);
         }
-    }, [congregationId, isElder, isServant, role, user?.uid, profileName, scope, showViewAll]);
+    }, [congregationId, isElder, isServant, role, user?.uid, user?.displayName, profileName, scope, showViewAll, serviceYear, t]);
 
     // Timeout for safety
     useEffect(() => {
@@ -305,7 +342,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
     const getStatusLabel = (status: string) => {
         const isTraditional = congregationType === 'TRADITIONAL';
         switch (status) {
-            case 'contacted': return { label: isTraditional ? t('dashboard.visitsHistory.statusCompleted') : t('dashboard.visitsHistory.statusContacted'), color: 'bg-green-50 text-green-700 border border-green-500 dark:bg-green-900/20 dark:border-green-600 dark:text-green-400' };
+            case 'contacted': return { label: t('dashboard.visitsHistory.statusContacted'), color: 'bg-green-50 text-green-700 border border-green-500 dark:bg-green-900/20 dark:border-green-600 dark:text-green-400' };
             case 'notContacted': return { label: t('dashboard.visitsHistory.statusNotContactedShort'), color: 'bg-orange-50 text-orange-600 border border-orange-500 dark:bg-orange-900/20 dark:border-orange-600 dark:text-orange-400' };
             case 'moved': return { label: t('dashboard.visitsHistory.statusMoved'), color: 'bg-blue-50 text-blue-600 border border-blue-500 dark:bg-blue-900/20 dark:border-blue-600 dark:text-blue-400' };
             case 'doNotVisit': return { label: t('dashboard.visitsHistory.statusDoNotVisit'), color: 'bg-red-50 text-red-600 border border-red-500 dark:bg-red-900/20 dark:border-red-600 dark:text-red-400' };
@@ -515,6 +552,20 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true }: { s
                             )}
                         </div>
                     ))}
+                </div>
+            )}
+
+            {/* Botão de paginação (Carregar mais 10) na página completa */}
+            {!showViewAll && hasMore && (
+                <div className="pt-3 flex justify-center">
+                    <button
+                        type="button"
+                        onClick={() => fetchVisits(true)}
+                        disabled={loadingMore}
+                        className="px-5 py-2 rounded-full bg-surface border border-surface-border text-xs font-bold text-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
+                    >
+                        {loadingMore ? t('common.loading') : t('common.loadMore')}
+                    </button>
                 </div>
             )}
 

@@ -5,8 +5,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { getCachedUserSummary } from '@/lib/utils/userCache';
 
 interface AssignedUserBadgeProps {
     userId: string;
@@ -25,19 +24,9 @@ export default function AssignedUserBadge({ userId, fallbackName }: AssignedUser
         let isMounted = true;
 
         const fetchName = async () => {
-            try {
-                // Busca o documento do usuário no Firestore
-                const userRef = doc(db, 'users', userId);
-                const userDoc = await getDoc(userRef);
-
-                if (isMounted && userDoc.exists()) {
-                    const data = userDoc.data();
-                    if (data.name) {
-                        setDisplayName(data.name.split(' ')[0].toUpperCase());
-                    }
-                }
-            } catch (e) {
-                console.warn("[Badge] Error fetching name from Firestore:", e);
+            const data = await getCachedUserSummary(userId);
+            if (isMounted && data?.name) {
+                setDisplayName(data.name.split(' ')[0].toUpperCase());
             }
         };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { formatExpirationTime } from "@/lib/utils/formatters";
 import { deleteSharedListMutation as deleteSharedList } from "@/lib/contracts/mutations/territoryMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
@@ -17,9 +17,18 @@ import {
     updateDoc,
     limit,
     orderBy,
+    startAfter,
+    Timestamp,
+    QueryDocumentSnapshot,
+    QueryConstraint,
+    DocumentData,
     serverTimestamp,
     writeBatch,
 } from "firebase/firestore";
+import { expandSharedListCards, TerritorySummary } from "@/lib/utils/cardDisplay";
+import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
+import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
+import { useTranslation } from "@/app/context/I18nContext";
 import { db } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { getAppBaseUrl } from "@/lib/config";
@@ -50,7 +59,16 @@ import { toast } from 'sonner';
 import DropDownItem from "@/app/components/DropDownItem";
 import ActionSheetModal from "@/app/components/ActionSheetModal";
 
+const HISTORY_PAGE_SIZE = 10;
+const ADMIN_ACTIVE_LIMIT = 100;
+
+const isClosedList = (list: any) => list.status === 'completed' || list.status === 'archived';
+
+const getCreatedMs = (list: any) =>
+    list.createdAt?.toDate ? list.createdAt.toDate().getTime() : new Date(list.createdAt || 0).getTime();
+
 function CardsContent() {
+    const { t } = useTranslation();
     const searchParams = useSearchParams();
     const router = useRouter();
     const scope = (searchParams.get('scope') as 'mine' | 'managed') || 'mine';
@@ -58,6 +76,14 @@ function CardsContent() {
     const { user, role, isElder, isServant, congregationId, profileName, isAdminRoleGlobal, loading: authLoading } = useAuth();
     const [lists, setLists] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [territoriesMap, setTerritoriesMap] = useState<Map<string, TerritorySummary>>(new Map());
+    const currentServiceYear = getServiceYear();
+    const [selectedServiceYear, setSelectedServiceYear] = useState<number>(currentServiceYear);
+    const serviceYearOptions = Array.from({ length: 4 }, (_, idx) => currentServiceYear - idx);
+    const requestIdRef = useRef(0);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [confirmModal, setConfirmModal] = useState<{
         title: string;
@@ -77,86 +103,124 @@ function CardsContent() {
         return () => window.removeEventListener('click', handleClickOutside);
     }, [openMenuId]);
 
+    // Restrição de quem enxerga o quê. Retorna null quando o usuário não tem o que listar.
+    const getOwnerConstraints = useCallback((): QueryConstraint[] | null => {
+        if (!user) return null;
+        const canManage = isElder || isServant || isAdminRoleGlobal;
+        if (scope === 'mine' || (scope === 'managed' && !canManage)) {
+            return [where("assignedTo", "==", user.uid)];
+        }
+        if (scope !== 'managed') return null;
+        if (congregationId) return [where("congregationId", "==", congregationId)];
+        return role === 'ADMIN' ? [] : null;
+    }, [user, scope, role, isElder, isServant, congregationId, isAdminRoleGlobal]);
+
+    const toCards = useCallback((docs: QueryDocumentSnapshot<DocumentData>[]) => docs.map(d => {
+        const item = d.data() as any;
+        return {
+            ...item,
+            id: d.id,
+            responsibleName: scope === 'mine' ? 'Você' : (item.assignedName || (item.assignedTo ? 'Usuário' : 'Não atribuído'))
+        };
+    }), [scope]);
+
+    // Histórico (concluídos/arquivados) paginado dentro do Ano de Serviço selecionado
+    const fetchHistoryPage = useCallback(async (owner: QueryConstraint[], cursor: QueryDocumentSnapshot<DocumentData> | null) => {
+        const { start, end } = getServiceYearRange(selectedServiceYear);
+        const constraints: QueryConstraint[] = [
+            ...owner,
+            where("status", "in", ["completed", "archived"]),
+            where("createdAt", ">=", Timestamp.fromDate(start)),
+            where("createdAt", "<=", Timestamp.fromDate(end)),
+            orderBy("createdAt", "desc"),
+        ];
+        if (cursor) constraints.push(startAfter(cursor));
+        constraints.push(limit(HISTORY_PAGE_SIZE + 1));
+
+        const snap = await getDocs(query(collection(db, "shared_lists"), ...constraints));
+        const pageDocs = snap.docs.slice(0, HISTORY_PAGE_SIZE);
+        return {
+            items: toCards(pageDocs),
+            cursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+            hasMore: snap.docs.length > HISTORY_PAGE_SIZE,
+        };
+    }, [selectedServiceYear, toCards]);
+
     const fetchLists = useCallback(async () => {
         if (!user) return;
+        const requestId = ++requestIdRef.current;
         setLoading(true);
+        setLoadingMore(false);
+        setHasMore(false);
+        setLastDoc(null);
 
         try {
-            const listsRef = collection(db, "shared_lists");
-            let q;
-
-            // SCOPE: MINE
-            if (scope === 'mine') {
-                q = query(listsRef, where("assignedTo", "==", user.uid));
-            }
-            // SCOPE: MANAGED (Sent/All)
-            else if (scope === 'managed') {
-                if (role !== 'ADMIN' && congregationId) {
-                    q = query(listsRef, where("congregationId", "==", congregationId));
-                } else if (role !== 'ADMIN') {
-                    setLists([]);
-                    setLoading(false);
-                    return;
-                } else {
-                    // Admin sees all, limited for safety
-                    q = query(listsRef, limit(100));
-                }
-            } else {
+            const owner = getOwnerConstraints();
+            if (!owner) {
                 setLists([]);
-                setLoading(false);
                 return;
             }
 
-            const querySnapshot = await getDocs(q);
-            const data = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            // Cartões ativos aparecem sempre, independentemente do ano em que foram criados
+            const activeConstraints: QueryConstraint[] = [...owner, where("status", "==", "active")];
+            if (owner.length === 0) activeConstraints.push(limit(ADMIN_ACTIVE_LIMIT));
 
-            let rawLists: any[] = (data || []).map((item: any) => ({
-                ...item,
-                assignedTo: item.assignedTo,
-                assignedName: item.assignedName,
-                congregationId: item.congregationId,
-                createdAt: item.createdAt,
-                expiresAt: item.expiresAt,
-                responsibleName: scope === 'mine' ? 'Você' : (item.assignedName || (item.assignedTo ? 'Usuário' : 'Não atribuído'))
-            }));
+            const [activeSnap, history] = await Promise.all([
+                getDocs(query(collection(db, "shared_lists"), ...activeConstraints)),
+                scope === 'managed' ? fetchHistoryPage(owner, null) : Promise.resolve(null),
+            ]);
 
-            // Filter for Publisher in Managed View
-            if (scope === 'managed' && !isElder && !isServant && !isAdminRoleGlobal) {
-                const userName = profileName || user?.displayName || user?.email?.split('@')[0];
-                rawLists = rawLists.filter(l => l.assignedName === userName || l.assignedTo === user.uid);
-            }
+            const active = toCards(activeSnap.docs).sort((a, b) => getCreatedMs(b) - getCreatedMs(a));
+            const allLists = [...active, ...(history?.items ?? [])];
+            const territories = await fetchTerritorySummaries(allLists);
+            if (requestId !== requestIdRef.current) return;
 
-            // Only show active ones for 'mine'
-            if (scope === 'mine') {
-                rawLists = rawLists.filter(l => l.status !== 'completed' && l.status !== 'archived');
-            }
-
-            // Sort
-            rawLists.sort((a, b) => {
-                const isAActive = a.status !== 'completed' && a.status !== 'archived';
-                const isBActive = b.status !== 'completed' && b.status !== 'archived';
-                if (isAActive && !isBActive) return -1;
-                if (!isAActive && isBActive) return 1;
-
-                const dateA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
-                const dateB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
-                return dateB - dateA;
-            });
-
-            setLists(rawLists);
-
+            setTerritoriesMap(territories);
+            setLists(allLists);
+            setLastDoc(history?.cursor ?? null);
+            setHasMore(history?.hasMore ?? false);
         } catch (e) {
             console.error("Error fetching lists:", e);
+            if (requestId === requestIdRef.current) {
+                setLists([]);
+                toast.error("Erro ao carregar cartões.");
+            }
         } finally {
-            setLoading(false);
+            if (requestId === requestIdRef.current) setLoading(false);
         }
-    }, [user, scope, role, isElder, isServant, congregationId, profileName, isAdminRoleGlobal]);
+    }, [user, scope, getOwnerConstraints, fetchHistoryPage, toCards]);
+
+    const loadMore = async () => {
+        const owner = getOwnerConstraints();
+        if (!owner || !lastDoc || loadingMore) return;
+        const requestId = requestIdRef.current;
+        setLoadingMore(true);
+        try {
+            const history = await fetchHistoryPage(owner, lastDoc);
+            const territories = await fetchTerritorySummaries(history.items);
+            if (requestId !== requestIdRef.current) return;
+
+            setTerritoriesMap(prev => new Map([...Array.from(prev), ...Array.from(territories)]));
+            setLists(prev => [...prev, ...history.items]);
+            setLastDoc(history.cursor);
+            setHasMore(history.hasMore);
+        } catch (e) {
+            console.error("Error loading more lists:", e);
+            toast.error("Erro ao carregar mais cartões.");
+        } finally {
+            if (requestId === requestIdRef.current) setLoadingMore(false);
+        }
+    };
 
     useEffect(() => {
         if (!authLoading && user) {
+            setSelectedIds([]);
             fetchLists();
         }
     }, [authLoading, user, fetchLists]);
+
+    // Um card por mapa incluso; seleção e ações continuam valendo para o link (list.id)
+    const cards = expandSharedListCards<any>(lists, territoriesMap);
 
 
     // Handlers
@@ -417,6 +481,22 @@ function CardsContent() {
                     </p>
                 </div>
 
+                {scope === 'managed' && (
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Histórico por ano de serviço</span>
+                        <select
+                            aria-label="Ano de Serviço"
+                            value={selectedServiceYear}
+                            onChange={(e) => setSelectedServiceYear(Number(e.target.value))}
+                            className="shrink-0 rounded-xl border border-surface-border bg-surface px-3 py-1.5 text-xs font-bold text-main focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                            {serviceYearOptions.map((year) => (
+                                <option key={year} value={year}>Ano {year}</option>
+                            ))}
+                        </select>
+                    </div>
+                )}
+
                 {loading ? (
                     <div className="space-y-3" role="status" aria-busy="true">
                         <span className="sr-only">Carregando...</span>
@@ -427,15 +507,15 @@ function CardsContent() {
                             </div>
                         ))}
                     </div>
-                ) : lists.length === 0 ? (
+                ) : cards.length === 0 ? (
                     <div className="text-center py-12 opacity-50 bg-surface rounded-lg border border-dashed border-surface-border">
                         <p className="text-sm text-muted">Nenhum cartão encontrado.</p>
                     </div>
                 ) : (
                     <div className="space-y-3">
-                        {lists.map((list) => (
+                        {cards.map((list) => (
                             <div
-                                key={list.id}
+                                key={list.cardKey}
                                 onClick={() => isSelectionMode && toggleIdSelection(list.id)}
                                 className={`p-4 rounded-lg bg-surface border ${selectedIds.includes(list.id) ? 'border-primary border-2 shadow-md' : 'border-surface-border'} hover:border-blue-200 dark:hover:border-blue-800 transition-all group relative shadow-sm ${isSelectionMode ? 'cursor-pointer active:scale-[0.98]' : ''}`}
                             >
@@ -450,7 +530,7 @@ function CardsContent() {
                                 <div className="flex items-start justify-between mb-2">
                                     <div className="min-w-0">
                                         <h4 className="font-bold text-main text-sm truncate">
-                                            {list.context?.territoryName ? `${list.context.territoryName} - ${list.context.featuredDetails || 'Mapa'}` : (list.title || "Cartão de Território")}
+                                            {list.displayTitle || (list.context?.territoryName ? `${list.context.territoryName} - ${list.context.featuredDetails || 'Mapa'}` : (list.title || "Cartão de Território"))}
                                         </h4>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <User className="w-3 h-3 text-muted" />
@@ -458,7 +538,7 @@ function CardsContent() {
                                         </div>
                                     </div>
                                     <div className="shrink-0 pt-1 flex items-center gap-2">
-                                        {list.status === 'completed' ? (
+                                        {isClosedList(list) ? (
                                             <span className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-[9px] font-black px-2 py-0.5 rounded-lg uppercase tracking-wider">Concluído</span>
                                         ) : (
                                             <span className="bg-primary-light dark:bg-blue-900/30 text-primary-dark dark:text-blue-400 text-[9px] font-black px-2 py-0.5 rounded-lg uppercase tracking-wider">Ativo</span>
@@ -472,12 +552,12 @@ function CardsContent() {
                                             <Calendar className="w-3 h-3 text-muted" />
                                             <span className="text-[10px] text-muted font-medium">Início: {formatDate(list.createdAt)}</span>
                                         </div>
-                                        {list.status === 'completed' ? (
+                                        {isClosedList(list) ? (
                                             <div className="flex items-center gap-1">
                                                 <CheckCircle2 className="w-3 h-3 text-green-500" />
-                                                <span className="text-[10px] text-muted font-medium">Fim: {formatDate(list.updatedAt || list.createdAt)}</span>
+                                                <span className="text-[10px] text-muted font-medium">Fim: {formatDate(list.returnedAt || list.updatedAt || list.createdAt)}</span>
                                             </div>
-                                        ) : list.status !== 'completed' && list.expiresAt && formatExpirationTime(list.expiresAt) && (
+                                        ) : list.expiresAt && formatExpirationTime(list.expiresAt) && (
                                             <div className="flex items-center gap-1">
                                                 <Clock className="w-3 h-3 text-orange-400" />
                                                 <span className={`text-[10px] font-bold ${(list.expiresAt && (list.expiresAt.seconds * 1000 - Date.now()) < 5 * 24 * 60 * 60 * 1000)
@@ -495,7 +575,7 @@ function CardsContent() {
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    setOpenMenuId(openMenuId === list.id ? null : list.id);
+                                                    setOpenMenuId(openMenuId === list.cardKey ? null : list.cardKey);
                                                 }}
                                                 className="p-1.5 text-muted hover:text-main hover:bg-surface rounded-lg transition-all shadow-sm"
                                             >
@@ -504,32 +584,36 @@ function CardsContent() {
                                         )}
 
                                         <ActionSheetModal
-                                            isOpen={openMenuId === list.id}
+                                            isOpen={openMenuId === list.cardKey}
                                             onClose={() => setOpenMenuId(null)}
-                                            title={list.title || list.territoryName || 'Cartão'}
+                                            title={list.displayTitle}
                                         >
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={ExternalLink}
-                                                label="Abrir Link"
-                                                variant="primary"
-                                                onClick={() => { handleOpenLink(list.id); setOpenMenuId(null); }}
-                                            />
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Copy}
-                                                label="Copiar Link"
-                                                variant="neutral"
-                                                onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
-                                            />
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Share2}
-                                                label="Enviar Link"
-                                                variant="neutral"
-                                                onClick={() => { handleShareLink(list.id, list.title); setOpenMenuId(null); }}
-                                            />
-                                            {(isElder || isServant || role === 'ADMIN') && (
+                                            {list.status !== 'archived' && (
+                                                <>
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={ExternalLink}
+                                                        label="Abrir Link"
+                                                        variant="primary"
+                                                        onClick={() => { handleOpenLink(list.id); setOpenMenuId(null); }}
+                                                    />
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={Copy}
+                                                        label="Copiar Link"
+                                                        variant="neutral"
+                                                        onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
+                                                    />
+                                                    <DropDownItem
+                                                        size="lg"
+                                                        icon={Share2}
+                                                        label="Enviar Link"
+                                                        variant="neutral"
+                                                        onClick={() => { handleShareLink(list.id, list.title); setOpenMenuId(null); }}
+                                                    />
+                                                </>
+                                            )}
+                                            {list.status !== 'archived' && (isElder || isServant || role === 'ADMIN') && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={UserMinus}
@@ -566,6 +650,19 @@ function CardsContent() {
                                 </div>
                             </div>
                         ))}
+                    </div>
+                )}
+
+                {!loading && hasMore && (
+                    <div className="pt-4 flex justify-center">
+                        <button
+                            type="button"
+                            onClick={loadMore}
+                            disabled={loadingMore}
+                            className="px-5 py-2 rounded-full bg-surface border border-surface-border text-xs font-bold text-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
+                        >
+                            {loadingMore ? t('common.loading') : t('common.loadMore')}
+                        </button>
                     </div>
                 )}
             </main>

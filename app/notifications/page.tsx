@@ -207,11 +207,6 @@ export default function NotificationsPage() {
                         return a.lastVisit.getTime() - b.lastVisit.getTime();
                     });
                     setIdleTerritories(idleList);
-
-                    const coverageVal = (workedMapIds.size / mapsCount) * 100;
-                    if (coverageVal >= 100) {
-                        setCityCompletion({ cityName: t('notifications.completeTerritory'), percentage: 100 });
-                    }
                 }
 
                 // 2. Fetch Do Not Visit addresses for congregation

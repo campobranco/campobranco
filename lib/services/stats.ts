@@ -67,23 +67,16 @@ export async function getCityStats(congregationId: string, cityId?: string, star
             where('status', '==', 'completed')
         );
 
-        // 3. Define Addresses query
-        const addressesQuery = query(
-            collection(db, 'addresses'),
-            where('congregationId', '==', congregationId)
-        );
-
-        // 4. Fetch all datasets in parallel to optimize latency
-        const [territoriesSnapshot, assignmentsSnapshot, addressesSnapshot] = await Promise.all([
+        // 3. Fetch territories & completed assignments in parallel
+        const [territoriesSnapshot, assignmentsSnapshot] = await Promise.all([
             getDocs(territoriesQuery),
-            getDocs(assignmentsQuery),
-            getDocs(addressesQuery)
+            getDocs(assignmentsQuery)
         ]);
 
         const territories = territoriesSnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
-        }));
+        })) as any[];
 
         let history = assignmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
 
@@ -100,29 +93,10 @@ export async function getCityStats(congregationId: string, cityId?: string, star
             });
         }
 
-        // 3. Process Addresses
-        let addresses = addressesSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        }));
-
-        if (startDate || endDate) {
-            addresses = addresses.filter((item: any) => {
-                const dateRaw = item.lastVisitedAt;
-                if (!dateRaw) return false;
-                const date = dateRaw.toDate ? dateRaw.toDate() : new Date(dateRaw);
-                if (isNaN(date.getTime())) return false;
-                if (startDate && date < startDate) return false;
-                if (endDate && date > endDate) return false;
-                return true;
-            });
-        }
-
             const result = {
                 success: true,
                 territories,
-                history,
-                addresses
+                history
             };
             cityStatsCache.set(cacheKey, {
                 expiresAt: Date.now() + CITY_STATS_CACHE_TTL_MS,

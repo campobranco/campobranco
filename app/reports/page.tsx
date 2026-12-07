@@ -52,7 +52,7 @@ export default function ReportsPage() {
     const { user, role, isElder, isServant, isAdminRoleGlobal, isCircuitOverseer, circuitId: userCircuitId, congregationId: userCongregationId, loading: authLoading, canViewReports, canViewS13 } = useAuth();
     const [loading, setLoading] = useState(true);
     const [selectedCongregationId, setSelectedCongregationId] = useState<string | null>(null);
-    const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string; circuitCode?: string }[]>([]);
+    const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string; circuitCode?: string; code?: string }[]>([]);
     const [congSearch, setCongSearch] = useState('');
     const [showCongDropdown, setShowCongDropdown] = useState(false);
 
@@ -73,7 +73,8 @@ export default function ReportsPage() {
                         id: c.id,
                         name: c.name || c.id,
                         startDate: c.startDate || '2024-09-01',
-                        circuitCode: c.circuitCode || c.circuitId || ''
+                        circuitCode: c.circuitCode || c.circuitId || '',
+                        code: c.code ? String(c.code) : ''
                     }))
                     .sort((a, b) => a.name.localeCompare(b.name));
                 setCircuitCongregations(list);
@@ -121,7 +122,7 @@ export default function ReportsPage() {
     const [closureModalMode, setClosureModalMode] = useState<'close' | 'reopen' | null>(null);
     const [reloadTrigger, setReloadTrigger] = useState(0);
     const [minServiceYear, setMinServiceYear] = useState<number | null>(null);
-    const canCloseServiceYear = isAdminRoleGlobal || isElder || isServant || role === 'SUPERINTENDENTE_CIRCUITO';
+    const canCloseServiceYear = isAdminRoleGlobal || ((isElder || isServant) && !(isCircuitOverseer && !userCongregationId));
 
     // Stats State
     const [kpis, setKpis] = useState({
@@ -154,7 +155,7 @@ export default function ReportsPage() {
 
     useEffect(() => {
         const targetCongId = selectedCongregationId || userCongregationId;
-        if (!targetCongId || !canViewReports) {
+        if (!targetCongId || targetCongId === 'ALL' || !canViewReports) {
             setLoading(false);
             return;
         }
@@ -744,11 +745,7 @@ export default function ReportsPage() {
                             <input
                                 type="text"
                                 value={showCongDropdown ? congSearch : (
-                                    (selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
-                                        ? (isAdminRoleGlobal
-                                            ? `Todas as congregações (${circuitCongregations.length})`
-                                            : `Todas as congregações do circuito (${circuitCongregations.length})`)
-                                        : (circuitCongregations.find(c => c.id === (selectedCongregationId || userCongregationId))?.name || '')
+                                    circuitCongregations.find(c => c.id === (selectedCongregationId || userCongregationId))?.name || ''
                                 )}
                                 onChange={(e) => {
                                     setCongSearch(e.target.value);
@@ -758,42 +755,37 @@ export default function ReportsPage() {
                                     setCongSearch('');
                                     setShowCongDropdown(true);
                                 }}
-                                placeholder="Buscar congregação..."
+                                placeholder="Selecione uma congregação..."
                                 className="w-full bg-background border border-surface-border rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-main outline-none focus:ring-2 focus:ring-primary/20"
                             />
                             {(selectedCongregationId && selectedCongregationId !== 'ALL') && (
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setSelectedCongregationId('ALL');
+                                        setSelectedCongregationId('');
                                         setCongSearch('');
                                         setShowCongDropdown(false);
                                     }}
                                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-main p-0.5"
-                                    aria-label="Todas as congregações"
+                                    aria-label="Limpar congregação selecionada"
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
                             )}
-                            {showCongDropdown && (
+                            {showCongDropdown && congSearch.trim().length >= 3 && (
                                 <>
                                     <div className="fixed inset-0 z-10" onClick={() => setShowCongDropdown(false)} />
                                     <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedCongregationId('ALL');
-                                                setCongSearch('');
-                                                setShowCongDropdown(false);
-                                            }}
-                                            className={`w-full text-left px-3 py-2.5 text-xs font-bold border-b border-surface-border hover:bg-background transition-colors ${(selectedCongregationId || userCongregationId || 'ALL') === 'ALL' ? 'text-primary' : 'text-main'}`}
-                                        >
-                                            {isAdminRoleGlobal
-                                                ? `Todas as congregações (${circuitCongregations.length})`
-                                                : `Todas as congregações do circuito (${circuitCongregations.length})`}
-                                        </button>
                                         {circuitCongregations
-                                            .filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()) || (c.circuitCode || '').toLowerCase().includes(congSearch.trim().toLowerCase()))
+                                            .filter(c => {
+                                                const term = congSearch.trim().toLowerCase();
+                                                if (!term) return true;
+                                                return (
+                                                    c.name.toLowerCase().includes(term) ||
+                                                    (c.circuitCode || '').toLowerCase().includes(term) ||
+                                                    String((c as any).code || '').toLowerCase().includes(term)
+                                                );
+                                            })
                                             .map(c => (
                                                 <button
                                                     key={c.id}
@@ -808,7 +800,10 @@ export default function ReportsPage() {
                                                     {c.name}{isAdminRoleGlobal && c.circuitCode ? ` • ${c.circuitCode}` : ''}
                                                 </button>
                                             ))}
-                                        {circuitCongregations.filter(c => c.name.toLowerCase().includes(congSearch.trim().toLowerCase()) || (c.circuitCode || '').toLowerCase().includes(congSearch.trim().toLowerCase())).length === 0 && (
+                                        {circuitCongregations.filter(c => {
+                                            const term = congSearch.trim().toLowerCase();
+                                            return c.name.toLowerCase().includes(term) || (c.circuitCode || '').toLowerCase().includes(term) || String((c as any).code || '').toLowerCase().includes(term);
+                                        }).length === 0 && (
                                             <p className="px-3 py-3 text-xs text-muted text-center">Nenhuma congregação encontrada.</p>
                                         )}
                                     </div>
@@ -817,6 +812,13 @@ export default function ReportsPage() {
                         </div>
                     </div>
                 )}
+                {(!(selectedCongregationId || userCongregationId) || (selectedCongregationId || userCongregationId) === 'ALL') ? (
+                    <div className="bg-surface border border-surface-border rounded-xl p-8 text-center">
+                        <p className="text-sm font-bold text-main">Selecione uma congregação</p>
+                        <p className="text-xs text-muted mt-1">Escolha uma congregação acima para visualizar os relatórios.</p>
+                    </div>
+                ) : (
+                <>
                 {!loading && (selectedCongregationId || userCongregationId || 'ALL') !== 'ALL' && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
                     <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface border-surface-border">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1137,6 +1139,8 @@ export default function ReportsPage() {
                             </div>
                         )}
                     </>
+                )}
+                </>
                 )}
             </main>
             {closureModalMode && (

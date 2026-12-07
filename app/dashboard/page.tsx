@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback, useRef } from "react";
 // eslint-disable-next-line no-restricted-imports
 import { returnExpiredTerritoryAssignments, purgeExpiredSharedListSnapshots, deleteSharedList } from "@/lib/services/shared_lists";
 import { formatExpirationTime } from "@/lib/utils/formatters";
+import { expandSharedListCards } from "@/lib/utils/cardDisplay";
+import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
 import { useAuth } from "@/app/context/AuthContext";
 import {
     doc,
@@ -14,6 +16,9 @@ import {
     or,
     and,
     limit,
+    getCountFromServer,
+    getAggregateFromServer,
+    sum,
     serverTimestamp,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -43,8 +48,8 @@ import {
     History as HistoryIcon,
     CheckCircle as CheckCircleIcon,
     Building2,
-    ArrowRight,
-    Database
+    Search,
+    X
 } from "lucide-react";
 import { toast } from 'sonner';
 import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
@@ -105,7 +110,12 @@ export default function DashboardPage() {
         variant: 'danger' | 'warning';
     } | null>(null);
 
-    const totalNotifications = pendingMapsCount + expiringMaps.length + activeWitnessingPoints.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0) + (cityCompletion && cityCompletion.percentage === 100 ? 1 : 0) + (!congregationId ? 1 : 0);
+    const [scCongregations, setScCongregations] = useState<{ id: string; name: string; code?: string }[]>([]);
+    const [scCongSearch, setScCongSearch] = useState('');
+    const [showScCongDropdown, setShowScCongDropdown] = useState(false);
+    const [circuitCategory, setCircuitCategory] = useState<string | null>(null);
+
+    const totalNotifications = pendingMapsCount + expiringMaps.length + activeWitnessingPoints.length + ((isElder || isServant || role === 'ADMIN') ? (idleTerritories.length + doNotVisitAddresses.length) : 0);
 
     useEffect(() => {
         if (!loading && !user) {
@@ -169,21 +179,24 @@ export default function DashboardPage() {
                 const userId = user.uid;
                 const q = query(
                     collection(db, 'shared_lists'),
-                    where('assignedTo', '==', userId)
+                    where('assignedTo', '==', userId),
+                    where('status', '==', 'active')
                 );
                 const querySnapshot = await getDocs(q);
                 const lists = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-                const processedLists: any[] = [];
-                lists.forEach((data: any) => {
-                    if (data.status !== 'completed' && data.status !== 'archived') {
-                        processedLists.push({ ...data, responsibleName: t('dashboard.youLabel') });
-                    }
-                });
+                const processedLists: any[] = lists.map((data: any) => ({
+                    ...data,
+                    responsibleName: t('dashboard.youLabel')
+                }));
                 processedLists.sort((a, b) => {
                     const dateA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
                     const dateB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
                     return dateB - dateA;
                 });
+
+                const territoriesMap = await fetchTerritorySummaries(processedLists);
+
+                const expandedAssignments = expandSharedListCards(processedLists, territoriesMap);
                 const expiring = processedLists.filter(l => {
                     const expiresAt = l.expiresAt;
                     if (!expiresAt) return false;
@@ -201,8 +214,8 @@ export default function DashboardPage() {
                     return { id: l.id, title: l.title || "Cartão de Território", daysLeft: diffDays };
                 });
                 setExpiringMaps(expiring);
-                setMyAssignments(processedLists);
-                setPendingMapsCount(processedLists.length);
+                setMyAssignments(expandedAssignments);
+                setPendingMapsCount(expandedAssignments.length);
             } catch (e) {
                 console.error("Error fetching my assignments:", e);
             } finally {
@@ -236,44 +249,30 @@ export default function DashboardPage() {
             const listsRef = collection(db, 'shared_lists');
             let q;
             if (congregationId) {
-                q = query(listsRef, where('congregationId', '==', congregationId));
+                q = query(listsRef, where('congregationId', '==', congregationId), where('status', '==', 'active'));
             }
             else if (role !== 'ADMIN') return;
-            else q = query(listsRef, limit(100));
-
-            const usersMap: Record<string, string> = {};
-            if (user?.uid) usersMap[user.uid] = profileName || t('dashboard.youLabel');
-            if (isElder || isServant || role === 'ADMIN') {
-                const usersRef = collection(db, 'users');
-                const uQ = congregationId ? query(usersRef, where('congregationId', '==', congregationId)) : query(usersRef, limit(500));
-                const usersSnap = await getDocs(uQ);
-                usersSnap.forEach(doc => { usersMap[doc.id] = doc.data().name || ""; });
-            }
+            else q = query(listsRef, where('status', '==', 'active'), limit(50));
 
             const querySnapshot = await getDocs(q);
             const lists = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            const processedLists = (lists as any[]).map(data => {
-                const assignedTo = data.assignedTo;
-                const assignedName = data.assignedName;
-                return {
-                    ...data,
-                    responsibleName: (assignedTo && usersMap[assignedTo]) ? usersMap[assignedTo] : (assignedName || t('dashboard.unassigned'))
-                };
-            });
+            const processedLists = (lists as any[]).map(data => ({
+                ...data,
+                responsibleName: data.assignedName || (data.assignedTo === user?.uid ? (profileName || t('dashboard.youLabel')) : t('dashboard.unassigned'))
+            }));
 
             let filteredLists = [...processedLists];
             if (!isElder && !isServant && role !== 'ADMIN') filteredLists = processedLists.filter(l => l.assignedTo === user?.uid);
 
             filteredLists.sort((a, b) => {
-                const isAActive = a.status !== 'completed' && a.status !== 'archived';
-                const isBActive = b.status !== 'completed' && b.status !== 'archived';
-                if (isAActive && !isBActive) return -1;
-                if (!isAActive && isBActive) return 1;
                 const dA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
                 const dB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
                 return dB - dA;
             });
-            setSharedHistory(filteredLists);
+
+            const territoriesMap = await fetchTerritorySummaries(filteredLists);
+
+            setSharedHistory(expandSharedListCards(filteredLists, territoriesMap));
         } catch (err) {
             console.error("Error fetching shared history:", err);
             setHasError(true);
@@ -291,6 +290,92 @@ export default function DashboardPage() {
             setStatsLoading(true);
             try {
                 const targetCong = congregationId;
+
+                if (!targetCong && isCircuitOverseer) {
+                    setIdleTerritories([]);
+                    setDoNotVisitAddresses([]);
+                    setActiveWitnessingPoints([]);
+                    if (!circuitId) {
+                        setStats(prev => ({ ...prev, cities: 0, maps: 0, addresses: 0, visits: 0, coverage: 0 }));
+                        return;
+                    }
+                    const [congsSnap, circuitSnap] = await Promise.all([
+                        getDocs(query(collection(db, 'congregations'), where('circuitCode', '==', circuitId))),
+                        getDocs(query(collection(db, 'circuits'), where('code', '==', circuitId), limit(1))),
+                    ]);
+                    const circuitData = circuitSnap.docs[0]?.data() as any;
+                    const circuitCat = circuitData?.category || null;
+                    setCircuitCategory(circuitCat);
+                    const congIds = congsSnap.docs.map(d => d.id);
+                    const hasNonTraditional = circuitCat === 'SIGN_LANGUAGE' || circuitCat === 'FOREIGN_LANGUAGE';
+                    if (congIds.length === 0) {
+                        setStats(prev => ({ ...prev, cities: 0, maps: 0, addresses: 0, visits: 0, residents: 0, coverage: 0 }));
+                        return;
+                    }
+
+                    let citiesCount = 0;
+                    let territoriesCount = 0;
+                    let addressesCount = 0;
+                    let visitsCount = 0;
+                    let residentsCount = 0;
+                    const coveredTerritoryIds = new Set<string>();
+                    const { start: syStart, end: syEnd } = getServiceYearRange(getServiceYear());
+                    const syStartMs = syStart.getTime();
+                    const syEndMs = syEnd.getTime();
+
+                    // Lotes de 15: a consulta de histórico combina `in` de congregações com `in` de 2 status,
+                    // e o Firestore aceita no máximo 30 combinações por consulta.
+                    for (let i = 0; i < congIds.length; i += 15) {
+                        const chunk = congIds.slice(i, i + 15);
+                        const activeAddrQ = query(collection(db, 'addresses'), where('congregationId', 'in', chunk), where('isActive', '==', true));
+                        const [cCount, tCount, aCount, vCount, historySnap, resAgg] = await Promise.all([
+                            getCountFromServer(query(collection(db, 'cities'), where('congregationId', 'in', chunk))),
+                            getCountFromServer(query(collection(db, 'territories'), where('congregationId', 'in', chunk))),
+                            getCountFromServer(activeAddrQ),
+                            getCountFromServer(query(collection(db, 'visits'), where('congregationId', 'in', chunk))),
+                            getDocs(query(collection(db, 'shared_lists'), where('congregationId', 'in', chunk), where('status', 'in', ['completed', 'archived']))),
+                            hasNonTraditional ? getAggregateFromServer(activeAddrQ, { totalResidents: sum('residentsCount') }) : Promise.resolve(null),
+                        ]);
+                        citiesCount += cCount.data().count;
+                        territoriesCount += tCount.data().count;
+                        addressesCount += aCount.data().count;
+                        visitsCount += vCount.data().count;
+                        if (resAgg) {
+                            residentsCount += resAgg.data().totalResidents || 0;
+                        }
+                        historySnap.docs.forEach(d => {
+                            const data = d.data() as any;
+                            const retMs = data.returnedAt?.toDate ? data.returnedAt.toDate().getTime() : (data.returnedAt ? new Date(data.returnedAt).getTime() : 0);
+                            if (retMs >= syStartMs && retMs <= syEndMs) {
+                                if (data.territoryId) coveredTerritoryIds.add(data.territoryId);
+                                if (Array.isArray(data.items)) {
+                                    data.items.forEach((id: string) => id && coveredTerritoryIds.add(id));
+                                }
+                            }
+                        });
+                    }
+
+                    const coveragePct = territoriesCount > 0
+                        ? Math.min(100, Math.round((coveredTerritoryIds.size / territoriesCount) * 100))
+                        : 0;
+
+                    setStats(prev => ({
+                        ...prev,
+                        cities: citiesCount,
+                        maps: territoriesCount,
+                        addresses: addressesCount,
+                        visits: visitsCount,
+                        residents: residentsCount,
+                        coverage: coveragePct,
+                    }));
+                    setScCongregations(
+                        congsSnap.docs.map(d => {
+                            const data = d.data() as any;
+                            return { id: d.id, name: data.name || d.id, code: data.code };
+                        })
+                    );
+                    return;
+                }
                 const pointsRef = collection(db, 'witnessing_points');
                 const qPoints = targetCong ? query(pointsRef, where('congregationId', '==', targetCong)) : query(pointsRef, limit(100));
 
@@ -326,33 +411,14 @@ export default function DashboardPage() {
 
                 const qVisits = targetCong ? query(visitsRef, where('congregationId', '==', targetCong)) : query(visitsRef, limit(300));
                 const qHistory = targetCong ? query(historyRef, where('congregationId', '==', targetCong)) : query(historyRef, limit(100));
-                const qDnvAddresses = targetCong
-                    ? query(addressesRef, where('congregationId', '==', targetCong), where('visitStatus', '==', 'doNotVisit'))
-                    : query(addressesRef, where('visitStatus', '==', 'doNotVisit'), limit(100));
 
-                let circuitCongIds: Set<string> | null = null;
-                if (!targetCong && isCircuitOverseer && circuitId) {
-                    const congsSnap = await getDocs(collection(db, 'congregations'));
-                    circuitCongIds = new Set(
-                        congsSnap.docs
-                            .filter(d => {
-                                const data = d.data() as any;
-                                return (data.circuitCode || data.circuitId || '') === circuitId;
-                            })
-                            .map(d => d.id)
-                    );
-                }
-
-                const [citiesSnap, territoriesSnap, addressesSnap, pointsSnap, visitsSnap, historySnap, dnvSnap] = await Promise.all([
+                const [citiesSnap, territoriesSnap, addressesSnap, pointsSnap, visitsCountSnap, historySnap] = await Promise.all([
                     getDocs(qCities), getDocs(qTerritories), getDocs(qAddresses),
-                    getDocs(qPoints), getDocs(qVisits), getDocs(qHistory), getDocs(qDnvAddresses)
+                    getDocs(qPoints), getCountFromServer(qVisits), getDocs(qHistory)
                 ]);
 
-                const filterByCircuit = (docs: any[]) =>
-                    circuitCongIds ? docs.filter(s => circuitCongIds!.has(s.data()?.congregationId)) : docs;
-
-                const citiesData = filterByCircuit(citiesSnap.docs).map(s => ({ id: s.id, ...s.data() })) as any[];
-                const territoriesData = filterByCircuit(territoriesSnap.docs).map(s => ({ id: s.id, ...s.data() })) as any[];
+                const citiesData = citiesSnap.docs.map(s => ({ id: s.id, ...s.data() })) as any[];
+                const territoriesData = territoriesSnap.docs.map(s => ({ id: s.id, ...s.data() })) as any[];
                 const cityMap: Record<string, string> = {};
                 citiesData.forEach(c => cityMap[c.id] = c.name);
                 const validCityIds = new Set(citiesData.map(c => c.id));
@@ -412,7 +478,8 @@ export default function DashboardPage() {
                     territoryMap[t.id] = { name: t.name || '', description: t.description || '', cityId: t.cityId || '' };
                 });
 
-                const dnvList: DoNotVisitAddress[] = dnvSnap.docs
+                const dnvList: DoNotVisitAddress[] = addressesSnap.docs
+                    .filter(d => (d.data() as any).visitStatus === 'doNotVisit')
                     .map(doc => ({ id: doc.id, ...doc.data() as any }))
                     .filter(addr => addr.isActive !== false)
                     .map(addr => {
@@ -461,10 +528,9 @@ export default function DashboardPage() {
 
                 setStats({
                     congregations: congregationId ? 1 : 0, cities: citiesData.length, maps: validTerritories.length,
-                    visits: visitsSnap.size, addresses: addressesSnap.size, residents: totalResidents, publicWitnessing: pointsSnap.size,
+                    visits: visitsCountSnap.data().count, addresses: addressesSnap.size, residents: totalResidents, publicWitnessing: pointsSnap.size,
                     revisits: 0, pubs: 0, coverage: validTerritories.length > 0 ? Math.floor((coveredCount / validTerritories.length) * 100) : 0
                 });
-                if (coveredCount >= validTerritories.length && validTerritories.length > 0) setCityCompletion({ cityName: "Território Completo", percentage: 100 });
             } catch (e) {
                 console.error("Stats error:", e);
             } finally {
@@ -553,7 +619,7 @@ export default function DashboardPage() {
                         <Icon className="w-5 h-5 text-primary" />
                         <h3 className="font-bold text-main">{title}</h3>
                     </div>
-                    {items.length > limit && (
+                    {(!isMine || items.length > limit) && (
                         <Link href={`/dashboard/cards?scope=${isMine ? 'mine' : 'managed'}`} className="text-[10px] font-extrabold text-primary uppercase bg-primary-light/50 dark:bg-primary-dark/30 px-3 py-1.5 rounded-full">{t('dashboard.viewAll')}</Link>
                     )}
                 </div>
@@ -572,10 +638,10 @@ export default function DashboardPage() {
                         </div>
                     ) : (
                         visibleItems.map((list) => (
-                            <div key={list.id} className="p-4 rounded-lg bg-background border border-surface-border hover:border-primary/30 transition-colors group relative">
+                            <div key={list.cardKey || list.id} className="p-4 rounded-lg bg-background border border-surface-border hover:border-primary/30 transition-colors group relative">
                                 <div className="flex items-start justify-between gap-2 mb-2">
                                     <div className="min-w-0 flex-1">
-                                        <h4 className="font-bold text-main text-sm leading-snug break-words">{list.context?.territoryName || list.title || t('dashboard.territoryCardFallback')}</h4>
+                                        <h4 className="font-bold text-main text-sm leading-snug break-words">{list.displayTitle || list.context?.territoryName || list.title || t('dashboard.territoryCardFallback')}</h4>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <User className="w-3 h-3 text-muted" />
                                             <span className="text-[10px] font-bold text-muted truncate">{list.responsibleName || list.assignedName}</span>
@@ -615,9 +681,9 @@ export default function DashboardPage() {
                                         )}
                                     </div>
                                     <div className="relative">
-                                        <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === list.id ? null : list.id); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
+                                        <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === (list.cardKey || list.id) ? null : (list.cardKey || list.id)); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
                                         <ActionSheetModal
-                                            isOpen={openMenuId === list.id}
+                                            isOpen={openMenuId === (list.cardKey || list.id)}
                                             onClose={() => setOpenMenuId(null)}
                                             title={list.title || list.territoryName || t('dashboard.myCards')}
                                         >
@@ -697,6 +763,21 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-1.5 text-sm font-semibold text-primary mt-0.5">
                             <Building2 className="w-4 h-4 shrink-0" />
                             <span>{congregationName}</span>
+                            {(isCircuitOverseer || role === 'ADMIN') && (
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        if (!user) return;
+                                        await updateDoc(doc(db, 'users', user.uid), { congregationId: null, updatedAt: serverTimestamp() });
+                                        setScCongSearch('');
+                                        setShowScCongDropdown(false);
+                                    }}
+                                    className="ml-1 text-muted hover:text-main p-0.5 rounded-full transition-colors"
+                                    aria-label="Sair da congregação"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
                         </div>
                     ) : role === 'ADMIN' && !congregationId ? (
                         <p className="text-muted text-sm mt-0.5">
@@ -707,31 +788,65 @@ export default function DashboardPage() {
                             {t('dashboard.noCongregationLinked')}
                         </p>
                     )}
-                </div>
 
-                {role === 'ADMIN' && !congregationId && (
-                    <section className="bg-surface border border-surface-border rounded-2xl p-6 space-y-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
-                                <Building2 className="w-6 h-6" />
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-main">{t('dashboard.initialSetupTitle')}</h3>
-                                <p className="text-xs text-muted">{t('dashboard.initialSetupDesc')}</p>
-                            </div>
+                    {((isCircuitOverseer && circuitId) || role === 'ADMIN') && !congregationId && (
+                        <div className="relative mt-2 w-full">
+                            <Search className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                value={scCongSearch}
+                                onChange={async (e) => {
+                                    const val = e.target.value;
+                                    setScCongSearch(val);
+                                    setShowScCongDropdown(true);
+                                    if (val.trim().length >= 3 && scCongregations.length === 0) {
+                                        const qCongs = isCircuitOverseer && circuitId
+                                            ? query(collection(db, 'congregations'), where('circuitCode', '==', circuitId))
+                                            : collection(db, 'congregations');
+                                        const snap = await getDocs(qCongs);
+                                        setScCongregations(
+                                            snap.docs.map(d => {
+                                                const data = d.data() as any;
+                                                return { id: d.id, name: data.name || d.id, code: data.code };
+                                            })
+                                        );
+                                    }
+                                }}
+                                onFocus={() => setShowScCongDropdown(true)}
+                                placeholder="Buscar congregação (nome ou nº)..."
+                                className="w-full bg-surface/70 border border-surface-border rounded-lg pl-8 pr-3 py-1.5 text-xs font-medium text-main placeholder:text-muted outline-none focus:border-primary/40"
+                            />
+                            {showScCongDropdown && scCongSearch.trim().length >= 3 && (
+                                <>
+                                    <div className="fixed inset-0 z-10" onClick={() => setShowScCongDropdown(false)} />
+                                    <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto">
+                                        {scCongregations
+                                            .filter(c => {
+                                                const term = scCongSearch.trim().toLowerCase();
+                                                return c.name.toLowerCase().includes(term) || String(c.code || '').toLowerCase().includes(term);
+                                            })
+                                            .map(c => (
+                                                <button
+                                                    key={c.id}
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        if (!user) return;
+                                                        await updateDoc(doc(db, 'users', user.uid), { congregationId: c.id, updatedAt: serverTimestamp() });
+                                                        setScCongSearch('');
+                                                        setShowScCongDropdown(false);
+                                                    }}
+                                                    className={`w-full text-left px-3 py-2.5 text-xs font-bold hover:bg-background transition-colors flex items-center justify-between ${congregationId === c.id ? 'text-primary bg-primary/5' : 'text-main'}`}
+                                                >
+                                                    <span>{c.name}</span>
+                                                    {c.code && <span className="text-[10px] text-muted font-medium">#{c.code}</span>}
+                                                </button>
+                                            ))}
+                                    </div>
+                                </>
+                            )}
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                            <Link href="/admin/congregations" className="bg-primary text-white p-4 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-primary-dark transition-all shadow-lg shadow-primary/20">
-                                <span>{t('dashboard.selectCongregation')}</span>
-                                <ArrowRight className="w-4 h-4" />
-                            </Link>
-                            <Link href="/orphaned-data" className="bg-surface border border-surface-border p-4 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-background transition-all group">
-                                <span className="text-main">{t('dashboard.manageOrphanedData')}</span>
-                                <Database className="w-4 h-4 text-orange-500 group-hover:scale-110 transition-transform" />
-                            </Link>
-                        </div>
-                    </section>
-                )}
+                    )}
+                </div>
 
                 <section className="space-y-6">
                     <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-primary rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.ministrySection')}</h2></div>
@@ -778,7 +893,17 @@ export default function DashboardPage() {
 
                 {(isElder || isServant || role === 'ADMIN') && (
                     <section className="space-y-6">
-                        <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-emerald-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{isCircuitOverseer && !congregationId ? t('dashboard.circuitSection') : t('dashboard.congregationSection')}</h2></div>
+                        <div className="flex items-center gap-2 px-1">
+                            <div className="w-1 h-6 bg-emerald-600 rounded-full" />
+                            <h2 className="text-lg font-bold text-main uppercase text-[12px]">
+                                {isCircuitOverseer && !congregationId ? t('dashboard.circuitSection') : t('dashboard.congregationSection')}
+                            </h2>
+                            {isCircuitOverseer && !congregationId && circuitId && (
+                                <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                                    {circuitId}
+                                </span>
+                            )}
+                        </div>
                         <div className="grid grid-cols-2 gap-4">
                             {role === 'ADMIN' && !congregationId && (
                                 <div className="col-span-2 bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statCongregations')}</p><p className="text-2xl font-bold text-main">{stats.congregations}</p></div>
@@ -791,7 +916,7 @@ export default function DashboardPage() {
                             </div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statMaps')}</p><p className="text-2xl font-bold text-main">{stats.maps}</p></div>
                             <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border"><p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statAddresses')}</p><p className="text-2xl font-bold text-main">{stats.addresses}</p></div>
-                            {(congregationType === 'SIGN_LANGUAGE' || congregationType === 'FOREIGN_LANGUAGE' || (isCircuitOverseer && !congregationId && stats.residents > 0)) && (
+                            {(congregationType === 'SIGN_LANGUAGE' || congregationType === 'FOREIGN_LANGUAGE' || (isCircuitOverseer && !congregationId && (circuitCategory === 'SIGN_LANGUAGE' || circuitCategory === 'FOREIGN_LANGUAGE' || stats.residents > 0))) && (
                                 <div className="bg-surface p-4 rounded-lg shadow-sm border border-surface-border">
                                     <p className="text-[10px] font-bold text-muted uppercase">{t('dashboard.statResidents')}</p>
                                     <p className="text-2xl font-bold text-main">{stats.residents}</p>

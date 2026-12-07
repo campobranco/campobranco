@@ -1,5 +1,6 @@
 {
   "common": {
+    "loadMore": "Carregar mais",
     "loading": "Carregando...",
     "save": "Salvar",
     "cancel": "Cancelar",
@@ -267,7 +268,13 @@
         "title": "Excluir Membro",
         "message": "Tem certeza que deseja remover \"{name}\"? Esta ação não pode ser desfeita."
       },
-      "circuitLabel": "Circuito (para SC)",
+      "circuitLabel": "Circuito",
+      "loadError": "Não foi possível carregar os membros.",
+      "congLoadError": "Não foi possível carregar as congregações. Salvar está bloqueado.",
+      "retry": "Tentar novamente",
+      "partialList": "Mostrando {count} membros.",
+      "searchingAll": "Buscando entre todos os membros...",
+      "searchIncomplete": "Não foi possível buscar entre todos. O resultado está incompleto; limpe a busca e tente novamente.",
       "noCircuit": "Nenhum circuito"
     },
     "orphanedData": {
@@ -757,8 +764,8 @@
       "nameCol": "Nome",
       "statusCol": "Status",
       "noDescription": "Sem descrição",
-      "addressSingular": "{count} Endereço",
-      "addressPlural": "{count} Endereços",
+      "addressSingular": "Endereço",
+      "addressPlural": "Endereços",
       "openTerritory": "Abrir Território",
       "viewHistory": "Ver Histórico",
       "editSettings": "Editar Configurações",
@@ -909,7 +916,7 @@
       "neighborhood100Title": "Bairro 100% Percorrido",
       "city100Desc": "{city} foi finalizada!",
       "viewReportBtn": "VER RELATÓRIO",
-      "idleWarningBadge": "MUITO TEMPO SEM COBRAR",
+      "idleWarningBadge": "MUITO TEMPO SEM COBRIR",
       "idleNeverBadge": "NUNCA VISITADO",
       "idleLastVisitDesc": "Esta região de {city} não é visitada desde {date}.",
       "idleNeverVisitedDesc": "Este território de {city} nunca recebeu uma visita registrada.",
@@ -925,7 +932,7 @@
     },
     "visitsHistory": {
       "title": "Histórico Recente",
-      "last4": "Últimas 4",
+      "last4": "Últimas 5",
       "viewAll": "Ver Tudo",
       "loadingHistory": "Carregando histórico...",
       "empty": "Nenhuma visita realizada recentemente.",

@@ -205,7 +205,8 @@ function ShareSetupContent() {
 
             let title = t('shareSetup.sharedTerritoriesTitle');
             if (territories.length === 1) {
-                title = `${territories[0].name} - ${cityName || territories[0].city || t('shareSetup.mapFallback')}`;
+                const desc = (territories[0].description || territories[0].notes || '').trim();
+                title = desc ? `${territories[0].name} - ${desc}` : territories[0].name;
             } else {
                 title = t('shareSetup.territoriesCountTitle', { count: territories.length, city: cityName || territories[0].city || t('shareSetup.variousFallback') });
             }
