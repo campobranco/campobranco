@@ -20,11 +20,11 @@ service cloud.firestore {
              : 'PUBLICADOR';
     }
 
+    // getAuthRole() lê o banco: chame uma única vez por função (limite de 1000 expressões por requisição)
     function isGlobalAdmin() {
       return isAuthenticated() && (
-        getAuthRole() == 'ADMIN' ||
-        getAuthRole() == 'SUPER_ADMIN' ||
-        (request.auth.token.email != null && request.auth.token.email.lower() == 'campobrancojw@gmail.com')
+        (request.auth.token.email != null && request.auth.token.email.lower() == 'campobrancojw@gmail.com') ||
+        getAuthRole() in ['ADMIN', 'SUPER_ADMIN']
       );
     }
 
@@ -39,15 +39,15 @@ service cloud.firestore {
     }
 
     function isElder() {
-      return isAuthenticated() && (getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
+      return isAuthenticated() && getAuthRole() in ['ANCIAO', 'SC', 'ADMIN'];
     }
-    
+
     function isServant() {
-      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
+      return isAuthenticated() && getAuthRole() in ['SERVO', 'ANCIAO', 'SC', 'ADMIN'];
     }
 
     function isModerator() {
-      return isAuthenticated() && (getAuthRole() == 'SERVO' || getAuthRole() == 'ANCIAO' || getAuthRole() == 'SC' || getAuthRole() == 'ADMIN');
+      return isServant();
     }
 
     function getUserData() {
@@ -152,6 +152,91 @@ service cloud.firestore {
              (!('roles' in data) || data.roles == [data.get('role', 'PUBLICADOR')]);
     }
 
+    // --- ATUALIZAÇÃO DE USUÁRIOS ---
+    // Separada em "próprio perfil" e "perfil de outra pessoa" para que cada requisição avalie
+    // só o necessário. Uma sequência única de condições estourava o limite de expressões.
+
+    function canUpdateSelf() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return (
+        // Perfil: nunca altera role, permissions ou circuitId
+        !changed.hasAny(['role', 'permissions', 'circuitId']) &&
+        keepsValidCircuitCode() &&
+        keepsValidRoles() &&
+        (
+          !('congregationId' in changed) ||
+          (
+            // Só publicador se vincula sozinho (convite/cartão). Quem tem cargo levaria
+            // os poderes para a congregação escolhida, então o vínculo é feito pelo admin.
+            resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
+            resource.data.get('congregationId', null) == null &&
+            request.resource.data.get('congregationId', null) != null
+          )
+        )
+      ) || (
+        // Superintendente de Circuito entrando/saindo de congregações do próprio circuito
+        changed.hasOnly(['congregationId', 'updatedAt']) &&
+        isCircuitOverseer() &&
+        (
+          request.resource.data.get('congregationId', null) == null ||
+          isSameCircuit(request.resource.data.get('congregationId', null))
+        )
+      );
+    }
+
+    function canUpdateOther() {
+      let me = getAuthRole();
+      let oldRole = resource.data.get('role', 'PUBLICADOR');
+      let newRole = request.resource.data.get('role', 'PUBLICADOR');
+      let newCong = request.resource.data.get('congregationId', null);
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let isManager = me in ['ANCIAO', 'SC', 'ADMIN'] || hasPermission('members', 'manage');
+      let isProtected = oldRole in ['ADMIN', 'SC'];
+
+      // Tudo abaixo vale apenas dentro da própria congregação
+      return isOwnCongregation(resource.data) && (
+        // Permissões detalhadas
+        (isManager && changed.hasOnly(['permissions', 'updatedAt'])) ||
+
+        // Troca de cargo. Ancião: entre PUBLICADOR, SERVO e ANCIAO.
+        // Gestor sem esse cargo: apenas PUBLICADOR <-> SERVO.
+        (
+          isManager && !isProtected &&
+          (
+            (me == 'ANCIAO' && newRole in ['PUBLICADOR', 'SERVO', 'ANCIAO']) ||
+            (oldRole == 'PUBLICADOR' && newRole == 'SERVO') ||
+            (oldRole == 'SERVO' && newRole == 'PUBLICADOR')
+          ) &&
+          changed.hasOnly(['role', 'roles', 'name', 'circuitCode', 'updatedAt']) &&
+          keepsValidCircuitCode() && keepsValidRoles()
+        ) ||
+
+        // Desvincular PUBLICADOR ou SERVO da congregação
+        (
+          isManager && oldRole in ['PUBLICADOR', 'SERVO'] &&
+          newCong == null && newRole == 'PUBLICADOR' &&
+          changed.hasOnly(['congregationId', 'circuitCode', 'role', 'permissions', 'updatedAt']) &&
+          keepsValidCircuitCode()
+        ) ||
+
+        // Dados cadastrais básicos por servo ou superior
+        (
+          me in ['SERVO', 'ANCIAO', 'SC', 'ADMIN'] && !isProtected &&
+          !changed.hasAny(['role', 'permissions', 'circuitId', 'congregationId']) &&
+          keepsValidCircuitCode() && keepsValidRoles()
+        ) ||
+
+        // Superintendente de Circuito na congregação do seu circuito em que entrou
+        (
+          me == 'SC' && !isProtected && !(newRole in ['ADMIN', 'SC']) &&
+          isSameCircuit(getCongId(resource.data)) &&
+          !('circuitId' in changed) &&
+          (newCong == getCongId(resource.data) || newCong == null) &&
+          keepsValidCircuitCode() && keepsValidRoles()
+        )
+      );
+    }
+
     // --- REGRAS POR COLEÇÃO ---
 
     // 1. Congregações
@@ -192,126 +277,8 @@ service cloud.firestore {
         ))
       );
       allow update: if isAuthenticated() && (
-        // Admin global pode alterar qualquer campo de qualquer usuário
         isAdmin() ||
-
-        // 1. Autoedição de Perfil: próprio usuário pode alterar nome/foto, MAS nunca role, permissions, circuitId ou congregationId
-        (
-          request.auth.uid == userId &&
-          !('role' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          !('permissions' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          keepsValidCircuitCode() &&
-          keepsValidRoles() &&
-          (
-            !('congregationId' in request.resource.data.diff(resource.data).affectedKeys()) ||
-            (
-              // Só publicador se vincula sozinho (convite/cartão). Quem tem cargo levaria
-              // os poderes para a congregação escolhida, então o vínculo é feito pelo admin.
-              resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
-              resource.data.get('congregationId', null) == null &&
-              request.resource.data.get('congregationId', null) != null
-            )
-          )
-        ) ||
-
-        // 1b. Superintendente de Circuito entrando/saindo de congregações do próprio circuito
-        (
-          request.auth.uid == userId &&
-          isCircuitOverseer() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congregationId', 'updatedAt']) &&
-          (
-            request.resource.data.get('congregationId', null) == null ||
-            isSameCircuit(request.resource.data.get('congregationId', null))
-          )
-        ) ||
-
-        // 2. Ancião ou gestor autorizado da mesma congregação alterando PERMISSÕES DETALHADAS:
-        // - Proibida a autoedição de permissões (request.auth.uid != userId)
-        // - Alvo deve pertencer à mesma congregação
-        // - Operação não pode alterar role, congregationId, email ou outros campos simultaneamente
-        (
-          (isElder() || hasPermission('members', 'manage')) &&
-          isOwnCongregation(resource.data) &&
-          request.auth.uid != userId &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permissions', 'updatedAt'])
-        ) ||
-
-        // 3. Ancião ou gestor autorizado da mesma congregação PROMOVENDO OU REBAIXANDO CARGO:
-        // - Proibida a autoedição (request.auth.uid != userId)
-        // - Alvo deve pertencer à mesma congregação
-        // - Alvo não pode ser ADMIN
-        // - Ancião promove e rebaixa entre PUBLICADOR, SERVO e ANCIAO; gestor sem esse cargo só alterna PUBLICADOR <-> SERVO
-        // - Proibido definir cargo como ADMIN
-        // - Operação não pode alterar permissions nem congregationId simultaneamente
-        (
-          (isElder() || hasPermission('members', 'manage')) &&
-          isOwnCongregation(resource.data) &&
-          request.auth.uid != userId &&
-          resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
-          resource.data.get('role', 'PUBLICADOR') != 'SC' &&
-          (
-            // Ancião: qualquer troca entre PUBLICADOR, SERVO e ANCIAO
-            (getAuthRole() == 'ANCIAO' && request.resource.data.get('role', 'PUBLICADOR') in ['PUBLICADOR', 'SERVO', 'ANCIAO']) ||
-            // Gestor autorizado sem ser ancião: apenas PUBLICADOR <-> SERVO
-            (resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' && request.resource.data.get('role', 'PUBLICADOR') == 'SERVO') ||
-            (resource.data.get('role', 'PUBLICADOR') == 'SERVO' && request.resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR')
-          ) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roles', 'name', 'circuitCode', 'updatedAt']) &&
-          keepsValidCircuitCode() &&
-          keepsValidRoles()
-        ) ||
-
-        // 4. Ancião ou gestor autorizado da mesma congregação REMOVENDO MEMBRO (DESVINCULANDO):
-        // - Proibida a autoedição (request.auth.uid != userId)
-        // - Alvo pertencia comprovadamente à mesma congregação antes da remoção
-        // - Alvo não pode ser ADMIN ou ANCIAO (apenas PUBLICADOR ou SERVO podem ser desvinculados por Ancião local)
-        // - Transição estrita: congregationId -> null, role -> PUBLICADOR, permissions -> {} (ou ausente)
-        // - Operação não pode conter campos arbitrários adicionais
-        (
-          (isElder() || hasPermission('members', 'manage')) &&
-          isOwnCongregation(resource.data) &&
-          request.auth.uid != userId &&
-          (resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' || resource.data.get('role', 'PUBLICADOR') == 'SERVO') &&
-          request.resource.data.get('congregationId', null) == null &&
-          request.resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congregationId', 'circuitCode', 'role', 'permissions', 'updatedAt']) &&
-          keepsValidCircuitCode()
-        ) ||
-
-        // 5. Servo da mesma congregação editando campos cadastrais básicos (sem permissão de tocar em role, permissions, circuitId ou congregação)
-        (
-          isServant() &&
-          isOwnCongregation(resource.data) &&
-          request.auth.uid != userId &&
-          resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
-          resource.data.get('role', 'PUBLICADOR') != 'SC' &&
-          keepsValidCircuitCode() &&
-          keepsValidRoles() &&
-          !('role' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          !('permissions' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          !('congregationId' in request.resource.data.diff(resource.data).affectedKeys())
-        ) ||
-
-        // 6. Superintendente de Circuito gerenciando membros dentro da congregação do seu circuito em que entrou
-        (
-          isCircuitOverseer() &&
-          isOwnCongregation(resource.data) &&
-          isSameCircuit(getCongId(resource.data)) &&
-          request.auth.uid != userId &&
-          resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
-          resource.data.get('role', 'PUBLICADOR') != 'SC' &&
-          request.resource.data.get('role', 'PUBLICADOR') != 'ADMIN' &&
-          request.resource.data.get('role', 'PUBLICADOR') != 'SC' &&
-          !('circuitId' in request.resource.data.diff(resource.data).affectedKeys()) &&
-          keepsValidCircuitCode() &&
-          keepsValidRoles() &&
-          (
-            request.resource.data.get('congregationId', null) == getCongId(resource.data) ||
-            request.resource.data.get('congregationId', null) == null
-          )
-        )
+        (request.auth.uid == userId ? canUpdateSelf() : canUpdateOther())
       );
       allow delete: if isAdmin() ||
         (isAuthenticated() && request.auth.uid == userId) ||

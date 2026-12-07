@@ -205,6 +205,26 @@ describe('vínculo do próprio usuário a uma congregação', () => {
     });
 });
 
+describe('SC dentro de uma congregação do próprio circuito', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await updateDoc(doc(ctx.firestore(), 'users/sc'), { congregationId: 'congB' });
+        });
+    });
+
+    it('edita, promove, rebaixa e remove membros', async () => {
+        await assertSucceeds(updateDoc(user('sc', 'pubB'), { name: 'Novo nome' }));
+        await assertSucceeds(updateDoc(user('sc', 'pubB'), { role: 'ANCIAO' }));
+        await assertSucceeds(updateDoc(user('sc', 'pubB'), { name: 'Outro', role: 'SERVO', congregationId: 'congB', circuitCode: 'C2' }));
+        await assertSucceeds(updateDoc(user('sc', 'pubB'), { congregationId: null, circuitCode: null, role: 'PUBLICADOR', permissions: {} }));
+    });
+
+    it('não cria ADMIN ou SC', async () => {
+        await assertFails(updateDoc(user('sc', 'pubB'), { role: 'ADMIN' }));
+        await assertFails(updateDoc(user('sc', 'pubB'), { role: 'SC' }));
+    });
+});
+
 describe('circuito', () => {
     it('usuário não define um circuitCode diferente do da sua congregação', async () => {
         await assertFails(updateDoc(user('pubA'), { circuitCode: 'C2' }));
