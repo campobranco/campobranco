@@ -69,6 +69,52 @@ export default function FloatingReportButton() {
         handleOpen();
     };
 
+    const captureScreenViaDisplayMedia = async (): Promise<string | null> => {
+        if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
+            return null;
+        }
+        let stream: MediaStream | null = null;
+        const btn = document.getElementById('floating-report-button');
+        try {
+            if (btn) btn.style.visibility = 'hidden';
+
+            stream = await navigator.mediaDevices.getDisplayMedia({
+                video: { displaySurface: 'browser' } as MediaTrackConstraints,
+                audio: false,
+                preferCurrentTab: true,
+            } as DisplayMediaStreamOptions & { preferCurrentTab?: boolean });
+
+            const video = document.createElement('video');
+            video.srcObject = stream;
+            video.muted = true;
+            await video.play();
+
+            await new Promise<void>((resolve) => {
+                if (video.readyState >= 2) {
+                    resolve();
+                } else {
+                    video.onloadeddata = () => resolve();
+                }
+            });
+
+            // Aguarda a atualização do frame do stream de captura sem o botão visível
+            await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || window.innerWidth;
+            canvas.height = video.videoHeight || window.innerHeight;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return null;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', 0.8);
+        } catch {
+            return null;
+        } finally {
+            if (btn) btn.style.visibility = '';
+            stream?.getTracks().forEach((track) => track.stop());
+        }
+    };
+
     const handleOpen = async () => {
         // Ao abrir, reseta o estado de alerta
         setIsPulsing(false);
@@ -77,6 +123,13 @@ export default function FloatingReportButton() {
 
         try {
             setLoading(true);
+            const displayShot = await captureScreenViaDisplayMedia();
+            if (displayShot) {
+                setScreenshot(displayShot);
+                setIsOpen(true);
+                return;
+            }
+
             const canvas = await html2canvas(document.documentElement, {
                 useCORS: true,
                 allowTaint: false,
