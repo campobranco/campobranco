@@ -52,6 +52,7 @@
     "@capacitor/assets": "^3.0.5",
     "@emnapi/core": "1.11.1",
     "@emnapi/runtime": "1.11.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "^1.57.0",
     "@types/google.maps": "^3.58.1",
     "@types/jest": "^30.0.0",
