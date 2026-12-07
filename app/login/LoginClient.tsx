@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { auth } from '@/lib/firebase';
 import { GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Mail, Lock, Loader2, Globe, ChevronDown } from 'lucide-react';
 import LanguagePickerModal from '@/app/components/LanguagePickerModal';
+import { LiquidGlassBackdrop } from '@/components/LiquidGlassBackdrop';
 import { LOCALE_LABELS } from '@/lib/i18n';
 
 import { Capacitor } from '@capacitor/core';
@@ -42,6 +43,8 @@ export async function performGoogleSignIn(authInstance = auth) {
 export default function LoginClient() {
     const { t, locale, setLocale } = useTranslation();
     const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
+    const languageButtonRef = useRef<HTMLButtonElement | null>(null);
+    const loginCardRef = useRef<HTMLDivElement | null>(null);
     const { user, loading: authLoading } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -185,15 +188,44 @@ export default function LoginClient() {
     return (
         <div className="min-h-[100dvh] bg-primary dark:bg-background flex flex-col items-center justify-center p-6 font-sans transition-colors duration-300 relative z-10">
             <button
+                ref={languageButtonRef}
                 type="button"
                 onClick={() => setIsLanguageModalOpen(true)}
                 aria-haspopup="dialog"
                 aria-label={`${t('settings.language.label')}: ${LOCALE_LABELS[locale]}`}
-                className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full bg-white/15 dark:bg-surface/80 backdrop-blur-md border border-white/25 dark:border-surface-border px-3.5 py-2 shadow-lg text-white dark:text-main text-xs font-bold transition-all hover:bg-white/25 active:scale-95 max-w-[60vw]"
+                style={{
+                    boxShadow: [
+                        '0 12px 28px -4px rgba(0, 0, 0, 0.28)',
+                        'inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95)',
+                        'inset 0 -1px 0 0 rgba(255, 255, 255, 0.45)',
+                        'inset 1.5px 0 2px 0 rgba(165, 243, 252, 0.5)',
+                        'inset -1.5px 0 2px 0 rgba(244, 180, 255, 0.45)',
+                    ].join(', '),
+                }}
+                className="group absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full bg-transparent px-3.5 py-2 text-white text-xs font-bold transition-all duration-200 hover:brightness-110 active:scale-95 max-w-[60vw] overflow-hidden"
             >
-                <Globe className="w-4 h-4 shrink-0" />
-                <span className="truncate">{LOCALE_LABELS[locale]}</span>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                <LiquidGlassBackdrop buttonRef={languageButtonRef} cardRef={loginCardRef} />
+                {/* Espessura física e dispersão cromática prismática sutil nas quinas */}
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full"
+                    style={{
+                        padding: '1px',
+                        background:
+                            'linear-gradient(125deg, rgba(255,255,255,0.9) 0%, rgba(125,211,252,0.55) 18%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0.12) 65%, rgba(240,171,252,0.5) 85%, rgba(255,255,255,0.85) 100%)',
+                        WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                        WebkitMaskComposite: 'xor',
+                        maskComposite: 'exclude',
+                    }}
+                />
+                {/* Reflexo especular fino no contorno superior */}
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-3 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/90 to-transparent opacity-90"
+                />
+                <Globe className="relative z-10 w-4 h-4 shrink-0" />
+                <span className="relative z-10 truncate">{LOCALE_LABELS[locale]}</span>
+                <ChevronDown className="relative z-10 w-3.5 h-3.5 shrink-0 opacity-95" />
             </button>
             <LanguagePickerModal
                 isOpen={isLanguageModalOpen}
@@ -201,7 +233,7 @@ export default function LoginClient() {
                 onSelect={setLocale}
             />
             <div className="w-full max-w-sm">
-                <div className="bg-white dark:bg-surface rounded-2xl p-8 shadow-2xl animate-in slide-in-from-bottom-12 fade-in duration-1000 border border-transparent dark:border-surface-border transition-colors">
+                <div ref={loginCardRef} className="bg-white dark:bg-surface rounded-2xl p-8 shadow-2xl animate-in slide-in-from-bottom-12 fade-in duration-1000 border border-transparent dark:border-surface-border transition-colors">
                     <div className="text-center mb-8">
                         <div className="w-24 h-24 flex items-center justify-center mx-auto mb-2">
                             <img src={appIconSrc} alt="Campo Branco" width={96} height={96} className="w-full h-full object-contain" />
