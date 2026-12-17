@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { saveCircuit, deleteCircuit } from '@/lib/services/admin';
+import { saveCircuitMutation, deleteCircuitMutation } from '@/lib/contracts/mutations/circuitMutations';
 import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
@@ -159,7 +159,7 @@ export default function AdminCircuitsPage() {
 
         setIsSaving(true);
         try {
-            const res = await saveCircuit({
+            const res = await saveCircuitMutation({
                 id: editingCircuit?.id,
                 code: trimmedCode,
                 region: region.trim() || null,
@@ -186,7 +186,7 @@ export default function AdminCircuitsPage() {
     const handleDelete = async () => {
         if (!confirmDelete) return;
         try {
-            const res = await deleteCircuit(confirmDelete.id);
+            const res = await deleteCircuitMutation(confirmDelete.id);
             if (!res.success) {
                 throw new Error(res.error || 'Erro ao excluir circuito');
             }
