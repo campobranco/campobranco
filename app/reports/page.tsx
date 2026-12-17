@@ -39,11 +39,10 @@ import { ReportsContentSkeleton } from "@/app/components/Skeleton";
 import { getRegistryData } from "@/lib/services/reports";
 import {
     getClosedServiceYear,
-    closeServiceYear,
-    reopenServiceYear,
     ClosedServiceYear,
     ClosedServiceYearS13Row,
-} from "@/lib/services/serviceYearClosure";
+} from "@/lib/contracts/queries/serviceYearQueries";
+import { closeServiceYearMutation, reopenServiceYearMutation } from "@/lib/contracts/mutations/serviceYearMutations";
 
 
 export default function ReportsPage() {
@@ -506,7 +505,7 @@ export default function ReportsPage() {
         setIsClosingYear(true);
         try {
             if (closureModalMode === 'reopen') {
-                await reopenServiceYear(targetCongId, selectedServiceYear);
+                await reopenServiceYearMutation(targetCongId, selectedServiceYear);
                 setClosureModalMode(null);
                 setReloadTrigger(prev => prev + 1);
                 return;
@@ -563,7 +562,7 @@ export default function ReportsPage() {
                 };
             });
 
-            await closeServiceYear(targetCongId, selectedServiceYear, {
+            await closeServiceYearMutation(targetCongId, selectedServiceYear, {
                 closedBy: user.uid,
                 closedByName: user.displayName || user.email || 'Admin',
                 reportsSnapshot: {
@@ -645,7 +644,7 @@ export default function ReportsPage() {
                         };
                     });
 
-                    await closeServiceYear(targetCongId, prevYear, {
+                    await closeServiceYearMutation(targetCongId, prevYear, {
                         closedBy: user.uid,
                         closedByName: user.displayName || user.email || 'Admin',
                         reportsSnapshot: {

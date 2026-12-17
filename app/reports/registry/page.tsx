@@ -20,7 +20,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getRegistryData } from '@/lib/services/reports';
-import { getClosedServiceYear } from '@/lib/services/serviceYearClosure';
+import { getClosedServiceYear } from '@/lib/contracts/queries/serviceYearQueries';
 
 interface Territory {
     id: string;
