@@ -19,7 +19,7 @@ const ReferencePointsModal = dynamic(() => import('@/app/components/ReferencePoi
 });
 const BottomNav = dynamic(() => import('@/app/components/BottomNav'), { ssr: false });
 import ConfirmationModal from '@/app/components/ConfirmationModal';
-import { getLatestTerritoryCycleVisits, resolveAddressStatusForLatestCycle } from '@/lib/services/shared_lists';
+import { getLatestTerritoryCycleVisits, resolveAddressStatusForLatestCycle } from '@/lib/contracts/queries/sharedListQueries';
 import { AddressPageSkeleton, MapSkeleton, Skeleton } from '@/app/components/Skeleton';
 import { sanitizeUrl } from '@/lib/validation';
 import { useTranslation } from '@/app/context/I18nContext';

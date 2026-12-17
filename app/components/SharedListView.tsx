@@ -2,11 +2,8 @@
 
 import { useEffect, useState, Suspense } from 'react';
 // Supabase removido — operações agora passam pelos serviços de cliente
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/services/shared_lists';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/contracts/queries/sharedListQueries';
+import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/sharedListMutations';
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
 import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation } from '@/lib/contracts/mutations/visitMutations';
 import { sanitizeUrl } from '@/lib/validation';
@@ -261,7 +258,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     setGlobalStats(stats);
                     const computedProgress = stats.total > 0 ? Math.round((stats.processed / stats.total) * 100) : 0;
                     if (stats.total > 0 && list.progress !== computedProgress && list.status !== 'completed') {
-                        updateDoc(doc(db, 'shared_lists', id), { progress: computedProgress }).catch(() => {});
+                        updateSharedListProgressMutation(id, computedProgress).catch(() => {});
                     }
                 }
             } catch (err) {
