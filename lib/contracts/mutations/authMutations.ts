@@ -134,3 +134,20 @@ export async function updateUserNotificationsMutation(input: UpdateUserNotificat
         return { success: false, message: error.message };
     }
 }
+
+// ----------------------------------------------------
+// Aceite dos Termos de Uso
+// ----------------------------------------------------
+
+export async function acceptTermsMutation(uid: string): Promise<MutationResult> {
+    if (!uid) {
+        return { success: false, message: 'Usuário não identificado.' };
+    }
+
+    try {
+        await setDoc(doc(db, 'users', uid), { termsAcceptedAt: serverTimestamp() }, { merge: true });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, message: error.message };
+    }
+}

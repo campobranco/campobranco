@@ -4,8 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShieldCheck, Loader2, LogOut } from 'lucide-react';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { acceptTermsMutation } from '@/lib/contracts/mutations/authMutations';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { toast } from 'sonner';
@@ -23,11 +22,8 @@ export default function TermsConsentModal() {
     const handleAccept = async () => {
         setSaving(true);
         try {
-            await setDoc(
-                doc(db, 'users', user.uid),
-                { termsAcceptedAt: serverTimestamp() },
-                { merge: true }
-            );
+            const result = await acceptTermsMutation(user.uid);
+            if (!result.success) throw new Error(result.message);
         } catch (err) {
             console.error('[TermsConsentModal] Erro ao salvar aceite:', err);
             toast.error(t('legalConsent.saveError'));
