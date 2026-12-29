@@ -54,7 +54,8 @@ interface AuthContextType {
     canDeleteS13: boolean;
     canManageS12: boolean;
     canManageReferencePoints: boolean;
-    termsAccepted: boolean;
+    // null = ainda não comprovado; false = modal de aceite; true = aceite comprovado no perfil
+    termsAccepted: boolean | null;
 }
 
 // Função pura de resolução da congregação do usuário (Fonte Única da Verdade no Firestore)
@@ -136,7 +137,7 @@ const AuthContext = createContext<AuthContextType>({
     canDeleteS13: false,
     canManageS12: false,
     canManageReferencePoints: false,
-    termsAccepted: true,
+    termsAccepted: null,
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -151,7 +152,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [termType, setTermType] = useState<'city' | 'neighborhood'>('city');
     const [congregationType, setCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
     const [notificationsEnabled, setNotificationsEnabledInternal] = useState(true);
-    const [termsAccepted, setTermsAccepted] = useState(true);
+    // Amarrado ao uid: a comprovação de um usuário nunca vale para outro
+    const [termsCheck, setTermsCheck] = useState<{ uid: string; accepted: boolean } | null>(null);
+    const termsAccepted = user && termsCheck?.uid === user.uid ? termsCheck.accepted : null;
 
     // Timeout de segurança para evitar loading infinito
     useEffect(() => {
@@ -192,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setCongregationType(null);
                 setCircuitId(null);
                 setProfileName(null);
+                setTermsCheck(null);
                 if (typeof document !== 'undefined') {
                     document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
                 }
@@ -239,6 +243,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.log(`[AUTH] Iniciando listener de perfil: users/${user.uid}`);
         const userRef = doc(db, 'users', user.uid);
 
+        // Sem comprovação (erro ou demora): cai no modal, sem revogar um aceite já comprovado
+        const markUnproven = () => setTermsCheck(prev => prev?.uid === user.uid ? prev : { uid: user.uid, accepted: false });
+        // O timeout global só cobre a abertura do app; este cobre um login feito depois
+        const termsTimeout = setTimeout(markUnproven, 10000);
+
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
             // Mantém a tela carregando enquanto o perfil real não chega do servidor
             let awaitingServer = false;
@@ -253,7 +262,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
 
                 if (userSnap.exists() && data) {
-                    setTermsAccepted(Boolean(data.termsAcceptedAt));
+                    setTermsCheck({ uid: user.uid, accepted: Boolean(data.termsAcceptedAt) });
                     setCircuitId(data.circuitId || null);
                     const assignedRole = isMaster ? 'ADMIN' : (data.role || 'PUBLICADOR');
                     console.log(`[AUTH] Perfil carregado -> User: ${user.email} | Role: ${assignedRole} | CongregationId: ${data.congregationId || 'NULL'}`);
@@ -284,6 +293,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             throw serverError;
                         }
                     }
+                    // Perfil novo ainda não aceitou: não depende do próximo snapshot
+                    setTermsCheck({ uid: user.uid, accepted: false });
                     console.log(`[AUTH] Documento de perfil não encontrado em users/${user.uid}. Criando com createdAt...`);
                     const res = await ensureUserProfileMutation({
                         uid: user.uid,
@@ -317,16 +328,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
             } catch (error) {
                 console.error("[AUTH] Erro no listener de perfil:", error);
+                markUnproven();
             } finally {
                 // Sincronização completa concluída: só libera após o ciclo do React processar
                 if (!awaitingServer) setTimeout(() => setLoading(false), 50);
             }
         }, (error) => {
             console.error("[AUTH] Erro fatal no listener de perfil:", error);
+            markUnproven();
             setLoading(false);
         });
 
-        return () => unsubscribe();
+        return () => {
+            clearTimeout(termsTimeout);
+            unsubscribe();
+        };
     }, [user]);
 
     // Busca configurações da congregação (tipo de termo, categoria)

@@ -16,9 +16,18 @@ export default function TermsConsentModal({ children }: { children: ReactNode })
     const pathname = usePathname();
     const [saving, setSaving] = useState(false);
 
-    // Não exibir enquanto carrega, se não estiver logado, se já aceitou, ou nas rotas /login e /legal/*
-    if (loading || !user || termsAccepted) return <>{children}</>;
+    // /login e /legal* ficam sempre acessíveis, inclusive durante o carregamento
     if (pathname?.startsWith('/login') || pathname?.startsWith('/legal')) return <>{children}</>;
+
+    // Enquanto não se sabe quem é o usuário ou se ele aceitou, a página não é montada
+    if (loading || (user && termsAccepted === null)) {
+        return (
+            <div className="flex-1 flex items-center justify-center p-8" role="status" aria-busy="true">
+                <Loader2 className="w-8 h-8 text-primary animate-spin" />
+            </div>
+        );
+    }
+    if (!user || termsAccepted) return <>{children}</>;
 
     const handleAccept = async () => {
         setSaving(true);
