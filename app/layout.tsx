@@ -167,13 +167,14 @@ export default function RootLayout({
                 <PreviewIndicator />
                 <QuotaUnavailableBanner />
                 {/* <FCMManager /> Removed */}
-                <FloatingReportButton />
-                <TermsConsentModal />
                 <CookieBanner />
                 <Toaster richColors position="top-center" />
-                <main className="app-shell flex-1 relative">
-                  {children}
-                </main>
+                <TermsConsentModal>
+                  <FloatingReportButton />
+                  <main className="app-shell flex-1 relative">
+                    {children}
+                  </main>
+                </TermsConsentModal>
                 <footer className="py-4 text-center print:hidden">
                   <p className="text-[10px] text-gray-400 font-mono opacity-60">
                     v{appVersion}

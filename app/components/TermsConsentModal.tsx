@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShieldCheck, Loader2, LogOut } from 'lucide-react';
@@ -9,15 +9,16 @@ import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { toast } from 'sonner';
 
-export default function TermsConsentModal() {
+// Envolve o conteúdo: sem o aceite, a página nem é montada (não basta cobri-la com um modal).
+export default function TermsConsentModal({ children }: { children: ReactNode }) {
     const { user, loading, termsAccepted, logout } = useAuth();
     const { t } = useTranslation();
     const pathname = usePathname();
     const [saving, setSaving] = useState(false);
 
     // Não exibir enquanto carrega, se não estiver logado, se já aceitou, ou nas rotas /login e /legal/*
-    if (loading || !user || termsAccepted) return null;
-    if (pathname?.startsWith('/login') || pathname?.startsWith('/legal')) return null;
+    if (loading || !user || termsAccepted) return <>{children}</>;
+    if (pathname?.startsWith('/login') || pathname?.startsWith('/legal')) return <>{children}</>;
 
     const handleAccept = async () => {
         setSaving(true);
