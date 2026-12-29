@@ -23,6 +23,12 @@
 /.next/
 /out/
 
+# Service worker gerado no build (next-pwa)
+/public/sw.js*
+/public/workbox-*.js*
+/public/swe-worker-*.js*
+/public/fallback-*.js*
+
 # =====================
 # Production builds
 # =====================

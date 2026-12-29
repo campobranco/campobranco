@@ -55,7 +55,8 @@ const withPWA = withPWAPkg({
     workboxOptions: {
         disableDevLogs: true,
         cleanupOutdatedCaches: true,
-        exclude: [/middleware-manifest\.json$/, /_buildManifest\.js$/],
+        // Source maps são removidos após o build; se entrarem no precache, o SW não instala.
+        exclude: [/middleware-manifest\.json$/, /_buildManifest\.js$/, /\.map$/],
     },
 });
 
