@@ -1,6 +1,7 @@
 // lib/services/audit_logs.ts
 // Serviço centralizado de auditoria e registro de atividades de usuários (System Activity Logs)
 
+import * as Sentry from '@sentry/nextjs';
 import {
     collection,
     doc,
@@ -45,8 +46,34 @@ export interface SystemLog {
 
 const COLLECTION = 'system_logs';
 
+/** Resultado da gravação de auditoria. As funções de log não rejeitam. */
+export type LogActivityResult =
+    | { success: true }
+    | { success: false; error: string };
+
+/**
+ * Reporta uma falha de auditoria ao console e ao Sentry.
+ * Nas tags vão só etapa, categoria e ação — nada do payload do log.
+ */
+function reportAuditFailure(
+    error: unknown,
+    stage: 'write' | 'role_read',
+    category: LogCategory,
+    action: string
+) {
+    console.error(`Falha de auditoria (${stage}):`, error);
+    try {
+        Sentry.captureException(error, {
+            tags: { auditStage: stage, auditCategory: category, auditAction: action }
+        });
+    } catch (sentryError) {
+        console.error('Falha ao reportar erro de auditoria ao Sentry:', sentryError);
+    }
+}
+
 /**
  * Registra uma ação de auditoria no Firestore.
+ * Não rejeita: falhas são reportadas ao Sentry e a de gravação volta no resultado.
  */
 export async function logActivity(params: {
     level?: LogLevel;
@@ -66,7 +93,7 @@ export async function logActivity(params: {
     before?: unknown;
     after?: unknown;
     metadata?: Record<string, unknown>;
-}) {
+}): Promise<LogActivityResult> {
     try {
         const currentUser = auth.currentUser;
         const actorName = currentUser?.email || params.user || currentUser?.displayName || 'Sistema';
@@ -88,6 +115,7 @@ export async function logActivity(params: {
                         actorRole = 'PUBLICADOR';
                     }
                 } catch (e) {
+                    reportAuditFailure(e, 'role_read', params.category, params.action);
                     actorRole = 'PUBLICADOR';
                 }
             }
@@ -122,26 +150,25 @@ export async function logActivity(params: {
         if (params.metadata !== undefined) payload.metadata = params.metadata;
 
         await addDoc(collection(db, COLLECTION), payload);
+        return { success: true };
     } catch (error) {
-        console.error('Falha ao gravar log de atividade:', error);
+        reportAuditFailure(error, 'write', params.category, params.action);
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
 }
 
 /**
  * Registra falhas de permissão / acesso negado no Firestore.
  */
-export async function logPermissionDenied(action: string, category: LogCategory = 'AUTH', details?: string) {
-    try {
-        await logActivity({
-            level: 'WARN',
-            category,
-            action: 'PERMISSION_DENIED',
-            message: `PERMISSAO_NEGADA: Tentativa de executar "${action}" sem privilégios suficientes`,
-            details: details || 'Operação bloqueada por falta de permissão ou regra de acesso'
-        });
-    } catch (e) {
-        console.error('Falha ao registrar log de permissão negada:', e);
-    }
+export async function logPermissionDenied(action: string, category: LogCategory = 'AUTH', details?: string): Promise<LogActivityResult> {
+    // logActivity já trata e reporta as falhas; aqui só repassamos o resultado.
+    return logActivity({
+        level: 'WARN',
+        category,
+        action: 'PERMISSION_DENIED',
+        message: `PERMISSAO_NEGADA: Tentativa de executar "${action}" sem privilégios suficientes`,
+        details: details || 'Operação bloqueada por falta de permissão ou regra de acesso'
+    });
 }
 
 /**
