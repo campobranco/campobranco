@@ -134,6 +134,8 @@ export default function SettingsPage() {
     // Member Management State
     const [members, setMembers] = useState<any[]>([]);
     const [membersLoading, setMembersLoading] = useState(false);
+    const [membersError, setMembersError] = useState(false);
+    const [membersReload, setMembersReload] = useState(0);
     const [inviteLink, setInviteLink] = useState('');
     const [inviteToken, setInviteToken] = useState('');
     const [generatingToken, setGeneratingToken] = useState(false);
@@ -343,7 +345,7 @@ const [uploading, setUploading] = useState(false);
         
         // Bloqueio de auto-edição de permissões
         if (selectedMemberForPermissions.id === user.uid) {
-            toast.error("Você não pode editar suas próprias permissões!");
+            toast.error(t('settings.messages.selfPermissions'));
             return;
         }
 
@@ -387,12 +389,12 @@ const [uploading, setUploading] = useState(false);
                     : m
             ));
             
-            toast.success("Permissões atualizadas com sucesso!");
+            toast.success(t('settings.messages.permissionsSaved'));
             setSelectedMemberForPermissions(null);
             setEditingPermissions({});
         } catch (error) {
             console.error("Error saving permissions:", error);
-            toast.error("Erro ao salvar permissões.");
+            toast.error(t('settings.messages.permissionsError'));
         } finally {
             setSavingPermissions(false);
         }
@@ -550,13 +552,17 @@ const [uploading, setUploading] = useState(false);
         if ((canInviteMembers || canManageMembers) && congregationId) {
             const fetchCongregationAndMembers = async () => {
                 setMembersLoading(true);
+                setMembersError(false);
                 try {
                     // 1. Fetch Members (Only if canManageMembers)
                     let docs: any[] = [];
                     if (canManageMembers) {
                         const usersRef = collection(db, "users");
                         const q = query(usersRef, where("congregationId", "==", congregationId));
-                        const querySnapshot = await getDocs(q);
+                        const querySnapshot = await getDocs(q).catch((error) => {
+                            setMembersError(true);
+                            throw error;
+                        });
                         docs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
                         if (!isAdminRoleGlobal) {
@@ -601,7 +607,7 @@ const [uploading, setUploading] = useState(false);
             };
             fetchCongregationAndMembers();
         }
-    }, [canInviteMembers, canManageMembers, congregationId, isAdminRoleGlobal]);
+    }, [canInviteMembers, canManageMembers, congregationId, isAdminRoleGlobal, membersReload]);
 
     const handleSaveCongregationSettings = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -609,7 +615,7 @@ const [uploading, setUploading] = useState(false);
 
         const trimmedName = congNameInput.trim();
         if (!trimmedName) {
-            toast.error("Informe o nome da congregação.");
+            toast.error(t('settings.messages.congNameRequired'));
             return;
         }
 
@@ -627,10 +633,10 @@ const [uploading, setUploading] = useState(false);
             setCongNameInput(trimmedName);
             setActualCongCategory(congCategoryInput);
             setActualCongTermType(congTermTypeInput);
-            toast.success("Configurações da congregação atualizadas!");
+            toast.success(t('settings.messages.congSaved'));
         } catch (error) {
             console.error("Error saving congregation settings:", error);
-            toast.error("Erro ao salvar configurações da congregação.");
+            toast.error(t('settings.messages.congError'));
         } finally {
             setSavingCongSettings(false);
         }
@@ -639,8 +645,8 @@ const [uploading, setUploading] = useState(false);
     const handleGenerateNewToken = async () => {
         setConfirmModal({
             isOpen: true,
-            title: "Gerar Novo Link",
-            message: "Isso invalidará o link de convite anterior. Deseja continuar?",
+            title: t('settings.messages.newLinkTitle'),
+            message: t('settings.messages.newLinkMessage'),
             variant: 'danger',
             onConfirm: async () => {
                 setConfirmModal(prev => ({ ...prev, isOpen: false }));
@@ -656,10 +662,10 @@ const [uploading, setUploading] = useState(false);
                     setInviteToken(newToken);
                     const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                     setInviteLink(`${baseUrl}/invite?token=${newToken}`);
-                    toast.success("Novo link gerado com sucesso!");
+                    toast.success(t('settings.messages.newLinkSuccess'));
                 } catch (e) {
                     console.error(e);
-                    toast.error("Erro ao gerar novo link.");
+                    toast.error(t('settings.messages.newLinkError'));
                 } finally {
                     setGeneratingToken(false);
                 }
@@ -670,8 +676,8 @@ const [uploading, setUploading] = useState(false);
     const handlePromote = async (uid: string, currentRole: string) => {
         setConfirmModal({
             isOpen: true,
-            title: "Alterar Função",
-            message: "Confirmar alteração de função?",
+            title: t('settings.messages.roleTitle'),
+            message: t('settings.messages.roleMessage'),
             variant: 'info',
             onConfirm: async () => {
                 setConfirmModal(prev => ({ ...prev, isOpen: false }));
@@ -688,9 +694,9 @@ const [uploading, setUploading] = useState(false);
                     });
 
                     setMembers(prev => prev.map(m => m.id === uid ? { ...m, role: newRole } : m));
-                    toast.success("Função atualizada com sucesso");
+                    toast.success(t('settings.messages.roleSuccess'));
                 } catch (e) {
-                    toast.error("Erro ao alterar função");
+                    toast.error(t('settings.messages.roleError'));
                 }
             }
         });
@@ -699,8 +705,8 @@ const [uploading, setUploading] = useState(false);
     const handleSetAnciao = async (uid: string) => {
         setConfirmModal({
             isOpen: true,
-            title: "Delegar Responsabilidade",
-            message: "Promover este membro a Superintendente de Serviço (Ancião)?",
+            title: t('settings.messages.elderTitle'),
+            message: t('settings.messages.elderMessage'),
             variant: 'info',
             onConfirm: async () => {
                 setConfirmModal(prev => ({ ...prev, isOpen: false }));
@@ -711,9 +717,9 @@ const [uploading, setUploading] = useState(false);
                         updatedAt: serverTimestamp()
                     });
                     setMembers(prev => prev.map(m => m.id === uid ? { ...m, role: 'ANCIAO' } : m));
-                    toast.success("Membro promovido a Ancião");
+                    toast.success(t('settings.messages.elderSuccess'));
                 } catch (e) {
-                    toast.error("Erro ao promover membro");
+                    toast.error(t('settings.messages.elderError'));
                 }
             }
         });
@@ -722,8 +728,8 @@ const [uploading, setUploading] = useState(false);
     const handleRemove = async (uid: string) => {
         setConfirmModal({
             isOpen: true,
-            title: "Remover Membro",
-            message: "Remover este usuário da congregação? Ele perderá acesso aos dados.",
+            title: t('settings.messages.removeTitle'),
+            message: t('settings.messages.removeMessage'),
             variant: 'danger',
             onConfirm: async () => {
                 setConfirmModal(prev => ({ ...prev, isOpen: false }));
@@ -737,9 +743,9 @@ const [uploading, setUploading] = useState(false);
                         updatedAt: serverTimestamp()
                     });
                     setMembers(prev => prev.filter(m => m.id !== uid));
-                    toast.success("Membro removido.");
+                    toast.success(t('settings.messages.removeSuccess'));
                 } catch (e) {
-                    toast.error("Erro ao remover usuário");
+                    toast.error(t('settings.messages.removeError'));
                 }
             }
         });
@@ -772,14 +778,14 @@ const [uploading, setUploading] = useState(false);
             }
 
             setShowEditModal(false);
-            toast.success("Perfil atualizado com sucesso!");
+            toast.success(t('settings.messages.profileSaved'));
             // Reload to reflect changes
             setTimeout(() => {
                 window.location.reload();
             }, 500);
         } catch (error: any) {
             console.error("Error updating profile:", error);
-            toast.error("Erro ao atualizar perfil: " + (error.message || "Tente novamente"));
+            toast.error(t('settings.messages.profileError', { error: error.message || t('settings.messages.tryAgain') }));
         } finally {
             setSaving(false);
             setUploading(false);
@@ -844,6 +850,9 @@ const [uploading, setUploading] = useState(false);
                                 if (file) {
                                     setSelectedFile(file);
                                     setPreviewUrl(URL.createObjectURL(file));
+                                    setEditName(profileName || user.displayName || '');
+                                    setShowEditModal(true);
+                                    e.target.value = '';
                                 }
                             }} />
                             <div className="min-w-0 flex-1">
@@ -1030,12 +1039,15 @@ const [uploading, setUploading] = useState(false);
                                         <h2 className="text-2xl font-bold text-main tracking-tight">{t('settings.account.editModal.title')}</h2>
                                         <p className="text-sm text-muted font-medium tracking-tight">{t('settings.account.editModal.subtitle')}</p>
                                     </div>
-                                    <button onClick={() => setShowEditModal(false)} className="p-2 hover:bg-background rounded-full transition-colors">
+                                    <button onClick={() => { setShowEditModal(false); setSelectedFile(null); setPreviewUrl(null); }} className="p-2 hover:bg-background rounded-full transition-colors">
                                         <X className="w-6 h-6 text-muted" />
                                     </button>
                                 </div>
 
                                 <div className="space-y-6">
+                                    {previewUrl && (
+                                        <img src={previewUrl} alt="" width={96} height={96} className="mx-auto rounded-full object-cover w-24 h-24" />
+                                    )}
                                     <div className="space-y-1.5">
                                         <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('settings.account.editModal.displayNameLabel')}</label>
                                         <input
@@ -1246,9 +1258,9 @@ const [uploading, setUploading] = useState(false);
                                         <div>
                                             <h3 className="font-bold text-main">{t('settings.admin.membersTitle')}</h3>
                                             <p className="text-xs text-muted">
-                                                {members.length === 1
+                                                {!membersError && (members.length === 1
                                                     ? t('settings.admin.memberCountSingular', { count: members.length })
-                                                    : t('settings.admin.memberCountPlural', { count: members.length })}
+                                                    : t('settings.admin.memberCountPlural', { count: members.length }))}
                                             </p>
                                         </div>
                                     </div>
@@ -1351,7 +1363,15 @@ const [uploading, setUploading] = useState(false);
                                             </div>
                                         );
                                     })}
-                                    {members.length === 0 && !membersLoading && (
+                                    {membersError && !membersLoading && (
+                                        <div role="alert" className="text-center py-4 text-sm text-red-600 dark:text-red-400">
+                                            <p>{t('settings.admin.loadError')}</p>
+                                            <button type="button" onClick={() => setMembersReload(n => n + 1)} className="mt-2 font-bold underline">
+                                                {t('settings.admin.retry')}
+                                            </button>
+                                        </div>
+                                    )}
+                                    {members.length === 0 && !membersLoading && !membersError && (
                                         <div className="text-center py-4 text-muted text-sm">{t('settings.admin.noMembers')}</div>
                                     )}
                                 </div>
@@ -1621,36 +1641,38 @@ const [uploading, setUploading] = useState(false);
                             </div>
                         </div>
 
-                        <h2 className="text-2xl font-bold text-main text-center mb-3">EXCLUIR CONTA DEFINITIVAMENTE?</h2>
+                        <h2 className="text-2xl font-bold text-main text-center mb-3">{t('settings.deleteModal.title')}</h2>
                         <p className="text-muted text-center mb-8 text-sm leading-relaxed">
-                            Esta ação é irreversível. Para confirmar, digite as informações abaixo exatamente como aparecem no seu perfil.
+                            {t('settings.deleteModal.description')}
                         </p>
 
                         <div className="space-y-5 mb-8">
                             <div>
-                                <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 ml-1">Seu E-mail</label>
+                                <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 ml-1">{t('settings.deleteModal.emailLabel')}</label>
                                 <input
                                     type="email"
                                     value={confirmEmail}
                                     onChange={(e) => setConfirmEmail(e.target.value)}
-                                    placeholder={user?.email || "seu@email.com"}
+                                    placeholder={user?.email ?? undefined}
                                     className="w-full bg-background border border-surface-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all"
                                 />
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 ml-1">Sua Congregação</label>
-                                <input
-                                    type="text"
-                                    value={confirmCongName}
-                                    onChange={(e) => setConfirmCongName(e.target.value)}
-                                    placeholder={actualCongName || "Nome da congregação"}
-                                    className="w-full bg-background border border-surface-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all"
-                                />
-                                <p className="text-[10px] text-muted mt-1.5 ml-1 opacity-60">
-                                    Dica: Digite <strong>"{actualCongName}"</strong>
-                                </p>
-                            </div>
+                            {!!congregationId && actualCongName && (
+                                <div>
+                                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2 ml-1">{t('settings.deleteModal.congLabel')}</label>
+                                    <input
+                                        type="text"
+                                        value={confirmCongName}
+                                        onChange={(e) => setConfirmCongName(e.target.value)}
+                                        placeholder={actualCongName}
+                                        className="w-full bg-background border border-surface-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all"
+                                    />
+                                    <p className="text-[10px] text-muted mt-1.5 ml-1 opacity-60">
+                                        {t('settings.deleteModal.hint', { name: actualCongName })}
+                                    </p>
+                                </div>
+                            )}
                         </div>
 
                         <div className="flex gap-4">
@@ -1659,13 +1681,13 @@ const [uploading, setUploading] = useState(false);
                                 disabled={isDeleting}
                                 className="flex-1 bg-surface-hover hover:bg-surface-active text-main py-4 rounded-xl font-bold text-sm transition-all border border-surface-border disabled:opacity-50"
                             >
-                                Cancelar
+                                {t('common.cancel')}
                             </button>
                             <button
                                 onClick={async () => {
                                     const currentAuthUser = auth.currentUser;
                                     if (!user?.uid || !currentAuthUser) {
-                                        toast.error("Sessão expirada. Faça login novamente.");
+                                        toast.error(t('settings.messages.sessionExpired'));
                                         return;
                                     }
 
@@ -1673,7 +1695,7 @@ const [uploading, setUploading] = useState(false);
                                     const lastSignInStr = currentAuthUser.metadata?.lastSignInTime;
                                     const lastSignInMs = lastSignInStr ? new Date(lastSignInStr).getTime() : 0;
                                     if (!lastSignInMs || isNaN(lastSignInMs) || Date.now() - lastSignInMs > 5 * 60 * 1000) {
-                                        toast.error("Por segurança, saia e faça login novamente antes de excluir sua conta.");
+                                        toast.error(t('settings.messages.recentLogin'));
                                         return;
                                     }
 
@@ -1723,14 +1745,14 @@ const [uploading, setUploading] = useState(false);
                                         await deleteUser(currentAuthUser);
 
                                         await authLogout();
-                                        toast.success("Conta excluída com sucesso.");
+                                        toast.success(t('settings.messages.accountDeleted'));
                                         window.location.href = '/login';
                                     } catch (error: any) {
                                         console.error("Delete error:", error);
                                         if (error?.code === 'auth/requires-recent-login') {
-                                            toast.error("Por segurança, saia e faça login novamente antes de excluir sua conta.");
+                                            toast.error(t('settings.messages.recentLogin'));
                                         } else {
-                                            toast.error("Erro ao excluir conta: " + (error?.message || "Erro desconhecido"));
+                                            toast.error(t('settings.messages.deleteError', { error: error?.message || t('settings.messages.unknownError') }));
                                         }
                                         setIsDeleting(false);
                                     }
@@ -1738,17 +1760,17 @@ const [uploading, setUploading] = useState(false);
                                 disabled={
                                     isDeleting ||
                                     confirmEmail.toLowerCase().trim() !== user?.email?.toLowerCase().trim() ||
-                                    confirmCongName.toLowerCase().trim() !== (actualCongName || '').toLowerCase().trim()
+                                    (!!congregationId && (!actualCongName || confirmCongName.toLowerCase().trim() !== actualCongName.toLowerCase().trim()))
                                 }
                                 className="flex-1 bg-red-600 hover:bg-red-700 text-white py-4 rounded-xl font-bold text-sm transition-all shadow-lg shadow-red-600/20 disabled:grayscale disabled:opacity-30 flex items-center justify-center gap-2"
                             >
                                 {isDeleting ? (
                                     <>
                                         <Loader2 className="w-4 h-4 animate-spin" />
-                                        Apagando...
+                                        {t('settings.deleteModal.deleting')}
                                     </>
                                 ) : (
-                                    "Excluir Agora"
+                                    t('settings.deleteModal.confirm')
                                 )}
                             </button>
                         </div>
@@ -1766,8 +1788,8 @@ const [uploading, setUploading] = useState(false);
                                     <Key className="w-4 h-4 sm:w-5 sm:h-5" />
                                 </div>
                                 <div className="min-w-0">
-                                    <h2 className="text-lg sm:text-xl font-bold text-main tracking-tight leading-tight">Permissões Detalhadas</h2>
-                                    <p className="text-xs text-muted font-medium truncate">Configurando acessos para {selectedMemberForPermissions.name || selectedMemberForPermissions.email}</p>
+                                    <h2 className="text-lg sm:text-xl font-bold text-main tracking-tight leading-tight">{t('settings.permissionsModal.title')}</h2>
+                                    <p className="text-xs text-muted font-medium truncate">{t('settings.permissionsModal.subtitle', { name: selectedMemberForPermissions.name || selectedMemberForPermissions.email })}</p>
                                 </div>
                             </div>
                             <button 
@@ -1784,9 +1806,9 @@ const [uploading, setUploading] = useState(false);
                             <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 p-3 sm:p-4 rounded-xl flex items-start gap-3">
                                 <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                                 <div>
-                                    <h4 className="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">Edição Bloqueada</h4>
+                                    <h4 className="text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wider">{t('settings.permissionsModal.blockedTitle')}</h4>
                                     <p className="text-xs text-red-700/80 dark:text-red-400/80 mt-1">
-                                        Você não pode alterar suas próprias permissões de acesso para evitar a perda acidental de privilégios de administração.
+                                        {t('settings.permissionsModal.blockedText')}
                                     </p>
                                 </div>
                             </div>
@@ -1795,42 +1817,42 @@ const [uploading, setUploading] = useState(false);
                         {/* Presets Rápidos */}
                         {selectedMemberForPermissions.id !== user?.uid && (
                             <div className="p-3 sm:p-4 bg-background/50 dark:bg-background/25 border border-surface-border rounded-xl">
-                                <span className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2">Configurações Rápidas (Presets)</span>
+                                <span className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2">{t('settings.permissionsModal.presets')}</span>
                                 <div className="flex flex-wrap gap-1.5 sm:gap-2">
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('maps_pub')}
                                         className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
-                                        Publicador
+                                        {t('settings.permissionsModal.presetPublisher')}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('witness_support')}
                                         className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
-                                        Ajudante de TP
+                                        {t('settings.permissionsModal.presetWitnessing')}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('view_only')}
                                         className="px-2.5 sm:px-3 py-1.5 bg-surface hover:bg-surface-hover border border-surface-border rounded-lg text-[11px] sm:text-xs font-bold text-main transition-colors active:scale-95"
                                     >
-                                        Somente Visualizar
+                                        {t('settings.permissionsModal.presetViewOnly')}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('local_admin')}
                                         className="px-2.5 sm:px-3 py-1.5 bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg text-[11px] sm:text-xs font-bold text-primary transition-colors active:scale-95"
                                     >
-                                        Acesso Total
+                                        {t('settings.permissionsModal.presetFull')}
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => applyPermissionsPreset('clear')}
                                         className="px-2.5 sm:px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-[11px] sm:text-xs font-bold text-red-600 dark:text-red-400 transition-colors active:scale-95"
                                     >
-                                        Limpar Tudo
+                                        {t('settings.permissionsModal.presetClear')}
                                     </button>
                                 </div>
                             </div>
@@ -1841,12 +1863,12 @@ const [uploading, setUploading] = useState(false);
                                 <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
                                     <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
                                         <MapIcon className="w-4 h-4 text-primary" />
-                                        <span>Mapas e Territórios</span>
+                                        <span>{t('settings.permissionsModal.maps')}</span>
                                     </div>
                                     <div className="flex flex-col gap-2">
                                         {[
-                                            { key: 'mapsView', label: 'Visualizar' },
-                                            { key: 'mapsEdit', label: 'Editar' }
+                                            { key: 'mapsView', label: t('settings.permissionsModal.view') },
+                                            { key: 'mapsEdit', label: t('settings.permissionsModal.edit') }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1876,12 +1898,12 @@ const [uploading, setUploading] = useState(false);
                                 <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
                                     <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
                                         <Store className="w-4 h-4 text-green-600 dark:text-green-400" />
-                                        <span>Testemunho Público</span>
+                                        <span>{t('settings.permissionsModal.witnessing')}</span>
                                     </div>
                                     <div className="flex flex-col gap-2">
                                         {[
-                                            { key: 'witnessingView', label: 'Visualizar' },
-                                            { key: 'witnessingEdit', label: 'Editar' }
+                                            { key: 'witnessingView', label: t('settings.permissionsModal.view') },
+                                            { key: 'witnessingEdit', label: t('settings.permissionsModal.edit') }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1911,14 +1933,14 @@ const [uploading, setUploading] = useState(false);
                                 <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
                                     <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
                                         <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                                        <span>Relatórios e Registros (S-12 / S-13)</span>
+                                        <span>{t('settings.permissionsModal.records')}</span>
                                     </div>
                                     <div className="flex flex-col gap-2">
                                         {[
-                                            { key: 'reportsView', label: 'Visualizar Relatórios' },
-                                            { key: 's12Manage', label: 'Gerenciar Cartões S-12' },
-                                            { key: 's13View', label: 'S-13: Visualizar' },
-                                            { key: 's13Edit', label: 'S-13: Editar' }
+                                            { key: 'reportsView', label: t('settings.permissionsModal.viewReports') },
+                                            { key: 's12Manage', label: t('settings.permissionsModal.manageS12') },
+                                            { key: 's13View', label: t('settings.permissionsModal.s13View') },
+                                            { key: 's13Edit', label: t('settings.permissionsModal.s13Edit') }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1948,12 +1970,12 @@ const [uploading, setUploading] = useState(false);
                                 <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
                                     <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
                                         <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                        <span>Gestão de Usuários (Congregação)</span>
+                                        <span>{t('settings.permissionsModal.users')}</span>
                                     </div>
                                     <div className="flex flex-col gap-2">
                                         {[
-                                            { key: 'membersInvite', label: 'Convidar Publicadores' },
-                                            { key: 'membersManage', label: 'Gerenciar Membros' }
+                                            { key: 'membersInvite', label: t('settings.permissionsModal.invite') },
+                                            { key: 'membersManage', label: t('settings.permissionsModal.manageMembers') }
                                         ].map((p) => {
                                             const isChecked = !!editingPermissions[p.key];
                                             const isDisabled = selectedMemberForPermissions.id === user?.uid;
@@ -1987,7 +2009,7 @@ const [uploading, setUploading] = useState(false);
                                 onClick={() => { setSelectedMemberForPermissions(null); setEditingPermissions({}); }}
                                 className="px-4 py-2.5 border border-surface-border text-muted rounded-xl text-xs font-bold hover:bg-background transition-colors whitespace-nowrap"
                             >
-                                Cancelar
+                                {t('common.cancel')}
                             </button>
                             <button
                                 onClick={handleSavePermissions}
@@ -1999,7 +2021,7 @@ const [uploading, setUploading] = useState(false);
                                 ) : (
                                     <Save className="w-3.5 h-3.5" />
                                 )}
-                                Salvar Permissões
+                                {t('settings.permissionsModal.save')}
                             </button>
                         </div>
                     </div>
