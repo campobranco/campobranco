@@ -7,33 +7,43 @@ export const formatRelativeDate = (date: Date): string => {
     const diffTime = Math.abs(today.getTime() - target.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
+    // Futuro usa o mesmo cálculo do passado, sobre a data espelhada em torno de hoje
+    const isFuture = target.getTime() > today.getTime();
+    const past = isFuture
+        ? new Date(today.getFullYear(), today.getMonth(), today.getDate() - diffDays)
+        : date;
+    const phrase = (value: number, singular: string, plural: string) => {
+        const magnitude = `${value} ${value === 1 ? singular : plural}`;
+        return isFuture ? `em ${magnitude}` : `${magnitude} atrás`;
+    };
+
     const dateString = date.toLocaleDateString('pt-BR');
     let relativeString = '';
 
     if (diffDays <= 30) {
-        relativeString = `${diffDays} ${diffDays === 1 ? 'dia' : 'dias'} atrás`;
+        relativeString = phrase(diffDays, 'dia', 'dias');
         if (diffDays === 0) relativeString = 'hoje';
     } else if (diffDays <= 365) {
         // Use simpler month calculation for user friendliness
-        let months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+        let months = (now.getFullYear() - past.getFullYear()) * 12 + (now.getMonth() - past.getMonth());
         // Adjust if day of month hasn't passed yet
-        if (now.getDate() < date.getDate()) months--;
+        if (now.getDate() < past.getDate()) months--;
 
         if (months < 1) months = 1; // Fallback for edge cases just over 30 days
 
-        relativeString = `${months} ${months === 1 ? 'mês' : 'meses'} atrás`;
+        relativeString = phrase(months, 'mês', 'meses');
     } else {
-        let years = now.getFullYear() - date.getFullYear();
+        let years = now.getFullYear() - past.getFullYear();
         // Adjust if date hasn't passed yet in the current year
         const currentMonth = now.getMonth();
-        const targetMonth = date.getMonth();
-        if (currentMonth < targetMonth || (currentMonth === targetMonth && now.getDate() < date.getDate())) {
+        const targetMonth = past.getMonth();
+        if (currentMonth < targetMonth || (currentMonth === targetMonth && now.getDate() < past.getDate())) {
             years--;
         }
 
         if (years < 1) years = 1; // Should technically be months logic above, but fail-safe
 
-        relativeString = `${years} ${years === 1 ? 'ano' : 'anos'} atrás`;
+        relativeString = phrase(years, 'ano', 'anos');
     }
 
     return `${dateString} (${relativeString})`;

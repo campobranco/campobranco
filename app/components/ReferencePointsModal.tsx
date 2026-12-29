@@ -29,6 +29,7 @@ import {
 import { geocodeAddress } from '@/lib/services/geocoding';
 import dynamic from 'next/dynamic';
 import { MapSkeleton } from '@/app/components/Skeleton';
+import ConfirmationModal from '@/app/components/ConfirmationModal';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 
@@ -78,6 +79,7 @@ export default function ReferencePointsModal({
     const [loading, setLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingPoint, setEditingPoint] = useState<ReferencePoint | null>(null);
+    const [pointToDelete, setPointToDelete] = useState<{ id: string; name: string } | null>(null);
 
     // Form states
     const [name, setName] = useState('');
@@ -139,6 +141,7 @@ export default function ReferencePointsModal({
             fetchPoints();
             setIsFormOpen(false);
             setEditingPoint(null);
+            setPointToDelete(null);
             clearForm();
         }
     }, [isOpen, congregationId, cityId, fetchPoints]);
@@ -189,10 +192,10 @@ export default function ReferencePointsModal({
         setIsFormOpen(true);
     };
 
-    const handleDeleteClick = async (pointId: string, pointName: string) => {
-        if (!confirm(t('referencePoints.deleteConfirm', { name: pointName }))) {
-            return;
-        }
+    const handleConfirmDelete = async () => {
+        if (!pointToDelete) return;
+        const pointId = pointToDelete.id;
+        setPointToDelete(null);
 
         const toastId = toast.loading(t('referencePoints.deletingToast'));
         const result = await deleteReferencePoint(pointId);
@@ -520,7 +523,7 @@ export default function ReferencePointsModal({
                                                     {canDelete && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleDeleteClick(point.id, point.name)}
+                                                            onClick={() => setPointToDelete({ id: point.id, name: point.name })}
                                                             className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                                                             title={t('referencePoints.deleteTitle')}
                                                         >
@@ -537,6 +540,16 @@ export default function ReferencePointsModal({
                     )}
                 </div>
             </div>
+
+            <ConfirmationModal
+                isOpen={pointToDelete !== null}
+                onClose={() => setPointToDelete(null)}
+                onConfirm={handleConfirmDelete}
+                title={t('referencePoints.deleteTitle')}
+                message={t('referencePoints.deleteConfirm', { name: pointToDelete?.name ?? '' })}
+                confirmText={t('referencePoints.deleteTitle')}
+                cancelText={t('referencePoints.cancelBtn')}
+            />
         </div>
     );
 }
