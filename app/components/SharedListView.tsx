@@ -8,7 +8,7 @@ import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/services/
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
-import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation } from '@/lib/contracts/mutations/visitMutations';
+import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation, setAddressRevisitingMutation } from '@/lib/contracts/mutations/visitMutations';
 import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
 import { SharePageSkeleton } from '@/app/components/Skeleton';
@@ -19,6 +19,7 @@ import {
     Building2,
     ChevronRight,
     Share2,
+    Repeat,
     CheckCircle2,
     ThumbsUp,
     ThumbsDown,
@@ -510,12 +511,29 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 userName: visitData.userName
             });
             if (!resData.success) throw new Error(resData.error || t('sharedList.saveVisitError'));
+
+            if (data.isRevisiting !== undefined) {
+                const revisitResult = await setAddressRevisitingMutation({
+                    addressId: savedItem.id,
+                    sharedListId: id as string,
+                    isRevisiting: data.isRevisiting,
+                    publisherName: data.publisherName
+                });
+                if (revisitResult.success) {
+                    setItems(prev => prev.map(item =>
+                        item.id === savedItem.id ? { ...item, isRevisiting: data.isRevisiting } : item
+                    ));
+                } else {
+                    console.error("Error saving revisit mark:", revisitResult.message);
+                    toast.error(t('visitReport.revisitingSaveError'));
+                }
+            }
         } catch (e: any) {
             console.error("Error saving visit:", e);
             toast.error(e.message || t('sharedList.saveConnectionError'));
             setItems(prev => prev.map(item =>
                 item.id === savedItem.id
-                    ? { ...item, completed: false, visitStatus: savedItem.visitStatus }
+                    ? savedItem
                     : item
             ));
         }
@@ -754,6 +772,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                                     {item.street}{!item.street?.includes(item.number || '') && item.number !== 'S/N' ? `, ${item.number}` : ''}{item.complement ? ` - ${item.complement}` : ''}
                                                 </h3>
                                                 <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted">
+                                                    {item.isRevisiting && <span className="flex items-center gap-1 text-[10px]"><Repeat className="w-3 h-3" />{t('visitReport.revisiting')}</span>}
                                                     {item.isActive === false && (item.inactivatedAt) && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Calendar className="w-3 h-3" /> Desativado em: {new Date(item.inactivatedAt).toLocaleDateString('pt-BR')}</span>}
                                                 </div>
                                             </>

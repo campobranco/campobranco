@@ -57,7 +57,7 @@ export default function VisitReportModal({
     congregationType: propType,
     forcedCongregationType
 }: VisitReportModalProps) {
-    const { congregationType: authType, profileName, user } = useAuth();
+    const { congregationType: authType, congregationId: userCongregationId, profileName, user } = useAuth();
     const { t } = useTranslation();
     const [fetchedCategory, setFetchedCategory] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
 
@@ -76,6 +76,22 @@ export default function VisitReportModal({
             });
         }
     }, [address.congregationId, address.data?.congregationId]);
+
+    // "Revisitando" é lido do endereço (fonte da verdade), não do snapshot da lista.
+    // null = indisponível (sem login, outra congregação ou falha na leitura): o controle não aparece.
+    const [revisit, setRevisit] = useState<{ saved: boolean; checked: boolean; by: string | null } | null>(null);
+
+    useEffect(() => {
+        if (!user || !userCongregationId) return;
+        getDoc(doc(db, 'addresses', address.id)).then(snap => {
+            const data = snap.data();
+            if (!data || data.congregationId !== userCongregationId) return;
+            const saved = data.isRevisiting === true;
+            setRevisit({ saved, checked: saved, by: data.revisitingBy ?? null });
+        }).catch(err => {
+            console.error("[VISIT_MODAL] Erro ao ler marcação de revisita:", err);
+        });
+    }, [address.id, user, userCongregationId]);
 
     // 2. Categoria direta do documento da congregação (sem fallbacks ou inferências)
     const congregationType =
@@ -182,12 +198,19 @@ export default function VisitReportModal({
             return;
         }
 
+        const revisitingChange = revisit && revisit.checked !== revisit.saved ? revisit.checked : undefined;
+        if (revisitingChange && !publisherName.trim()) {
+            toast.error(t('visitReport.revisitingNameRequired'));
+            return;
+        }
+
         setLoading(true);
         try {
             await onSave({
                 status: finalStatus,
                 observations,
-                publisherName: publisherName.trim()
+                publisherName: publisherName.trim(),
+                isRevisiting: revisitingChange
             });
             onClose();
         } catch (error) {
@@ -354,6 +377,21 @@ export default function VisitReportModal({
                                 placeholder={t('visitReport.publisherPlaceholder')}
                             />
                         </div>
+
+                        {revisit && congregationType !== 'TRADITIONAL' && address.isActive !== false && (
+                            <button
+                                type="button"
+                                aria-pressed={revisit.checked}
+                                onClick={() => setRevisit({ ...revisit, checked: !revisit.checked })}
+                                className="w-full flex items-center gap-2 py-1 text-left text-xs text-muted hover:text-main transition-colors"
+                            >
+                                {revisit.checked ? <CheckCircle className="w-4 h-4 shrink-0" /> : <Square className="w-4 h-4 shrink-0" />}
+                                <span className="font-medium">{t('visitReport.revisiting')}</span>
+                                {revisit.saved && revisit.by && (
+                                    <span className="truncate opacity-70">· {t('visitReport.revisitingBy', { name: revisit.by })}</span>
+                                )}
+                            </button>
+                        )}
 
                         {/* Actions */}
                         <div className="flex gap-2 pt-2">

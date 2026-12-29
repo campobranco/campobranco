@@ -41,6 +41,38 @@ async function syncSnapshotVisitStatus(shareId: string, addressId: string, statu
     }
 }
 
+/**
+ * Marca ou desmarca um endereço como "revisitando". A marca é permanente (não
+ * zera no novo ciclo). O nome fica só no endereço (leitura autenticada); o
+ * snapshot, de leitura pública, recebe apenas o indicador.
+ */
+export async function setAddressRevisiting(params: {
+    addressId: string;
+    shareId: string;
+    isRevisiting: boolean;
+    publisherName: string;
+}): Promise<void> {
+    const { addressId, shareId, isRevisiting } = params;
+    const publisherName = params.publisherName.trim();
+    if (isRevisiting && !publisherName) {
+        throw new Error('Informe o nome de quem está revisitando.');
+    }
+
+    const snapshots = await getDocs(query(
+        collection(db, 'shared_list_snapshots'),
+        where('sharedListId', '==', shareId),
+        where('itemId', '==', addressId)
+    ));
+
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'addresses', addressId), {
+        isRevisiting,
+        revisitingBy: isRevisiting ? publisherName : null
+    });
+    snapshots.docs.forEach(d => batch.update(d.ref, { 'data.isRevisiting': isRevisiting }));
+    await batch.commit();
+}
+
 export async function reportVisit(shareId: string, visitData: any) {
     try {
         // 1. Verifica se a lista compartilhada existe e não está expirada

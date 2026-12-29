@@ -333,7 +333,10 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (
         (isSameCongregation(resource.data) && (isAdmin() || isServant() || hasPermission('maps', 'edit'))) ||
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot'])
+          .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot']) ||
+        // Marcação "revisitando": qualquer membro, só na própria congregação
+        (isSameCongregation(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRevisiting', 'revisitingBy']))
       );
       
       // Subcoleção de Histórico de Endereço
@@ -449,6 +452,11 @@ service cloud.firestore {
           request.resource.data.data is map &&
           resource.data.data is map &&
           request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['visitStatus', 'lat', 'lng', 'googleMapsLink', 'wazeLink'])
+        ) ||
+        (
+          isSameCongregation(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']) &&
+          request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['isRevisiting'])
         )
       );
       allow delete: if (isAdmin() || isServant()) && isSameCongregation(resource.data);

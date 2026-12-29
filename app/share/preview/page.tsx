@@ -23,6 +23,7 @@ import {
     ChevronDown,
     MoreVertical,
     Calendar,
+    Repeat,
     AlertTriangle,
     User
 } from 'lucide-react';
@@ -46,7 +47,7 @@ import { toast } from 'sonner';
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/services/shared_lists';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { reportVisit, deleteVisitByAddressAndShare } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, setAddressRevisiting } from '@/lib/services/visits';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getReferencePoints } from '@/lib/services/reference_points';
@@ -72,6 +73,7 @@ interface PreviewItem {
     isMinor?: boolean;
     isStudent?: boolean;
     isNeurodivergent?: boolean;
+    isRevisiting?: boolean;
     visitStatus?: string;
     congregationId?: string;
     territoryId?: string;
@@ -183,6 +185,7 @@ function SharedPreviewContent() {
                     isMinor: sourceData.isMinor,
                     isStudent: sourceData.isStudent,
                     isNeurodivergent: sourceData.isNeurodivergent,
+                    isRevisiting: sourceData.isRevisiting,
                     observations: sourceData.observations,
                     visitStatus: sourceData.visitStatus,
                     congregationId: sourceData.congregationId || listData.congregationId,
@@ -314,10 +317,25 @@ function SharedPreviewContent() {
                 throw new Error(resData.error || 'Erro ao salvar visita');
             }
 
+            if (data.isRevisiting !== undefined) {
+                try {
+                    await setAddressRevisiting({
+                        addressId: selectedAddressForReport.id,
+                        shareId,
+                        isRevisiting: data.isRevisiting,
+                        publisherName: data.publisherName
+                    });
+                } catch (revisitError) {
+                    console.error("Error saving revisit mark:", revisitError);
+                    toast.error("A visita foi salva, mas não foi possível salvar a marcação de revisita.");
+                    data = { ...data, isRevisiting: undefined };
+                }
+            }
+
             // Refresh Local State (Optimistic + Server Fetch)
             setItems(prev => prev.map(item =>
                 item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: data.status, visitNotes: data.observations || '', completed: data.status === 'contacted' }
+                    ? { ...item, visitStatus: data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting }
                     : item
             ));
 
@@ -569,6 +587,11 @@ function SharedPreviewContent() {
                                             {item.complement ? ` - ${item.complement}` : ''}
                                         </h3>
                                         {!user && <Lock className="w-3 h-3 text-muted" />}
+                                        {item.isRevisiting && (
+                                            <span className="shrink-0 flex items-center gap-1 text-[10px] text-muted">
+                                                <Repeat className="w-3 h-3" /> Revisitando
+                                            </span>
+                                        )}
                                     </div>
 
                                     <div className={`flex flex-wrap items-center gap-2 mt-1 text-xs text-muted ${item.visitStatus && item.visitStatus !== 'none' ? (item.visitStatus === 'doNotVisit' ? 'opacity-70' : 'grayscale opacity-70') : ''}`}>

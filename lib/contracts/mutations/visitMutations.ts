@@ -1,4 +1,4 @@
-import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting } from '@/lib/services/visits';
 import { MutationResult } from './types';
 
 export interface ReportVisitInput {
@@ -24,7 +24,8 @@ export async function reportVisitMutation(input: ReportVisitInput): Promise<Muta
 
     try {
         const { sharedListId, ...visitData } = input;
-        await reportVisit(sharedListId, visitData);
+        const result = await reportVisit(sharedListId, visitData);
+        if (!result.success) return { success: false, error: result.error };
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };
@@ -37,7 +38,23 @@ export async function deleteVisitMutation(input: DeleteVisitInput): Promise<Muta
     }
 
     try {
-        await deleteVisitByAddressAndShare(input.addressId, input.sharedListId);
+        const result = await deleteVisitByAddressAndShare(input.addressId, input.sharedListId);
+        if (!result.success) return { success: false, error: result.error };
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, message: error.message };
+    }
+}
+
+export async function setAddressRevisitingMutation(input: {
+    addressId: string;
+    sharedListId: string;
+    isRevisiting: boolean;
+    publisherName: string;
+}): Promise<MutationResult> {
+    try {
+        const { sharedListId: shareId, ...rest } = input;
+        await setAddressRevisiting({ ...rest, shareId });
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };
