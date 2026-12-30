@@ -21,6 +21,7 @@ import { getVisitTimestampMs } from './shared_lists';
 import { formatAddressText } from '@/lib/domain/addressText';
 import { isMasterEmail, resolveRole } from '../rbac';
 import { caresForCongregation, RETURNED_CARD_MESSAGE } from '../utils/returnedCard';
+import { madeTheMark } from '../utils/doNotVisit';
 
 const TABLE = 'visits';
 
@@ -67,13 +68,13 @@ export async function assertVisitNotReturned(visitId: string) {
     if (currentCycle([visit as { data: () => any }], list).length) await assertCardNotReturned(list);
 }
 
-// Endereço escrito na visita: apagar o cadastro depois não pode quebrar relatório nem histórico
-async function readAddressText(addressId: string): Promise<string> {
+// null: não deu para ler, e sem saber se há "não visitar" o endereço não é reescrito
+async function readAddress(addressId: string): Promise<Record<string, any> | null> {
     try {
-        return formatAddressText((await getDoc(doc(db, 'addresses', addressId))).data());
+        return (await getDoc(doc(db, 'addresses', addressId))).data() || {};
     } catch (err) {
-        console.warn('[readAddressText] Endereço não lido:', err);
-        return '';
+        console.warn('[readAddress] Endereço não lido:', err);
+        return null;
     }
 }
 
@@ -104,6 +105,60 @@ async function syncSnapshotVisitStatus(shareId: string, addressId: string, statu
         await batch.commit();
     } catch (err) {
         console.warn('[syncSnapshotVisitStatus] Falha ao sincronizar status no snapshot:', err);
+    }
+}
+
+/**
+ * Edição (nextStatus) ou exclusão (null) pelo histórico: o que muda no "não visitar" do
+ * endereço. Devolve null quando a marcação não é afetada.
+ */
+export async function doNotVisitChange(visitId: string, nextStatus: string | null) {
+    const visit = (await getDoc(doc(db, TABLE, visitId))).data();
+    if (!visit?.addressId) return null;
+    const address = await readAddress(visit.addressId);
+    // Sem leitura ou cadastro apagado
+    if (!address?.congregationId) return null;
+
+    const proof = visit.sharedListId ? { linkProof: linkProof(visit.sharedListId) } : {};
+    let data: Record<string, any>;
+    if (nextStatus !== 'doNotVisit' && madeTheMark(address, visitId, visit.status)) {
+        data = nextStatus
+            ? { visitStatus: nextStatus, doNotVisitVisitId: null, ...proof }
+            : { visitStatus: null, doNotVisitVisitId: null, lastVisitedAt: null, lastVisitedBy: null, ...proof };
+    } else if (nextStatus === 'doNotVisit' && visit.status !== 'doNotVisit' && address.visitStatus !== 'doNotVisit') {
+        data = { visitStatus: 'doNotVisit', doNotVisitVisitId: visitId, ...proof };
+    } else {
+        return null;
+    }
+
+    return {
+        addressRef: doc(db, 'addresses', visit.addressId),
+        data,
+        syncCard: async () => {
+            if (data.visitStatus !== 'doNotVisit') {
+                await clearDoNotVisitFromCards(visit.addressId, address.congregationId);
+            }
+            if (visit.sharedListId) {
+                await syncSnapshotVisitStatus(visit.sharedListId, visit.addressId, data.visitStatus || 'none');
+            }
+        },
+    };
+}
+
+// Marcação removida: os cartões que a copiaram deixam de mostrá-la
+export async function clearDoNotVisitFromCards(addressId: string, congregationId: string) {
+    try {
+        const snaps = await getDocs(query(
+            collection(db, 'shared_list_snapshots'),
+            where('congregationId', '==', congregationId),
+            where('itemId', '==', addressId)
+        ));
+        // Um a um: link vencido recusa a escrita e não pode impedir os demais
+        await Promise.allSettled(snaps.docs
+            .filter(d => d.data().data?.visitStatus === 'doNotVisit')
+            .map(d => updateDoc(d.ref, { 'data.visitStatus': 'none' })));
+    } catch (err) {
+        console.warn('[clearDoNotVisitFromCards] Falha ao atualizar os cartões:', err);
     }
 }
 
@@ -185,10 +240,12 @@ export async function reportVisit(shareId: string, visitData: any) {
         delete finalVisitData.userId;
         // O texto do endereço vem do cadastro, nunca de quem chama, e vale o do primeiro registro
         delete finalVisitData.addressText;
-        const addressText = visitData.addressId ? await readAddressText(visitData.addressId) : '';
+        const address = visitData.addressId ? await readAddress(visitData.addressId) : null;
+        const addressText = address ? formatAddressText(address) : '';
         const written = addressText ? { addressText } : {};
 
         let docId: string;
+        let previousStatus: string | undefined;
         if (visitData.addressId) {
             const existingQ = query(
                 collection(db, TABLE),
@@ -204,6 +261,7 @@ export async function reportVisit(shareId: string, visitData: any) {
                     updatedAt: serverTimestamp(),
                 });
                 docId = existingDoc.id;
+                previousStatus = existingDoc.data().status;
             } else {
                 const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, ...written, userId: uid });
                 docId = docRef.id;
@@ -215,23 +273,33 @@ export async function reportVisit(shareId: string, visitData: any) {
 
         if (uid) await linkVisitor(uid, shareId, list.congregationId);
 
-        // Atualiza ativamente o documento do endereço correspondente com o status
+        // Atualiza ativamente o documento do endereço correspondente com o status.
+        // "Não visitar" feito por outra visita fica como está.
+        const marked = address?.visitStatus === 'doNotVisit';
+        const markHeld = marked && !madeTheMark(address!, docId, previousStatus);
         if (visitData.addressId) {
-            try {
-                await updateDoc(doc(db, 'addresses', visitData.addressId), {
-                    visitStatus: visitData.status,
-                    lastVisitedAt: new Date().toISOString(),
-                    lastVisitedBy: uid,
-                    notes: visitData.notes || '',
-                    linkProof: linkProof(shareId)
-                });
-            } catch (err) {
-                console.warn('Silent skip address update (permissions caching or timeout)', err);
+            if (address && !markHeld) {
+                try {
+                    await updateDoc(doc(db, 'addresses', visitData.addressId), {
+                        visitStatus: visitData.status,
+                        lastVisitedAt: new Date().toISOString(),
+                        lastVisitedBy: uid,
+                        notes: visitData.notes || '',
+                        ...(visitData.status === 'doNotVisit' ? { doNotVisitVisitId: docId }
+                            : marked ? { doNotVisitVisitId: null } : {}),
+                        linkProof: linkProof(shareId)
+                    });
+                } catch (err) {
+                    console.warn('Silent skip address update (permissions caching or timeout)', err);
+                }
             }
-            await syncSnapshotVisitStatus(shareId, visitData.addressId, visitData.status);
+            if (marked && !markHeld && visitData.status !== 'doNotVisit') {
+                await clearDoNotVisitFromCards(visitData.addressId, list.congregationId);
+            }
+            await syncSnapshotVisitStatus(shareId, visitData.addressId, markHeld ? 'doNotVisit' : visitData.status);
         }
 
-        return { success: true, id: docId };
+        return { success: true, id: docId, markHeld };
     } catch (error: any) {
         console.error('Error reporting visit:', error);
         return { success: false, error: error.message };
@@ -258,27 +326,31 @@ export async function deleteVisitByAddressAndShare(addressId: string, shareId: s
         const list = (await getDoc(doc(db, 'shared_lists', shareId))).data() || {};
         await assertCardNotReturned(list);
         const [visitDoc] = currentCycle((await getDocs(q)).docs, list);
-        if (!visitDoc) return { success: true }; // Already deleted or not found
+        const address = await readAddress(addressId);
+        const marked = address?.visitStatus === 'doNotVisit';
+        // Already deleted or not found
+        if (!visitDoc) return { success: true, markHeld: marked };
 
+        const markHeld = marked && !madeTheMark(address!, visitDoc.id, visitDoc.data().status);
         const batch = writeBatch(db);
         batch.delete(visitDoc.ref);
 
-        // Também reverte o status de visita do endereço
-        try {
+        // Também reverte o status de visita do endereço, salvo "não visitar" de outra origem
+        if (address && !markHeld) {
             batch.update(doc(db, 'addresses', addressId), {
                 visitStatus: null,
                 lastVisitedAt: null,
                 lastVisitedBy: null,
+                ...(marked ? { doNotVisitVisitId: null } : {}),
                 linkProof: linkProof(shareId)
             });
-        } catch (err) {
-            console.warn('Silent skip address reset', err);
         }
 
         await batch.commit();
-        await syncSnapshotVisitStatus(shareId, addressId, 'none');
+        if (marked && !markHeld) await clearDoNotVisitFromCards(addressId, list.congregationId);
+        await syncSnapshotVisitStatus(shareId, addressId, markHeld ? 'doNotVisit' : 'none');
 
-        return { success: true };
+        return { success: true, markHeld };
     } catch (error: any) {
         console.error('Error deleting visit by address and share:', error);
         return { success: false, error: error.message };
@@ -345,7 +417,7 @@ export async function markAllAddressesAsWorked(params: {
         // 4. Filtra endereços que precisam ser marcados
         const toMark = activeAddresses.filter(addr => {
             const existing = visitsByAddress.get(addr.id);
-            return !existing || existing.status !== 'contacted';
+            return !existing || !['contacted', 'doNotVisit'].includes(existing.status);
         });
 
         if (toMark.length === 0) return { success: true, count: 0 };

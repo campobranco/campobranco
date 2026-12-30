@@ -1,4 +1,4 @@
-import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting, assertVisitNotReturned } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting, assertVisitNotReturned, doNotVisitChange } from '@/lib/services/visits';
 import { MutationResult } from './types';
 
 export interface ReportVisitInput {
@@ -17,7 +17,7 @@ export interface DeleteVisitInput {
     sharedListId: string;
 }
 
-export async function reportVisitMutation(input: ReportVisitInput): Promise<MutationResult> {
+export async function reportVisitMutation(input: ReportVisitInput): Promise<MutationResult<{ markHeld: boolean }>> {
     if (!input.sharedListId || !input.addressId) {
         return { success: false, message: 'Dados inválidos para registrar a visita.' };
     }
@@ -26,13 +26,13 @@ export async function reportVisitMutation(input: ReportVisitInput): Promise<Muta
         const { sharedListId, ...visitData } = input;
         const result = await reportVisit(sharedListId, visitData);
         if (!result.success) return { success: false, error: result.error };
-        return { success: true };
+        return { success: true, ...(result.markHeld ? { data: { markHeld: true } } : {}) };
     } catch (error: any) {
         return { success: false, message: error.message };
     }
 }
 
-export async function deleteVisitMutation(input: DeleteVisitInput): Promise<MutationResult> {
+export async function deleteVisitMutation(input: DeleteVisitInput): Promise<MutationResult<{ markHeld: boolean }>> {
     if (!input.addressId || !input.sharedListId) {
         return { success: false, message: 'ID de endereço ou mapa não fornecidos.' };
     }
@@ -40,7 +40,7 @@ export async function deleteVisitMutation(input: DeleteVisitInput): Promise<Muta
     try {
         const result = await deleteVisitByAddressAndShare(input.addressId, input.sharedListId);
         if (!result.success) return { success: false, error: result.error };
-        return { success: true };
+        return { success: true, ...(result.markHeld ? { data: { markHeld: true } } : {}) };
     } catch (error: any) {
         return { success: false, message: error.message };
     }
@@ -65,7 +65,7 @@ export async function setAddressRevisitingMutation(input: {
 // Histórico de Visitas (Dashboard)
 // ----------------------------------------------------
 
-import { doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc, deleteDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export interface UpdateVisitHistoryInput {
@@ -94,7 +94,16 @@ export async function updateVisitHistoryMutation(input: UpdateVisitHistoryInput)
             payload.publisherName = input.publisherName;
             payload.userName = input.publisherName;
         }
-        await updateDoc(visitRef, payload);
+        const mark = await doNotVisitChange(input.visitId, input.status);
+        if (mark) {
+            const batch = writeBatch(db);
+            batch.update(visitRef, payload);
+            batch.update(mark.addressRef, mark.data);
+            await batch.commit();
+            await mark.syncCard();
+        } else {
+            await updateDoc(visitRef, payload);
+        }
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };
@@ -111,7 +120,16 @@ export async function deleteVisitHistoryMutation(input: DeleteVisitHistoryInput)
     try {
         const visitRef = doc(db, 'visits', input.visitId);
         await assertVisitNotReturned(input.visitId);
-        await deleteDoc(visitRef);
+        const mark = await doNotVisitChange(input.visitId, null);
+        if (mark) {
+            const batch = writeBatch(db);
+            batch.delete(visitRef);
+            batch.update(mark.addressRef, mark.data);
+            await batch.commit();
+            await mark.syncCard();
+        } else {
+            await deleteDoc(visitRef);
+        }
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };

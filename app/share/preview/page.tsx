@@ -37,6 +37,7 @@ import BottomNav from '@/app/components/BottomNav';
 import MapAppSelectModal from '@/app/components/MapAppSelectModal';
 import { toast } from 'sonner';
 import { caresForCongregation, RETURNED_CARD_MESSAGE } from '@/lib/utils/returnedCard';
+import { cardVisitStatus } from '@/lib/utils/doNotVisit';
 
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -209,7 +210,7 @@ function SharedPreviewContent() {
             });
             const mergedItems = uniqueAddresses.map(addr => {
                 const visitRecord = latestVisitsByAddress.get(addr.id);
-                const finalStatus = visitRecord?.status || addr.visitStatus || 'none';
+                const finalStatus = cardVisitStatus(addr.visitStatus, visitRecord?.status);
                 return {
                     ...addr,
                     visitStatus: finalStatus,
@@ -334,7 +335,7 @@ function SharedPreviewContent() {
             // Refresh Local State (Optimistic + Server Fetch)
             setItems(prev => prev.map(item =>
                 item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting }
+                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting }
                     : item
             ));
 
@@ -361,7 +362,7 @@ function SharedPreviewContent() {
             // Optimistic UI Update: Reset status to 'none' and clear visitNotes
             setItems(prev => prev.map(item =>
                 item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: 'none', visitNotes: '', completed: false }
+                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : 'none', visitNotes: '', completed: false }
                     : item
             ));
 

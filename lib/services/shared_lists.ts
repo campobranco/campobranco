@@ -55,7 +55,7 @@ function stripUndefinedFields<T extends Record<string, any>>(obj: T): Record<str
 // endereço e nas visitas, que exigem conta.
 const VISIT_HISTORY_FIELDS = [
     'notes', 'visit_notes', 'lastVisitedAt', 'last_visited_at',
-    'lastVisitedBy', 'last_visited_by', 'revisitingBy', 'linkProof',
+    'lastVisitedBy', 'last_visited_by', 'revisitingBy', 'linkProof', 'doNotVisitVisitId',
 ];
 
 function withoutVisitHistory(address: Record<string, any>): Record<string, any> {
@@ -546,7 +546,7 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
                     if (!latest) return;
 
                     const currentSnapStatus = snapData.data?.visitStatus || 'none';
-                    if (currentSnapStatus !== latest.status) {
+                    if (currentSnapStatus !== 'doNotVisit' && currentSnapStatus !== latest.status) {
                         syncBatch.update(snapDoc.ref, { 'data.visitStatus': latest.status });
                         syncCount++;
                         const memItem = itemsMap.get(itemId);

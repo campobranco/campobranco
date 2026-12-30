@@ -7,6 +7,7 @@ import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/shar
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
 import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation, setAddressRevisitingMutation } from '@/lib/contracts/mutations/visitMutations';
 import { caresForCongregation } from '@/lib/utils/returnedCard';
+import { cardVisitStatus } from '@/lib/utils/doNotVisit';
 import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
 import { SharePageSkeleton } from '@/app/components/Skeleton';
@@ -156,7 +157,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                         const sourceData = item.data || item;
                         const actualId = item.itemId || item.id;
                         const result = latestVisitsByAddress.get(actualId);
-                        const resolvedStatus = result?.status || sourceData.visitStatus || item.visitStatus || 'none';
+                        const resolvedStatus = cardVisitStatus(sourceData.visitStatus || item.visitStatus, result?.status);
                         return {
                             ...item,
                             ...sourceData,
@@ -506,6 +507,11 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 userName: visitData.userName
             });
             if (!resData.success) throw new Error(resData.error || t('sharedList.saveVisitError'));
+            if (resData.data?.markHeld) {
+                setItems(prev => prev.map(item =>
+                    item.id === savedItem.id ? { ...item, visitStatus: 'doNotVisit' } : item
+                ));
+            }
 
             if (data.isRevisiting !== undefined) {
                 const revisitResult = await setAddressRevisitingMutation({
@@ -541,7 +547,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
             if (!resData.success) throw new Error(resData.error || t('sharedList.deleteVisitError'));
             setItems(prev => prev.map(item =>
                 item.id === visitingItem.id
-                    ? { ...item, completed: false, visitStatus: 'none', visitNotes: '' }
+                    ? { ...item, completed: false, visitStatus: resData.data?.markHeld ? 'doNotVisit' : 'none', visitNotes: '' }
                     : item
             ));
             toast.success(t('sharedList.deleteVisitSuccess'));

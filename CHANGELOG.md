@@ -1,3 +1,7 @@
+## 1.1.29 - 2026-12-30
+
+- **Correções lote 3 — não visitar**: o publicador marca direto no registro da visita e outra visita no mesmo endereço não sobrepõe a marcação; editar ou excluir a visita que marcou a remove, inclusive das cópias nos cartões. Fora isso, só desativa quem cuida dos territórios (servo e ancião da congregação, superintendente no circuito, ADMIN e permissão de mapas), na tela e nas regras. Subir app e regras juntos.
+
 ## 1.1.28 - 2026-12-30
 
 - **Correções lote 2 — cartão devolvido**: devolvido é trabalho acabado; nas 24 horas o responsável retoma para registrar ou mudar visita e devolver de verdade, reiniciando a contagem. Sem retomar, não registra, edita nem exclui visita; quem cuida dos territórios (servo e ancião da congregação, superintendente no circuito, ADMIN e permissão de mapas) segue trabalhando.

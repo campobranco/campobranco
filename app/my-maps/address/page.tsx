@@ -65,7 +65,9 @@ import {
 } from '@/lib/map-links';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { deleteVisit } from '@/lib/services/visits';
+import { deleteVisit, clearDoNotVisitFromCards } from '@/lib/services/visits';
+import { madeTheMark } from '@/lib/utils/doNotVisit';
+import { caresForCongregation } from '@/lib/utils/returnedCard';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getMapsContext } from '@/lib/services/territories';
@@ -99,6 +101,7 @@ interface Address {
     gender?: 'HOMEM' | 'MULHER' | 'CASAL';
     isNeurodivergent?: boolean;
     visitStatus?: 'contacted' | 'notContacted' | 'moved' | 'doNotVisit' | 'none' | 'partial';
+    doNotVisitVisitId?: string | null;
     lastVisitedAt?: string;
     sortOrder?: number;
     inactivatedAt?: string;
@@ -115,7 +118,7 @@ function AddressListContent() {
     const editAddressId = searchParams.get('edit');
     const [highlightId, setHighlightId] = useState<string | null>(searchParams.get('highlight'));
 
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, canGenerateLinks, congregationId: authCongregationId } = useAuth();
+    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, canGenerateLinks, congregationId: authCongregationId, role, circuitId } = useAuth();
     const [localCongregationType, setLocalCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
     const isTraditional = (localCongregationType || authCongregationType) === 'TRADITIONAL';
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -150,6 +153,17 @@ function AddressListContent() {
             setEffectiveCityId(cityId);
         }
     }, [cityId]);
+
+    // Desativar "não visitar" é de quem cuida dos territórios; o circuito só interessa ao SC
+    const [circuitCode, setCircuitCode] = useState<string | null>(null);
+    useEffect(() => {
+        if (role !== 'SC' || !effectiveCongregationId) return;
+        getDoc(doc(db, 'congregations', effectiveCongregationId))
+            .then(snap => setCircuitCode(snap.data()?.circuitCode || null))
+            .catch(e => console.error("Erro ao ler o circuito da congregação:", e));
+    }, [role, effectiveCongregationId]);
+    const caresForTerritories = caresForCongregation(
+        { role, congregationId: authCongregationId, circuitId, canEditMaps }, effectiveCongregationId, circuitCode);
 
     useEffect(() => {
         if (!territoryId) {
@@ -200,7 +214,7 @@ function AddressListContent() {
 
     // Redirect Publishers from general Maps entry or unassigned territories
     useEffect(() => {
-        if (!authLoading && user && !isServant && !canGenerateLinks && territoryId) {
+        if (!authLoading && user && !isServant && !canGenerateLinks && !canEditMaps && territoryId) {
             const checkAssignment = async () => {
                 try {
                     const listsRef = collection(db, 'shared_lists');
@@ -225,10 +239,10 @@ function AddressListContent() {
             };
             checkAssignment();
         }
-        else if (!authLoading && user && !isServant && !canGenerateLinks && !territoryId) {
+        else if (!authLoading && user && !isServant && !canGenerateLinks && !canEditMaps && !territoryId) {
             router.replace('/dashboard');
         }
-    }, [user, authLoading, isServant, canGenerateLinks, territoryId, router, congregationId, loading]);
+    }, [user, authLoading, isServant, canGenerateLinks, canEditMaps, territoryId, router, congregationId, loading]);
 
     // Form State
     const [combinedAddress, setCombinedAddress] = useState(''); // Single input for "Street, Number"
@@ -642,12 +656,16 @@ function AddressListContent() {
                 observations
             };
 
+            const wasMarked = addresses.find(a => a.id === editingId)?.visitStatus === 'doNotVisit';
+            const unmarking = wasMarked && !isDoNotVisit && caresForTerritories;
             if (isDoNotVisit) {
                 (addressData as any).visitStatus = 'doNotVisit';
+                // Marcado pelo cadastro: nenhuma visita é a origem
+                if (!wasMarked) (addressData as any).doNotVisitVisitId = null;
             } else if (editingId) {
-                const currentAddr = addresses.find(a => a.id === editingId);
-                if (currentAddr?.visitStatus === 'doNotVisit') {
+                if (unmarking) {
                     (addressData as any).visitStatus = 'none';
+                    (addressData as any).doNotVisitVisitId = null;
                 }
             } else {
                 (addressData as any).visitStatus = 'none';
@@ -658,6 +676,7 @@ function AddressListContent() {
             if (!resData.success) {
                 throw new Error(resData.error || 'Erro ao salvar endereço');
             }
+            if (editingId && unmarking) await clearDoNotVisitFromCards(editingId, selectedCongregationId);
 
             toast.success(editingId ? "Endereço atualizado com sucesso!" : "Endereço cadastrado com sucesso!");
             loadedCongregationPinsRef.current = null;
@@ -843,20 +862,21 @@ function AddressListContent() {
 
     const handleRemoveDNVMark = async (addr: Address) => {
         try {
-            // Se houver visita correspondente registrada, remove a última
+            // Remove só a visita que fez a marcação; as outras continuam no histórico
             try {
-                const visitsRef = collection(db, 'visits');
-                const q = query(
-                    visitsRef,
-                    where('addressId', '==', addr.id),
-                    orderBy('createdAt', 'desc'),
-                    limit(1)
-                );
-                const qSnap = await getDocs(q);
-                if (!qSnap.empty) {
-                    const latestVisit = qSnap.docs[0];
-                    await deleteVisit(latestVisit.id);
+                let markingVisitId = addr.doNotVisitVisitId;
+                // Marcação anterior ao campo: a última visita, se foi ela que marcou
+                if (markingVisitId === undefined) {
+                    const qSnap = await getDocs(query(
+                        collection(db, 'visits'),
+                        where('addressId', '==', addr.id),
+                        orderBy('createdAt', 'desc'),
+                        limit(1)
+                    ));
+                    const latest = qSnap.docs[0];
+                    if (latest && madeTheMark(addr, latest.id, latest.data().status)) markingVisitId = latest.id;
                 }
+                if (markingVisitId) await deleteVisit(markingVisitId);
             } catch (vErr) {
                 console.warn("[handleRemoveDNVMark] Nenhuma visita associada ou erro ao excluir visita:", vErr);
             }
@@ -865,8 +885,10 @@ function AddressListContent() {
             await updateDoc(doc(db, 'addresses', addr.id), {
                 visitStatus: null,
                 lastVisitedAt: null,
-                lastVisitedBy: null
+                lastVisitedBy: null,
+                doNotVisitVisitId: null
             });
+            await clearDoNotVisitFromCards(addr.id, effectiveCongregationId);
 
             toast.success("Marcação removida com sucesso!");
             fetchAddresses();
@@ -1145,7 +1167,7 @@ function AddressListContent() {
                                     <p className="truncate">{addr.observations}</p>
                                 </div>
                             )}
-                            {addr.isActive !== false && addr.visitStatus === 'doNotVisit' && (isElder || isServant) && (
+                            {addr.isActive !== false && addr.visitStatus === 'doNotVisit' && caresForTerritories && (
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -1667,7 +1689,7 @@ function AddressListContent() {
 
                                 <div className="mt-2">
                                     <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                                        <input type="checkbox" checked={isDoNotVisit} onChange={(e) => setIsDoNotVisit(e.target.checked)} className="w-5 h-5 rounded text-red-500 border-gray-300 dark:border-gray-600 focus:ring-red-500 dark:bg-gray-700" />
+                                        <input type="checkbox" checked={isDoNotVisit} disabled={!caresForTerritories && addresses.find(a => a.id === editingId)?.visitStatus === 'doNotVisit'} onChange={(e) => setIsDoNotVisit(e.target.checked)} className="w-5 h-5 rounded text-red-500 border-gray-300 dark:border-gray-600 focus:ring-red-500 dark:bg-gray-700" />
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm text-gray-700 dark:text-gray-300">{t('myMaps.address.markDoNotVisit')}</span>
                                         </div>

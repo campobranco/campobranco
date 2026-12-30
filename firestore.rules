@@ -687,14 +687,28 @@ service cloud.firestore {
                resource.data.get('territoryId', null) in getList(listId).items;
       }
 
+      // "Não visitar": quem não cuida só o tira quando a visita que marcou deixa de ser "não visitar"
+      // (editada ou excluída). Marcação do cadastro (null) não tem visita. Marcação anterior ao campo
+      // não diz qual visita a fez, e a regra não tem como conferir.
+      function keepsDoNotVisit() {
+        let markedBy = resource.data.get('doNotVisitVisitId', null);
+        let visit = /databases/$(database)/documents/visits/$(markedBy);
+        return resource.data.get('visitStatus', null) != 'doNotVisit' ||
+          !('doNotVisitVisitId' in resource.data) ||
+          (request.resource.data.get('visitStatus', null) == 'doNotVisit' &&
+            request.resource.data.get('doNotVisitVisitId', null) == markedBy) ||
+          (markedBy is string && (!existsAfter(visit) || getAfter(visit).data.get('status', null) != 'doNotVisit'));
+      }
+
       // Campos de visita: último visitante ou quem trabalha no link (quem cuida tem a edição inteira)
       function changesVisitFields() {
         let before = resource.data.get('lastVisitedBy', null);
         let after = request.resource.data.get('lastVisitedBy', null);
         return request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot', 'linkProof']) &&
+            .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot', 'linkProof', 'doNotVisitVisitId']) &&
           after in [before, null, request.auth.uid] &&
-          (before == request.auth.uid || worksOnLink());
+          (before == request.auth.uid || worksOnLink()) &&
+          keepsDoNotVisit();
       }
 
       allow read: if canReadField(resource.data) || linkOpensAddress(resource.data);
