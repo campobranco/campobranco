@@ -136,6 +136,7 @@ export function NotificationsPageSkeleton() {
             <main className="px-6 py-6 max-w-xl mx-auto">
                 <ActionCenterSkeleton cards={5} />
             </main>
+            <SkeletonBottomNav />
         </div>
     );
 }

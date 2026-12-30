@@ -17,6 +17,7 @@ import { ArrowLeft } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import ActionCenter, { IdleTerritory, DoNotVisitAddress, ActiveWitnessingCheckIn } from "@/app/components/Dashboard/ActionCenter";
 import { ActionCenterSkeleton, NotificationsPageSkeleton } from "@/app/components/Skeleton";
+import BottomNav from "@/app/components/BottomNav";
 import { useTranslation } from "@/app/context/I18nContext";
 
 export default function NotificationsPage() {
@@ -328,6 +329,7 @@ export default function NotificationsPage() {
                     />
                 )}
             </main>
+            <BottomNav />
         </div>
     );
 }

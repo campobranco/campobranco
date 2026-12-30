@@ -140,6 +140,9 @@ export default function SettingsPage() {
     const [showDangerZone, setShowDangerZone] = useState(false);
 const [selectedFile, setSelectedFile] = useState<File | null>(null);
 const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+const [avatarError, setAvatarError] = useState(false);
+const [brokenMemberAvatars, setBrokenMemberAvatars] = useState<Record<string, boolean>>({});
+useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
 const [uploading, setUploading] = useState(false);
 
     // Custom Permissions States
@@ -851,8 +854,8 @@ const [uploading, setUploading] = useState(false);
                             <div className="w-16 h-16 shrink-0 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border cursor-pointer" onClick={() => document.getElementById('avatarInput')?.click()}>
                                 {previewUrl ? (
                                     <img src={previewUrl} alt="Preview" width={64} height={64} className="rounded-full object-cover w-16 h-16" />
-                                ) : user.photoURL ? (
-                                    <img src={user.photoURL} alt="Avatar" width={64} height={64} className="rounded-full object-cover w-16 h-16" referrerPolicy="no-referrer" />
+                                ) : user.photoURL && !avatarError ? (
+                                    <img src={user.photoURL} alt="Avatar" width={64} height={64} className="rounded-full object-cover w-16 h-16" referrerPolicy="no-referrer" onError={() => setAvatarError(true)} />
                                 ) : (
                                     <User className="w-8 h-8" />
                                 )}
@@ -1290,7 +1293,7 @@ const [uploading, setUploading] = useState(false);
                                             <div key={member.id} className="flex items-center justify-between gap-2 p-3 bg-background rounded-lg border border-surface-border">
                                                 <div className="flex items-center gap-3 min-w-0 flex-1">
                                                     <div className="w-10 h-10 shrink-0 bg-surface rounded-full flex items-center justify-center text-muted font-bold border border-surface-border shadow-sm">
-                                                        {member.photoURL ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" /> : <User className="w-5 h-5" />}
+                                                        {member.photoURL && !brokenMemberAvatars[member.id] ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" onError={() => setBrokenMemberAvatars(prev => ({ ...prev, [member.id]: true }))} /> : <User className="w-5 h-5" />}
                                                     </div>
                                                     <div className="min-w-0 flex-1">
                                                         <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>

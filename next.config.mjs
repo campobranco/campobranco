@@ -42,7 +42,29 @@ const nextConfig = {
     turbopack: {},
 };
 
-import withPWAPkg from "@ducanh2912/next-pwa";
+import withPWAPkg, { runtimeCaching as defaultRuntimeCaching } from "@ducanh2912/next-pwa";
+
+// Workbox serializa cada função `urlPattern` com `.toString()` dentro do sw.js;
+// por isso cada matcher precisa ser auto-contido, sem closures externas.
+const SAME_ORIGIN_MATCHERS = {
+    'static-font-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:eot|otf|ttc|ttf|woff|woff2|font.css)$/i.test(pathname),
+    'static-image-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:jpg|jpeg|gif|png|svg|ico|webp)$/i.test(pathname),
+    'static-audio-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:mp3|wav|ogg)$/i.test(pathname),
+    'static-video-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:mp4|webm)$/i.test(pathname),
+    'static-js-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:js)$/i.test(pathname),
+    'static-style-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:css|less)$/i.test(pathname),
+    'static-data-assets': ({ sameOrigin, url: { pathname } }) => sameOrigin && /\.(?:json|xml|csv)$/i.test(pathname),
+};
+
+// Não interceptar tiles de mapa, avatares Google nem outros recursos cross-origin no SW:
+// dentro do SW o fetch() passa por connect-src da CSP e bloqueava imagens liberadas em img-src.
+const sameOriginRuntimeCaching = defaultRuntimeCaching
+    .filter((entry) => entry.options?.cacheName !== 'cross-origin')
+    .map((entry) => {
+        const matcher = SAME_ORIGIN_MATCHERS[entry.options?.cacheName];
+        return matcher ? { ...entry, urlPattern: matcher } : entry;
+    });
+
 const withPWA = withPWAPkg({
     dest: "public",
     cacheOnFrontEndNav: true,
@@ -58,6 +80,7 @@ const withPWA = withPWAPkg({
         cleanupOutdatedCaches: true,
         // Source maps são removidos após o build; se entrarem no precache, o SW não instala.
         exclude: [/middleware-manifest\.json$/, /_buildManifest\.js$/, /\.map$/],
+        runtimeCaching: sameOriginRuntimeCaching,
     },
 });
 

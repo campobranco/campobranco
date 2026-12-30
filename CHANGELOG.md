@@ -1,3 +1,7 @@
+## 1.1.42 - 2026-12-30
+
+- **Fixes visuais do canário**: tiles do Leaflet, avatar do perfil em Configurações e navegação inferior em Notificações.
+
 ## 1.1.41 - 2026-12-30
 
 - **Correções do teste real no canário**: cartão devolvido nas 24h bloqueia registrar/editar pela tela do link sem retomar; histórico do endereço sem duplicar visita; link avisa "não visitar"; gerar link mostra a data de expiração calculada.
