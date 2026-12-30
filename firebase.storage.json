@@ -1,0 +1,11 @@
+{
+  "storage": {
+    "rules": "storage.generated.rules",
+    "predeploy": "node scripts/build-firestore-rules.mjs"
+  },
+  "emulators": {
+    "storage": {
+      "port": 9199
+    }
+  }
+}

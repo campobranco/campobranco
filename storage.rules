@@ -1,25 +1,30 @@
 rules_version = '2';
 
-// Craft rules based on data in your Firestore database
-// allow write: if firestore.get(
-//    /databases/default/documents/users/$(request.auth.uid)).data.isAdmin;
+// Versionado só com o marcador: scripts/build-firestore-rules.mjs gera storage.generated.rules.
+// Publicação à parte do deploy comum (firebase.storage.json). Leia o README antes de publicar.
 service firebase.storage {
   match /b/{bucket}/o {
-    // Helper para buscar o papel do usuário no Firestore (banco default)
-    function isAdmin() {
-      return request.auth != null && 
-             firestore.get(/databases/default/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    // E-mail master desta instalação; sem a substituição do marcador, ninguém é ADMIN.
+    function masterEmail() {
+      return '__MASTER_EMAIL__';
+    }
+
+    // Único ADMIN, como no firestore.rules: e-mail master verificado. `role` gravado não vale.
+    function isMaster() {
+      return request.auth != null &&
+             request.auth.token.get('email_verified', false) == true &&
+             request.auth.token.get('email', '').lower() == masterEmail();
     }
 
     // Perfis de usuário: cada usuário pode ler e escrever apenas no seu próprio diretório
     match /profiles/{userId}/{allPaths=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
-    
+
     // Arquivos públicos (ex: ícones do app, logos das congregações)
     match /public/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isMaster();
     }
 
     // Negação padrão para o restante

@@ -7,7 +7,7 @@ import {
     Loader2, ArrowLeft, Home, GripVertical, MoreVertical,
     X, CheckCircle, MousePointer2, History as HistoryIcon,
     FileText,
-    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Map as MapIcon, Plus, User, Users
+    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Plus, User, Users
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -39,14 +39,7 @@ import {
     where,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-    addDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
     updateDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    deleteDoc,
-    serverTimestamp,
     onSnapshot,
     orderBy,
     limit,
@@ -1321,8 +1314,6 @@ function AddressListContent() {
                             onImportSuccess={fetchAddresses}
                             onCreateClick={() => setIsCreateModalOpen(true)}
                             canCreateMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
-                            canEditMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
-                            canDeleteMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
                             canGenerateLinks={canGenerateLinks}
                             canExportData={isElder || isServant || isAdmin || isAdminRoleGlobal || canCreateMaps || canEditMaps || canDeleteMaps}
                             onReferencePointsClick={() => setIsReferencePointsModalOpen(true)}

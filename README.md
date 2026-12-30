@@ -36,11 +36,11 @@ Este aplicativo é uma iniciativa **independente e open source**. Ele **não** �
 - **Definição de Papéis:** Clara distinção de responsabilidade legal entre o Operador (o software/administrador) e o Controlador (a congregação local).
 - **Minimização de Dados:** Coleta e tratamento estrito apenas das informações necessárias para as atividades pastorais.
 
-### 👥 Controle de Acesso Baseado em Papéis (RBAC)
+### 👥 Controle de Acesso por Privilégio (RBAC)
 Lógica de permissões modularizada e testável puramente via [rbac.ts](file:///C:/Users/design/Desktop/dev/campobranco/lib/rbac.ts):
 - **Admin:** Gestão global do sistema e de congregações.
-- **Anciãos:** Gestão de territórios, membros e campanhas.
-- **Servos:** Manutenção e distribuição.
+- **Anciãos:** Cuidam da congregação e servem nela: territórios, membros e campanhas.
+- **Servos:** Executam o serviço: manutenção e distribuição de territórios.
 - **Publicadores:** Acesso restrito aos seus próprios territórios.
 
 ### 📱 Experiência Mobile (PWA)
@@ -115,8 +115,8 @@ npm run dev
 ## 🔥 Firebase & Infraestrutura
 
 Toda a infraestrutura do projeto foi desenhada sob uma política **Zero Trust** utilizando regras de segurança rígidas no Firestore:
-- **Zero Trust Rules:** Validações finas baseadas no papel do usuário logado diretamente no `firestore.rules`.
-- **Master Admin:** Cada instalação tem um único ADMIN: o e-mail master configurado por quem instala (veja [Primeiro acesso: o e-mail master](#primeiro-acesso-o-e-mail-master)). Nenhuma tela do app cria, designa ou remove um ADMIN.
+- **Zero Trust Rules:** Validações finas baseadas no privilégio do usuário logado diretamente no `firestore.rules`.
+- **Master Admin:** Cada instalação tem um único ADMIN: o e-mail master configurado por quem instala (veja [Primeiro acesso: o e-mail master](#primeiro-acesso-o-e-mail-master)). Nenhuma tela do app cria um ADMIN, designa ou remove esse acesso.
 
 ### Primeiro acesso: o e-mail master
 
@@ -142,8 +142,23 @@ Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Ac
 
 > **Instalações que designavam o ADMIN pelo campo `role`:** configure o e-mail master antes de publicar esta versão. Perfis com `role: "ADMIN"` de outras contas passam a valer como PUBLICADOR; o app não altera esse campo, então corrija-o no Console do Firebase.
 
+### Regras do Storage
+
+O `storage.rules` segue o mesmo desenho: escrita em `/public/**` só para o e-mail master verificado, com o mesmo marcador e o mesmo script, que gera `storage.generated.rules` (fora do git).
+
+**Elas não entram no `firebase deploy`.** A publicação é um passo à parte, porque pode mudar o comportamento do app:
+
+- a foto de perfil é gravada em `avatars/{uid}` (`app/settings/page.tsx`), e o `storage.rules` não tem regra para esse caminho: publicado como está, o envio da foto passa a ser negado;
+- o `firebase.json` não publica regras de Storage desde março de 2026, então o que está valendo no seu projeto pode ter sido escrito no Console.
+
+Antes de publicar, compare o arquivo gerado com as regras atuais (Console → Storage → Rules) e inclua o que faltar, a começar por `avatars/`. Depois:
+
+```bash
+npx firebase-tools deploy --only storage --config firebase.storage.json --project <seu-projeto>
+```
+
 ### Comandos de Deploy
-- Fazer deploy de regras e hospedagem: `firebase deploy`
+- Fazer deploy de regras do Firestore e hospedagem (sem as do Storage): `firebase deploy`
 - Fazer deploy apenas das regras do Firestore: `npm run deploy:rules`
 - Fazer deploy apenas da hospedagem estática: `npm run deploy:hosting`
 

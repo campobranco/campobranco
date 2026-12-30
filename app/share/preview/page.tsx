@@ -5,11 +5,8 @@ import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
 import {
     Map as MapIcon,
-    Loader2,
     MapPin,
-    Building2,
     ChevronRight,
-    Share2,
     ThumbsUp,
     ThumbsDown,
     Home,
@@ -21,7 +18,6 @@ import {
     Lock,
     ChevronUp,
     ChevronDown,
-    MoreVertical,
     Calendar,
     Repeat,
     AlertTriangle,
@@ -36,7 +32,6 @@ import ActionSheetModal from '@/app/components/ActionSheetModal';
 import DropDownItem from '@/app/components/DropDownItem';
 import VisitHistoryModal from '@/app/components/VisitHistoryModal';
 import LoginRequestModal from '@/app/components/LoginRequestModal';
-import AccessDeniedModal from '@/app/components/AccessDeniedModal';
 import MapView from '@/app/components/MapView';
 import BottomNav from '@/app/components/BottomNav';
 import MapAppSelectModal from '@/app/components/MapAppSelectModal';
@@ -110,8 +105,6 @@ function SharedPreviewContent() {
     const [selectedAddressForHistory, setSelectedAddressForHistory] = useState<string | null>(null);
     const [showLoginRequest, setShowLoginRequest] = useState(false);
     const [loginRequestMessage, setLoginRequestMessage] = useState<string | undefined>(undefined);
-    const [showAccessDenied, setShowAccessDenied] = useState(false);
-    const [deniedResource, setDeniedResource] = useState('');
     const [isInactiveExpanded, setIsInactiveExpanded] = useState(false);
     const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
     const [mapAppSelect, setMapAppSelect] = useState<{ isOpen: boolean; address: PreviewItem } | null>(null);
@@ -468,13 +461,6 @@ function SharedPreviewContent() {
             }
             setSelectedAddressForHistory(itemId);
             setActiveDropdownId(null);
-        };
-
-        const toggleDropdown = (e: React.MouseEvent, itemId: string) => {
-            e.preventDefault();
-            e.stopPropagation();
-            e.nativeEvent.stopImmediatePropagation();
-            setActiveDropdownId(activeDropdownId === itemId ? null : itemId);
         };
 
         // Conditionally render wrapper: Link for City, Div for Territory (Address)
@@ -854,13 +840,6 @@ function SharedPreviewContent() {
                         setShowLoginRequest(false);
                         setLoginRequestMessage(undefined);
                     }}
-                />
-            )}
-
-            {showAccessDenied && (
-                <AccessDeniedModal
-                    resourceName={deniedResource}
-                    onClose={() => setShowAccessDenied(false)}
                 />
             )}
 

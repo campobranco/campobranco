@@ -18,20 +18,10 @@ import {
     Share2,
     Repeat,
     CheckCircle2,
-    ThumbsUp,
-    ThumbsDown,
-    Minus,
-    FileText,
-    ClipboardList,
     CheckCircle,
     Navigation,
-    MoreVertical,
     History as HistoryIcon,
     Calendar,
-    ChevronUp,
-    ChevronDown,
-    Hand,
-    Home,
     User
 } from 'lucide-react';
 import VisitReportModal from '@/app/components/VisitReportModal';
@@ -41,7 +31,6 @@ import ConfirmationModal from '@/app/components/ConfirmationModal';
 import DropDownItem from '@/app/components/DropDownItem';
 import ActionSheetModal from '@/app/components/ActionSheetModal';
 import { toast } from 'sonner';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';

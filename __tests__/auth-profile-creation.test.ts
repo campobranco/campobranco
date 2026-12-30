@@ -83,7 +83,7 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         expect((setDoc as jest.Mock).mock.calls[0][1].role).toBe('PUBLICADOR');
     });
 
-    it('os papéis válidos são os reais do sistema (SC incluso)', async () => {
+    it('os privilégios válidos são os reais do sistema (SC incluso)', async () => {
         expect([...VALID_USER_ROLES].sort()).toEqual(['ADMIN', 'ANCIAO', 'PUBLICADOR', 'SC', 'SERVO']);
         const result = await ensureUserProfileMutation({
             uid: 'u-sc', email: 'sc@exemplo.com', displayName: 'SC', existingData: { role: 'SC' }
@@ -91,7 +91,7 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         expect(result.success).toBe(true);
     });
 
-    it('rejeita perfil existente com papel fora dos reais', async () => {
+    it('rejeita perfil existente com privilégio fora dos reais', async () => {
         const result = await ensureUserProfileMutation({
             uid: 'u-x', email: 'x@exemplo.com', displayName: 'X', existingData: { role: 'INVALIDO' }
         });

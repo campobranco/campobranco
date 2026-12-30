@@ -5,7 +5,6 @@ import { useAuth } from "@/app/context/AuthContext";
 import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
 import {
     doc,
-    getDoc,
     getDocs,
     collection,
     query,
@@ -15,7 +14,6 @@ import {
     startAfter,
     QueryDocumentSnapshot,
     DocumentData,
-    serverTimestamp,
     documentId
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -23,15 +21,12 @@ import { visitHistoryFilters } from "@/lib/utils/visitHistory";
 import { deleteVisitHistoryMutation, updateVisitHistoryMutation } from "@/lib/contracts/mutations/visitMutations";
 import {
     History,
-    Calendar,
     User,
-    MapPin,
     MoreVertical,
     Pencil,
     Trash2,
     X,
     Check,
-    Loader2,
     AlertCircle
 } from "lucide-react";
 

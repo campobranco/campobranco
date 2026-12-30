@@ -12,16 +12,16 @@ export function getInviteBlockReason(
 
     const role = userData.role || 'PUBLICADOR';
 
-    // Papel efetivo: ADMIN aqui é só o master (resolveRole)
+    // Privilégio efetivo: ADMIN aqui é só o master (resolveRole)
     if (role === 'ADMIN') {
-        return 'Sua conta é de administrador, e aceitar o convite trocaria seu cargo para publicador. Para acessar esta congregação, entre por Administração > Congregações.';
+        return 'Sua conta é de administrador, e aceitar o convite removeria esse acesso, deixando a conta como publicador. Para acessar esta congregação, entre por Administração > Congregações.';
     }
     if (role === 'SC') {
         return 'Sua conta é de superintendente de circuito, que não entra por convite. Use a busca de congregações no seu painel. Se esta congregação não aparecer, peça ao administrador do sistema para conferir o seu circuito.';
     }
     if (role !== 'PUBLICADOR') {
         const label = role === 'ANCIAO' ? 'ancião' : 'servo';
-        return `Sua conta tem o cargo de ${label}, e por segurança quem tem cargo não entra por convite. Peça ao administrador do sistema para vincular sua conta à congregação ${targetName}.`;
+        return `Sua conta tem o privilégio de ${label}, e por segurança quem tem privilégio não entra por convite. Peça ao administrador do sistema para vincular sua conta à congregação ${targetName}.`;
     }
     if (userData.congregationId) {
         return 'Sua conta já está vinculada a outra congregação. Peça a um ancião de lá para remover você e depois abra este link novamente.';

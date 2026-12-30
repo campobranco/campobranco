@@ -97,7 +97,7 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
                 message: `ACCOUNT_CREATED: Perfil gravado e vinculado para "${userEmail}"`,
                 targetId: input.uid,
                 targetUser: userEmail,
-                details: `Cargo: ${finalRole} | Congregação: ${finalCongId || 'N/A'} | Migrado de pré-cadastro? ${Boolean(preCreatedDocId)}`
+                details: `Privilégio: ${finalRole} | Congregação: ${finalCongId || 'N/A'} | Migrado de pré-cadastro? ${Boolean(preCreatedDocId)}`
             });
         }
 

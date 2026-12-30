@@ -14,11 +14,9 @@ import { assignTerritoryMutation } from '../lib/contracts/mutations/territoryMut
 // Necessário para impedir que o Firebase SDK tente inicializar com variáveis de
 // ambiente reais durante a execução no Jest (ambiente sem API Key).
 
-const mockFindActiveSharedList = jest.fn();
 const mockCreateSharedList = jest.fn();
 
 jest.mock('../lib/services/shared_lists', () => ({
-    findActiveSharedList: (...args: any[]) => mockFindActiveSharedList(...args),
     createSharedList: (...args: any[]) => mockCreateSharedList(...args),
     processSharedListAction: jest.fn(),
 }));

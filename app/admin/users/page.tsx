@@ -24,7 +24,6 @@ import {
 import { useRouter } from 'next/navigation';
 import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
 import {
-    Shield,
     User,
     Loader2,
     Search,
@@ -32,14 +31,12 @@ import {
     Mail,
     MoreVertical,
     ChevronLeft,
-    Plus,
     Trash2,
     X,
     Pencil,
     Users,
     CheckCircle2,
     Globe,
-    ExternalLink,
     UserPlus2,
     AlertCircle
 } from 'lucide-react';
@@ -93,7 +90,7 @@ const getUserCircuit = (u: UserProfile, congs: Congregation[]) => {
     return getCongCircuit(congs.find(c => c.id === u.congregationId));
 };
 
-// Papéis exibidos: ADMIN é só o master; o gravado segue intacto em `u` para as regras
+// Privilégios exibidos: ADMIN é só o master; o gravado segue intacto em `u` para as regras
 const shownRoles = (u: UserProfile) => isMasterEmail(u.email)
     ? ['ADMIN']
     : (u.roles || [u.role]).map(role => resolveRole(role, false));
@@ -350,10 +347,10 @@ export default function AdminUsersPage() {
 
         setUpdatingId(editingUser.id);
         try {
-            // Calcula o 'role' legado com base no papel de maior hierarquia selecionado
+            // Calcula o 'role' legado com base no privilégio mais amplo selecionado
             // O banco Supabase possui apenas a coluna 'role' (string/enum),
             // não existe coluna 'roles' (array) na tabela users
-            // No próprio perfil o cargo não é editável: preserva o gravado, mesmo com `roles` desatualizado
+            // No próprio perfil o privilégio não é editável: preserva o gravado, mesmo com `roles` desatualizado
             const legacyRole = editingUser.id === user?.uid ? editingUser.role :
                 editRoles.includes('ADMIN') ? 'ADMIN' :
                 editRoles.includes('SC') ? 'SC' :

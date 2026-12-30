@@ -15,20 +15,18 @@ import {
     Clock,
     AlertTriangle,
     CheckCircle2,
-    Calendar,
     Map as MapIcon,
     MapPin,
     ArrowRight,
     ChevronLeft,
     ChevronRight,
-    Building2,
     AlertCircle,
     Lightbulb,
     X,
-    Plus,
     Loader2
 } from "lucide-react";
 import { getServiceYear, getServiceYearLabel, getServiceYearRange } from "@/lib/serviceYearUtils";
+import { withoutReleasedOpenCards } from "@/lib/utils/releasedCards";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -526,7 +524,7 @@ export default function ReportsPage() {
             };
 
             const terrs = rawReportData?.territories || [];
-            const lists = rawReportData?.shared_lists || [];
+            const lists = withoutReleasedOpenCards<any>(rawReportData?.shared_lists || []);
             const citiesList = rawReportData?.cities || [];
             const cityMap = new Map<string, string>(citiesList.map((c: any) => [c.id, c.name]));
             const s13Rows: ClosedServiceYearS13Row[] = terrs.map((terr: any) => {

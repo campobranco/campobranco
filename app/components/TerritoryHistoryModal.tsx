@@ -16,6 +16,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 // eslint-disable-next-line no-restricted-imports
 import { getTerritoryHistory } from '@/lib/services/territories';
 import { db } from '@/lib/firebase';
+import { withoutReleasedOpenCards } from '@/lib/utils/releasedCards';
 import { collection, query, where, getDocs, documentId } from 'firebase/firestore';
 
 interface TerritoryHistoryModalProps {
@@ -54,7 +55,7 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
                 
                 if (!res.success) throw new Error(res.error || "Erro ao buscar histórico");
 
-                const rawData = res.data || [];
+                const rawData = withoutReleasedOpenCards<any>(res.data || []);
                 
                 // Busca nomes reais para os usuários de forma otimizada
                 const userIds = Array.from(new Set(rawData.map((item: any) => item.assignedTo).filter(id => id)));
@@ -172,7 +173,8 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
                                                     ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                                                     : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
                                                 }`}>
-                                                    {(entry.status === 'completed' || entry.status === 'archived') ? t('territoryHistory.completed') : t('territoryHistory.open')}
+                                                    {(entry.status === 'completed' || entry.status === 'archived') ? t('territoryHistory.completed')
+                                                        : entry.status === 'expired' ? t('territoryHistory.notCompleted') : t('territoryHistory.open')}
                                                 </span>
                                             </div>
                                         </div>

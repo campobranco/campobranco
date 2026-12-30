@@ -67,7 +67,7 @@ const mountProvider = () => {
     return () => value;
 };
 
-describe('AuthProvider: cargo de ADMIN', () => {
+describe('AuthProvider: acesso de ADMIN', () => {
     let emitAuth: (user: object) => Promise<void>;
     let emitProfile: (snap: object) => Promise<void>;
 

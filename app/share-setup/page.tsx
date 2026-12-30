@@ -7,8 +7,7 @@ import {
     getDoc,
     collection,
     query,
-    where,
-    getDocs
+    where
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";

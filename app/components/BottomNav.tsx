@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
-import { BarChart3, Map as MapIcon, FileText, User, Settings, Home, Store } from "lucide-react";
+import { Map as MapIcon, FileText, User, Settings, Home, Store } from "lucide-react";
 
 export default function BottomNav() {
     const pathname = usePathname();
-    const { congregationId, isAdminRoleGlobal, isElder, isServant, canViewReports, canOpenMaps, canManageWitnessing } = useAuth();
+    const { congregationId, isAdminRoleGlobal, isElder, isServant, canViewReports, canOpenMaps } = useAuth();
     const { t } = useTranslation();
 
     // Determine path for Maps link

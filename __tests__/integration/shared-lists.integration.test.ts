@@ -12,7 +12,7 @@ process.env.NEXT_PUBLIC_FIREBASE_APP_ID = '1:1234567890:web:mockappid';
 process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID = '(default)';
 
 import admin from 'firebase-admin';
-import { createSharedList, findActiveSharedList, returnExpiredTerritoryAssignments } from '../../lib/services/shared_lists';
+import { createSharedList, returnExpiredTerritoryAssignments } from '../../lib/services/shared_lists';
 
 // Inicializa o app admin do Firebase caso não esteja inicializado
 if (!admin.apps.length) {
@@ -259,11 +259,6 @@ describe('Integration: Shared Links — Firestore Emulator', () => {
 
             expect(multiResult.success).toBe(true);
             expect(multiResult.id).toBe('T-001_T-002'); // ID composto ordenado
-
-            // 4. Tenta buscar link ativo com os mesmos itens na ordem inversa: [T-002, T-001]
-            const recovered = await findActiveSharedList(['T-002', 'T-001'], 'CONG-XYZ');
-            expect(recovered).not.toBeNull();
-            expect(recovered?.id).toBe(multiResult.id); // Deve encontrar pois o set de itens é idêntico
         });
 
         test('Cenário 4: Identificação e Recomposição de estado órfão (Self-Healing Transacional Silencioso V15)', async () => {

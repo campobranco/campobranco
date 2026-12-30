@@ -356,7 +356,7 @@ export async function updateUser(userId: string, data: any) {
             await batch.commit();
         }
 
-        // Identifica alterações de privilégios/cargos e permissões
+        // Identifica alterações de privilégios e permissões
         const changes: string[] = [];
         if (oldRole !== nextRole) {
             changes.push(`Privilégio: "${oldRole || 'Nenhum'}" -> "${nextRole}"`);
@@ -443,7 +443,7 @@ export async function deleteUser(userId: string, scopeCongregationId?: string | 
             congregationId: userData?.congregationId || undefined,
             targetId: userId,
             targetUser: userData?.email || userData?.name || userId,
-            details: `Cargo anterior: ${userData?.role || 'PUBLICADOR'} | CongregationID: ${userData?.congregationId || 'N/A'}`
+            details: `Privilégio anterior: ${userData?.role || 'PUBLICADOR'} | CongregationID: ${userData?.congregationId || 'N/A'}`
         });
 
         return { success: true };

@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
-
 import { useAuth } from '@/app/context/AuthContext';
 import { SettingsSkeleton } from '@/app/components/Skeleton';
 import { useRouter } from 'next/navigation';
@@ -20,9 +18,6 @@ import {
     getDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-    deleteDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
     addDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -33,6 +28,7 @@ import {
 import { db, auth, storage } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
 import { isMasterEmail, resolveRole } from '@/lib/rbac';
+import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
     LogOut,
@@ -44,7 +40,6 @@ import {
     Building2,
     Save,
     Loader2,
-    BarChart3,
     Map as MapIcon,
     FileText,
     ChevronDown,
@@ -52,7 +47,6 @@ import {
     X,
     Database,
     Eye,
-    Bell,
     Minus,
     Plus,
     Type,
@@ -76,7 +70,6 @@ import {
     Share2,
 } from 'lucide-react';
 import Link from 'next/link';
-// import NotificationToggle from '@/app/components/NotificationToggle'; // Removed
 import { useTheme, ThemeMode } from '@/app/context/ThemeContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { LOCALE_LABELS, Locale } from '@/lib/i18n';
@@ -97,13 +90,11 @@ export default function SettingsPage() {
         isAdmin, 
         isAdminRoleGlobal, 
         isCircuitOverseer,
-        isElder, 
-        isServant, 
-        congregationId, 
-        loading, 
-        profileName, 
-        role, 
-        notificationsEnabled, 
+        isElder,
+        congregationId,
+        loading,
+        profileName,
+        role,
         logout: authLogout, 
         canManageMembers, 
         canInviteMembers
@@ -135,7 +126,6 @@ export default function SettingsPage() {
 
     const [showEditModal, setShowEditModal] = useState(false);
     const [editName, setEditName] = useState('');
-    const [editEmail, setEditEmail] = useState('');
     const [saving, setSaving] = useState(false);
 
     // Member Management State
@@ -144,7 +134,6 @@ export default function SettingsPage() {
     const [membersError, setMembersError] = useState(false);
     const [membersReload, setMembersReload] = useState(0);
     const [inviteLink, setInviteLink] = useState('');
-    const [inviteToken, setInviteToken] = useState('');
     const [generatingToken, setGeneratingToken] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showDangerZone, setShowDangerZone] = useState(false);
@@ -613,7 +602,6 @@ const [uploading, setUploading] = useState(false);
                             }
 
                             if (token) {
-                                setInviteToken(token);
                                 const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                                 setInviteLink(`${baseUrl}/invite?token=${token}`);
                             } else if (canInviteMembers) {
@@ -682,7 +670,6 @@ const [uploading, setUploading] = useState(false);
                     batch.set(doc(db, 'invites', newToken), { congregationId, createdAt: serverTimestamp() });
                     await batch.commit();
 
-                    setInviteToken(newToken);
                     const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                     setInviteLink(`${baseUrl}/invite?token=${newToken}`);
                     toast.success(t('settings.messages.newLinkSuccess'));
@@ -696,7 +683,7 @@ const [uploading, setUploading] = useState(false);
         });
     };
 
-    const handlePromote = async (uid: string, currentRole: string) => {
+    const handlePrivilegeChange = async(uid: string, currentRole: string) => {
         setConfirmModal({
             isOpen: true,
             title: t('settings.messages.roleTitle'),
@@ -1344,20 +1331,20 @@ const [uploading, setUploading] = useState(false);
                                                                 </button>
                                                             )}
 
-                                                            {/* Promover/Rebaixar (não aplicável a SC ou ADMIN) */}
+                                                            {/* Designar/Remover privilégio (não aplicável a SC ou ADMIN) */}
                                                             {member.role !== 'SC' && member.role !== 'ADMIN' && (
                                                                 <button
-                                                                    onClick={() => handlePromote(member.id, member.role)}
+                                                                    onClick={() => handlePrivilegeChange(member.id, member.role)}
                                                                     className={`flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold rounded-xl transition-colors w-full text-left ${member.role === 'SERVO' ? 'text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20' : 'text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30'}`}
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
-                                                                    {member.role === 'ANCIAO' ? t('settings.admin.actions.demoteToServant') :
-                                                                        member.role === 'SERVO' ? t('settings.admin.actions.demoteToPublisher') :
-                                                                            t('settings.admin.actions.promoteToServant')}
+                                                                    {member.role === 'ANCIAO' ? t('settings.admin.actions.removeElder') :
+                                                                        member.role === 'SERVO' ? t('settings.admin.actions.removeServant') :
+                                                                            t('settings.admin.actions.assignServant')}
                                                                 </button>
                                                             )}
 
-                                                            {/* Promover a Ancião (o menu já é restrito a ancião, SC e admin) */}
+                                                            {/* Designar privilégio de Ancião (o menu já é restrito a ancião, SC e admin) */}
                                                             {member.role === 'SERVO' && (
                                                                 <button
                                                                     onClick={() => {
@@ -1367,11 +1354,11 @@ const [uploading, setUploading] = useState(false);
                                                                     className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-colors w-full text-left"
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
-                                                                    {t('settings.admin.actions.promoteToElder')}
+                                                                    {t('settings.admin.actions.assignElder')}
                                                                 </button>
                                                             )}
 
-                                                            {/* Remover da Congregação (um ancião precisa ser rebaixado antes) */}
+                                                            {/* Remover da Congregação (o privilégio de ancião precisa ser removido antes) */}
                                                             {(isAdminRoleGlobal || member.role !== 'ANCIAO') && (
                                                                 <button
                                                                     onClick={() => handleRemove(member.id)}
@@ -1725,48 +1712,8 @@ const [uploading, setUploading] = useState(false);
 
                                     setIsDeleting(true);
                                     try {
-                                        // 2. Preserva o nome na S-13 e libera territórios ativos atribuídos ao usuário
-                                        const listsQuery = query(
-                                            collection(db, "shared_lists"),
-                                            where("assignedTo", "==", user.uid)
-                                        );
-                                        const listsSnap = await getDocs(listsQuery);
-                                        const territoryIdsToRelease = new Set<string>();
-                                        const fallbackName = profileName || user.displayName || user.email?.split('@')[0] || 'Publicador';
-
-                                        for (const listDoc of listsSnap.docs) {
-                                            const data = listDoc.data();
-                                            const isActiveCard = data.status !== 'completed' && data.status !== 'expired' && data.status !== 'archived';
-                                            const updatePayload: Record<string, any> = {
-                                                assignedName: data.assignedName || fallbackName,
-                                                assignedTo: null,
-                                                updatedAt: new Date().toISOString()
-                                            };
-
-                                            if (isActiveCard) {
-                                                updatePayload.status = 'expired';
-                                                if (data.territoryId) territoryIdsToRelease.add(data.territoryId);
-                                                if (Array.isArray(data.items)) {
-                                                    data.items.forEach((tId: string) => {
-                                                        if (tId) territoryIdsToRelease.add(tId);
-                                                    });
-                                                }
-                                            }
-
-                                            await updateDoc(listDoc.ref, updatePayload);
-                                        }
-
-                                        for (const tId of Array.from(territoryIdsToRelease)) {
-                                            await updateDoc(doc(db, "territories", tId), {
-                                                status: 'LIVRE',
-                                                assignedTo: null,
-                                                updatedAt: serverTimestamp()
-                                            });
-                                        }
-
-                                        // 3. Remove o perfil no Firestore e depois exclui no Auth
-                                        await deleteDoc(doc(db, "users", user.uid));
-                                        await deleteUser(currentAuthUser);
+                                        // 2. Mantém o nome nos registros, libera os cartões e exclui perfil e login
+                                        await deleteOwnAccountMutation(currentAuthUser, () => deleteUser(currentAuthUser));
 
                                         await authLogout();
                                         toast.success(t('settings.messages.accountDeleted'));
