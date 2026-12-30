@@ -1,5 +1,5 @@
 /**
- * O cargo exibido pela tela vem só de users/{uid}.role, a mesma fonte das regras.
+ * O privilégio exibido pela tela vem só de users/{uid}.role, a mesma fonte das regras.
  * Nenhum e-mail configurado transforma alguém em ADMIN no cliente.
  */
 import { AuthProvider } from '../app/context/AuthContext';
@@ -68,7 +68,7 @@ const mountProvider = () => {
     return () => value;
 };
 
-describe('AuthProvider: cargo de ADMIN', () => {
+describe('AuthProvider: acesso de ADMIN', () => {
     let emitAuth: (user: object) => Promise<void>;
     let emitProfile: (snap: object) => Promise<void>;
 

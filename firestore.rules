@@ -5,13 +5,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- HELPERS DE AUTENTICAÇÃO E PAPÉIS ---
+    // --- HELPERS DE AUTENTICAÇÃO E PRIVILÉGIOS ---
 
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Busca o papel do usuário (padrão: PUBLICADOR) de forma robusta.
+    // Busca o privilégio do usuário (padrão: PUBLICADOR) de forma robusta.
     // users/{uid}.role é a única fonte de ADMIN, aqui e no cliente. O ADMIN (master) de cada
     // instalação é gravado fora do app (Console do Firebase ou scripts/set-master-admin.mjs).
     function getAuthRole() {
@@ -212,7 +212,7 @@ service cloud.firestore {
              (!('roles' in data) || data.roles == [data.get('role', 'PUBLICADOR')]);
     }
 
-    // Cargos que cada um pode atribuir ao cadastrar um membro na própria congregação
+    // Privilégios que cada um pode designar ao cadastrar um membro na própria congregação
     function canCreateMember(data) {
       return isOwnCongregation(data) && isPlainNewProfile(data) && (
         (getAuthRole() == 'SERVO' && data.get('role', 'PUBLICADOR') == 'PUBLICADOR') ||
@@ -256,7 +256,7 @@ service cloud.firestore {
     }
 
     // --- ADMIN MASTER ---
-    // Nenhum cliente, nem o próprio ADMIN, cria, promove ou rebaixa um ADMIN.
+    // Nenhum cliente, nem o próprio ADMIN, cria um ADMIN, designa ou remove esse acesso.
 
     function createsNoAdmin(data) {
       return data.get('role', 'PUBLICADOR') != 'ADMIN' &&
@@ -291,7 +291,7 @@ service cloud.firestore {
         (
           !('congregationId' in changed) ||
           (
-            // Só publicador se vincula sozinho (convite/cartão). Quem tem cargo levaria
+            // Só publicador se vincula sozinho (convite/cartão). Quem tem privilégio levaria
             // os poderes para a congregação escolhida, então o vínculo é feito pelo admin.
             resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
             resource.data.get('congregationId', null) == null &&
@@ -325,8 +325,8 @@ service cloud.firestore {
         // Permissões detalhadas
         (isManager && !isProtected && changed.hasOnly(['permissions', 'updatedAt'])) ||
 
-        // Troca de cargo. Ancião: entre PUBLICADOR, SERVO e ANCIAO.
-        // Gestor sem esse cargo: apenas PUBLICADOR <-> SERVO.
+        // Designar/remover privilégio. Ancião: entre PUBLICADOR, SERVO e ANCIAO.
+        // Gestor sem o privilégio de ancião: apenas PUBLICADOR <-> SERVO.
         (
           isManager && !isProtected &&
           (
@@ -346,7 +346,7 @@ service cloud.firestore {
           keepsValidCircuitCode() && keepsValidRoles()
         ) ||
 
-        // Dados cadastrais básicos por servo ou superior
+        // Dados cadastrais básicos por servo, ancião, SC ou ADMIN
         (
           me in ['SERVO', 'ANCIAO', 'SC', 'ADMIN'] && !isProtected &&
           !changed.hasAny(['role', 'permissions', 'circuitId', 'congregationId']) &&
@@ -441,7 +441,7 @@ service cloud.firestore {
     }
 
     // 2. Coleção de Usuários
-    // Segurança: Field-level restrictions impedem auto-promoção de papel e alteração de permissões não autorizada.
+    // Segurança: Field-level restrictions impedem designar privilégio a si mesmo e alteração de permissões não autorizada.
     // Isolamento: Anciãos/Servos só leem/editam usuários da mesma congregação.
     match /users/{userId} {
       allow read, list: if isAuthenticated() && (

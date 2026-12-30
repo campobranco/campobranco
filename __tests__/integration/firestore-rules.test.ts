@@ -1,5 +1,5 @@
 /**
- * Testes das regras de segurança do Firestore para papéis e isolamento entre congregações.
+ * Testes das regras de segurança do Firestore para privilégios e isolamento entre congregações.
  *
  * Executar com:
  *   npx firebase emulators:exec --only firestore --project demo-rules "npx jest __tests__/integration/firestore-rules"
@@ -123,7 +123,7 @@ describe('criação de membros por terceiros', () => {
 });
 
 describe('ancião restrito à própria congregação', () => {
-    it('não se promove a ADMIN', async () => {
+    it('não dá a si mesmo o acesso de ADMIN', async () => {
         await assertFails(updateDoc(user('elderA'), { role: 'ADMIN' }));
     });
 
@@ -148,7 +148,7 @@ describe('ancião restrito à própria congregação', () => {
         await assertFails(deleteDoc(user('elderA', 'elderA2')));
     });
 
-    it('promove e rebaixa anciãos apenas na própria congregação', async () => {
+    it('designa e remove privilégio de ancião apenas na própria congregação', async () => {
         await assertSucceeds(updateDoc(user('elderA', 'pubA'), { role: 'ANCIAO' }));
         await assertSucceeds(updateDoc(user('elderA', 'pubA'), { role: 'PUBLICADOR' }));
         await assertSucceeds(updateDoc(user('elderA', 'servantA'), { role: 'ANCIAO' }));
@@ -156,7 +156,7 @@ describe('ancião restrito à própria congregação', () => {
         await assertFails(updateDoc(user('elderA', 'pubB'), { role: 'ANCIAO' }));
     });
 
-    it('servo e gestor sem cargo de ancião não mexem em anciãos', async () => {
+    it('servo e gestor sem privilégio de ancião não mexem em anciãos', async () => {
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), 'users/manager'), {
                 role: 'PUBLICADOR', congregationId: 'congA', permissions: { members: { manage: true } },
@@ -170,7 +170,7 @@ describe('ancião restrito à própria congregação', () => {
 
     it('lista e gerencia os membros da própria congregação', async () => {
         await assertSucceeds(getDocs(query(collection(as('elderA'), 'users'), where('congregationId', '==', 'congA'))));
-        // Formato gravado pela tela de membros: nome, cargo, congregação e circuito juntos
+        // Formato gravado pela tela de membros: nome, privilégio, congregação e circuito juntos
         await assertSucceeds(updateDoc(user('elderA', 'pubA'), { name: 'Novo', role: 'SERVO', congregationId: 'congA', circuitCode: 'C1' }));
         await assertSucceeds(updateDoc(user('elderA', 'pubA'), { permissions: { maps: { edit: true } } }));
         await assertSucceeds(updateDoc(user('elderA', 'elderA2'), { role: 'SERVO' }));
@@ -212,7 +212,7 @@ describe('SC dentro de uma congregação do próprio circuito', () => {
         });
     });
 
-    it('edita, promove, rebaixa e remove membros', async () => {
+    it('edita, designa e remove privilégio e remove membros', async () => {
         await assertSucceeds(updateDoc(user('sc', 'pubB'), { name: 'Novo nome' }));
         await assertSucceeds(updateDoc(user('sc', 'pubB'), { role: 'ANCIAO' }));
         await assertSucceeds(updateDoc(user('sc', 'pubB'), { name: 'Outro', role: 'SERVO', congregationId: 'congB', circuitCode: 'C2' }));
@@ -276,7 +276,7 @@ describe('ADMIN master único', () => {
         await assertSucceeds(updateDoc(user('admin'), { congregationId: 'congA' }));
     });
 
-    it('admin continua atribuindo os demais cargos', async () => {
+    it('admin continua designando os demais privilégios', async () => {
         for (const role of ['SERVO', 'ANCIAO']) {
             await assertSucceeds(updateDoc(user('admin', 'pubA'), { role }));
         }
@@ -289,16 +289,16 @@ describe('ADMIN master único', () => {
         await assertFails(setDoc(user('admin', 'm2'), { ...member, role: 'PUBLICADOR', roles: ['ADMIN'] }));
     });
 
-    it('nem o admin promove alguém a ADMIN', async () => {
+    it('nem o admin dá a alguém o acesso de ADMIN', async () => {
         await assertFails(updateDoc(user('admin', 'pubA'), { role: 'ADMIN' }));
         await assertFails(updateDoc(user('admin', 'pubA'), { roles: ['ADMIN'] }));
         await assertFails(setDoc(user('admin', 'pubA'), { role: 'ADMIN' }, { merge: true }));
     });
 
-    it('o ADMIN não é rebaixado pelo app', async () => {
+    it('o app não remove o acesso do ADMIN', async () => {
         await assertFails(updateDoc(user('admin'), { role: 'PUBLICADOR' }));
         await assertFails(updateDoc(user('admin'), { role: 'INVALIDO' }));
-        await assertFails(setDoc(user('admin'), { name: 'sem cargo' }));
+        await assertFails(setDoc(user('admin'), { name: 'sem privilégio' }));
     });
 
     it.each(['pubA', 'servantA', 'elderA', 'sc'])('%s não grava ADMIN nem valor inválido em si nem em outro', async (actor) => {
@@ -310,7 +310,7 @@ describe('ADMIN master único', () => {
         }
     });
 
-    it('valor fora dos papéis reais não tem poder de admin e pode ser corrigido pelo admin', async () => {
+    it('valor fora dos privilégios reais não tem poder de admin e pode ser corrigido pelo admin', async () => {
         await seed('invalid', { role: 'INVALIDO', congregationId: null });
         await assertFails(getDoc(user('invalid', 'pubB')));
         await assertFails(setDoc(doc(as('invalid'), 'circuits/C9'), { code: 'C9' }));

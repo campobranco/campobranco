@@ -112,7 +112,7 @@ describe('circuito', () => {
         expect(mockStore.users.sc.role).toBe('SC');
     });
 
-    it('excluir o circuito não rebaixa quem não é SC', async () => {
+    it('excluir o circuito não remove o privilégio de quem não é SC', async () => {
         mockStore.congregations = {};
         mockStore.users.elder.circuitId = 'SP-01';
         expect(await deleteCircuit('SP-01')).toEqual({ success: true });

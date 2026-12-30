@@ -36,11 +36,11 @@ Este aplicativo é uma iniciativa **independente e open source**. Ele **não** �
 - **Definição de Papéis:** Clara distinção de responsabilidade legal entre o Operador (o software/administrador) e o Controlador (a congregação local).
 - **Minimização de Dados:** Coleta e tratamento estrito apenas das informações necessárias para as atividades pastorais.
 
-### 👥 Controle de Acesso Baseado em Papéis (RBAC)
+### 👥 Controle de Acesso por Privilégio (RBAC)
 Lógica de permissões modularizada e testável puramente via [rbac.ts](file:///C:/Users/design/Desktop/dev/campobranco/lib/rbac.ts):
 - **Admin:** Gestão global do sistema e de congregações.
-- **Anciãos:** Gestão de territórios, membros e campanhas.
-- **Servos:** Manutenção e distribuição.
+- **Anciãos:** Cuidam da congregação e servem nela: territórios, membros e campanhas.
+- **Servos:** Executam o serviço: manutenção e distribuição de territórios.
 - **Publicadores:** Acesso restrito aos seus próprios territórios.
 
 ### 📱 Experiência Mobile (PWA)
@@ -115,8 +115,8 @@ npm run dev
 ## 🔥 Firebase & Infraestrutura
 
 Toda a infraestrutura do projeto foi desenhada sob uma política **Zero Trust** utilizando regras de segurança rígidas no Firestore:
-- **Zero Trust Rules:** Validações finas baseadas no papel do usuário logado diretamente no `firestore.rules`.
-- **Master Admin:** Cada instalação tem um único ADMIN, definido no Firestore por quem instala (veja [Primeiro acesso: virar o ADMIN](#primeiro-acesso-virar-o-admin)). Nenhuma tela do app cria, promove ou rebaixa um ADMIN.
+- **Zero Trust Rules:** Validações finas baseadas no privilégio do usuário logado diretamente no `firestore.rules`.
+- **Master Admin:** Cada instalação tem um único ADMIN, definido no Firestore por quem instala (veja [Primeiro acesso: virar o ADMIN](#primeiro-acesso-virar-o-admin)). Nenhuma tela do app cria um ADMIN, designa ou remove esse acesso.
 
 ### Primeiro acesso: virar o ADMIN
 
@@ -128,7 +128,7 @@ O ADMIN é o usuário cujo documento `users/{uid}` tem `role: "ADMIN"`. Faça is
 3. Publique as regras: `npx firebase-tools deploy --only firestore:rules --project <seu-projeto>`.
 4. Publique ou rode o app e **entre uma vez** com a conta que será o ADMIN. Ela nasce como PUBLICADOR.
 
-**Promova a sua conta (escolha um caminho)**
+**Dê à sua conta o acesso de ADMIN (escolha um caminho)**
 
 - **Console do Firebase (sem instalar nada):** Firestore Database → banco `default` → coleção `users` → documento com o seu UID (o mesmo da aba Authentication) → altere o campo `role` para `ADMIN` (texto, em maiúsculas).
 - **Script:** com credencial de administrador do projeto (`gcloud auth application-default login`, ou `GOOGLE_APPLICATION_CREDENTIALS` apontando para uma chave de conta de serviço que fique fora do repositório). Com `gcloud`, se o script pedir um *quota project*, rode `gcloud auth application-default set-quota-project <seu-projeto>`:

@@ -137,7 +137,7 @@ describe('Sincronização 1:1 Circuito <-> Superintendente de Circuito (SC)', ()
         expect(mockStore.users['admin-1'].role).toBe('ADMIN');
     });
 
-    it('saveCircuit associa usuário, promove para SC, transfere de circuito anterior e reverte SC substituído', async () => {
+    it('saveCircuit associa usuário, designa o privilégio SC, transfere de circuito anterior e reverte SC substituído', async () => {
         mockStore.circuits['LS-04'] = {
             code: 'LS-04',
             region: 'Litoral',
@@ -186,22 +186,22 @@ describe('Sincronização 1:1 Circuito <-> Superintendente de Circuito (SC)', ()
         expect(mockStore.users['admin-1'].role).toBe('ADMIN');
     });
 
-    it('updateUser sincroniza promoção para SC e rebaixamento, sem tocar em circuits para usuários comuns', async () => {
+    it('updateUser sincroniza designação e remoção do privilégio SC, sem tocar em circuits para usuários comuns', async () => {
         mockStore.circuits['SP-56'] = { code: 'SP-56', overseerId: 'u1', overseerName: 'João', overseerEmail: 'joao@test.com' };
         mockStore.users['u1'] = { name: 'João', email: 'joao@test.com', role: 'SC', circuitId: 'SP-56', congregationId: 'cong-1' };
         mockStore.users['u2'] = { name: 'Pedro', email: 'pedro@test.com', role: 'ANCIAO', congregationId: 'cong-1' };
         mockStore.users['u3'] = { name: 'Lucas', email: 'lucas@test.com', role: 'PUBLICADOR', congregationId: 'cong-1' };
 
-        // Promover u2 para SC em SP-56 (substitui u1)
-        const promoteRes = await updateUser('u2', { name: 'Pedro', role: 'SC', congregationId: 'cong-1', circuitId: 'SP-56' });
-        expect(promoteRes.success).toBe(true);
+        // Designar u2 como SC em SP-56 (substitui u1)
+        const assignRes = await updateUser('u2', { name: 'Pedro', role: 'SC', congregationId: 'cong-1', circuitId: 'SP-56' });
+        expect(assignRes.success).toBe(true);
         expect(mockStore.circuits['SP-56'].overseerId).toBe('u2');
         expect(mockStore.users['u1'].role).toBe('PUBLICADOR');
         expect(mockStore.users['u1'].circuitId).toBeNull();
 
-        // Rebaixar u2 para ANCIAO -> limpa SP-56
-        const demoteRes = await updateUser('u2', { name: 'Pedro', role: 'ANCIAO', congregationId: 'cong-1', circuitId: null });
-        expect(demoteRes.success).toBe(true);
+        // Remover o privilégio SC de u2 (segue ANCIAO) -> limpa SP-56
+        const removeRes = await updateUser('u2', { name: 'Pedro', role: 'ANCIAO', congregationId: 'cong-1', circuitId: null });
+        expect(removeRes.success).toBe(true);
         expect(mockStore.circuits['SP-56'].overseerId).toBeNull();
         expect(mockStore.users['u2'].circuitId).toBeNull();
 

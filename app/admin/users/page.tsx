@@ -344,10 +344,10 @@ export default function AdminUsersPage() {
 
         setUpdatingId(editingUser.id);
         try {
-            // Calcula o 'role' legado com base no papel de maior hierarquia selecionado
+            // Calcula o 'role' legado com base no privilégio mais amplo selecionado
             // O banco Supabase possui apenas a coluna 'role' (string/enum),
             // não existe coluna 'roles' (array) na tabela users
-            // No próprio perfil o cargo não é editável: preserva o gravado, mesmo com `roles` desatualizado
+            // No próprio perfil o privilégio não é editável: preserva o gravado, mesmo com `roles` desatualizado
             const legacyRole = editingUser.id === user?.uid ? editingUser.role :
                 editRoles.includes('ADMIN') ? 'ADMIN' :
                 editRoles.includes('SC') ? 'SC' :

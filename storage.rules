@@ -5,7 +5,7 @@ rules_version = '2';
 //    /databases/default/documents/users/$(request.auth.uid)).data.isAdmin;
 service firebase.storage {
   match /b/{bucket}/o {
-    // Helper para buscar o papel do usuário no Firestore (banco default)
+    // Helper para buscar o privilégio do usuário no Firestore (banco default)
     function isAdmin() {
       return request.auth != null && 
              firestore.get(/databases/default/documents/users/$(request.auth.uid)).data.role == 'ADMIN';

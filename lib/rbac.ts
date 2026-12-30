@@ -45,7 +45,7 @@ export const checkPermission = (context: RBACContext, perm: string): boolean => 
 
     const [domain, action] = perm.split('.');
     
-    // Papéis com acesso total
+    // Privilégios com acesso total
     if (isAdminRoleGlobal || isElder) return true;
     
     // SERVO herda acesso completo aos módulos operacionais e convite de publicadores, mas NÃO à gestão de membros

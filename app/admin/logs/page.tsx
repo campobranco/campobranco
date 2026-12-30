@@ -34,6 +34,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
 import { useTranslation } from '@/app/context/I18nContext';
+import { parseLogDiffs } from '@/lib/utils/logDiff';
 
 const LEVEL_CONFIG: Record<LogLevel, { label: string, badge: string, icon: any }> = {
     'INFO': { label: 'INFO', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800', icon: Info },
@@ -130,7 +131,7 @@ export default function SystemLogsAdminPage() {
             return;
         }
 
-        const headers = ["ID", "TimestampMs", "Nível", "Categoria", "Ação", "Mensagem", "Usuário", "Role", "CorrelationID", "UserAgent", "Detalhes"];
+        const headers = ["ID", "TimestampMs", "Nível", "Categoria", "Ação", "Mensagem", "Usuário", "Privilégio", "CorrelationID", "UserAgent", "Detalhes"];
         const rows = filteredLogs.map(l => [
             `"${l.id || ''}"`,
             `"${l.timestampMs || ''}"`,
@@ -175,9 +176,8 @@ export default function SystemLogsAdminPage() {
     const renderDiffPills = (detailsStr: string) => {
         if (!detailsStr) return null;
 
-        // 1. Formatações de diffs (ex: Cargo: "PUBLICADOR" -> "ANCIAO")
-        const diffRegex = /([a-zA-Z0-9_-]+):\s*"([^"]*)"\s*->\s*"([^"]*)"/g;
-        const matches = Array.from(detailsStr.matchAll(diffRegex));
+        // 1. Formatações de diffs (ex: Privilégio: "PUBLICADOR" -> "ANCIAO")
+        const matches = parseLogDiffs(detailsStr);
 
         if (matches.length > 0) {
             const formatIfDate = (val: string) => {
@@ -195,12 +195,12 @@ export default function SystemLogsAdminPage() {
                     <p className="text-xs font-bold text-muted uppercase tracking-wider">Alterações Visuais (Diff)</p>
                     <div className="flex flex-wrap gap-2">
                         {matches.map((m, idx) => {
-                            const oldFormatted = formatIfDate(m[2]);
-                            const newFormatted = formatIfDate(m[3]);
+                            const oldFormatted = formatIfDate(m.oldValue);
+                            const newFormatted = formatIfDate(m.newValue);
 
                             return (
                                 <div key={idx} className="flex items-center gap-1.5 bg-surface border border-surface-border px-2.5 py-1 rounded-lg text-xs font-mono">
-                                    <span className="font-semibold text-main">{m[1]}:</span>
+                                    <span className="font-semibold text-main">{m.label}:</span>
                                     <span className="bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 px-1.5 py-0.5 rounded text-[11px] line-through">
                                         {oldFormatted || 'Vazio'}
                                     </span>

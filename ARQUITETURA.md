@@ -118,7 +118,7 @@ Os contadores são armazenados em um objeto aninhado `stats` no documento de cad
   - Inserção de 13 cenários de testes unitários testando corrupção de dados, ownership e transições de estado.
 - **v0.9.12-beta**: **QA e Modularização de RBAC**. (16/06/2026)
   - Refatoração da lógica de permissões do `AuthContext` para `lib/rbac.ts` visando testabilidade pura (desacoplada do React/Firebase).
-  - Implementação de 10 testes unitários com Jest (`__tests__/rbac.test.ts`) cobrindo todos os perfis de hierarquia e Edge Cases.
+  - Implementação de 10 testes unitários com Jest (`__tests__/rbac.test.ts`) cobrindo todos os perfis de privilégio e Edge Cases.
 - **v0.9.11-beta**: **Padronização Open Source**. (16/06/2026)
   - Remoção de redirecionamentos fixos de domínio legados via código (`layout.tsx`) para garantir que *forks* funcionem sem acoplamento.
   - Limpeza de variáveis obsoletas de ambiente (`NEXT_PUBLIC_LEGACY_HOST`) e de configuração (`DOMAIN_REDESIGN`).

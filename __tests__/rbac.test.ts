@@ -106,7 +106,7 @@ describe('RBAC - Role Based Access Control', () => {
             expect(checkPermission(servantContext, 's12.manage')).toBe(true);
             expect(checkPermission(servantContext, 'members.invite')).toBe(true);
             expect(checkPermission(servantContext, 'members.manage')).toBe(false);
-            expect(checkPermission(servantContext, 'management.promote')).toBe(false);
+            expect(checkPermission(servantContext, 'management.assignPrivilege')).toBe(false);
         });
 
         it('deve conceder s12.manage, members.invite e members.manage para PUBLICADOR apenas se explicitamente definido', () => {
@@ -158,8 +158,8 @@ describe('RBAC - Role Based Access Control', () => {
             const pub: RBACContext = { role: 'PUBLICADOR', permissions: null };
 
             // Act & Assert
-            expect(checkPermission(pub, 'management.promote')).toBe(false);
-            expect(checkPermission(pub, 'management.demote')).toBe(false);
+            expect(checkPermission(pub, 'management.assignPrivilege')).toBe(false);
+            expect(checkPermission(pub, 'management.removePrivilege')).toBe(false);
             expect(checkPermission(pub, 'management.remove')).toBe(false);
         });
     });

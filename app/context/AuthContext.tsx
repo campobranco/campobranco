@@ -363,7 +363,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return () => { active = false; };
     }, [congregationId]);
 
-    // --- FLAGS DE CARGO ---
+    // --- FLAGS DE PRIVILÉGIO ---
     const roleFlags = getRoleFlags(role);
     const { isAdminRoleGlobal, isCircuitOverseer, isElder, isServant, isAdmin } = roleFlags;
 

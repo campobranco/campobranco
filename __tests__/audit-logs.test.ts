@@ -39,7 +39,7 @@ describe('auditoria: falhas não são silenciosas', () => {
 
     afterEach(() => consoleSpy.mockRestore());
 
-    it('o papel registrado vem do perfil, não de um e-mail configurado', async () => {
+    it('o privilégio registrado vem do perfil, não de um e-mail configurado', async () => {
         process.env.NEXT_PUBLIC_MASTER_EMAIL = 'pessoa@example.com';
         await logActivity(entry);
         delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
@@ -63,7 +63,7 @@ describe('auditoria: falhas não são silenciosas', () => {
         expect(captureMock).not.toHaveBeenCalled();
     });
 
-    it('reporta a falha de leitura do papel e ainda grava como PUBLICADOR', async () => {
+    it('reporta a falha de leitura do privilégio e ainda grava como PUBLICADOR', async () => {
         const error = new Error('unavailable');
         getDocMock.mockRejectedValue(error);
 

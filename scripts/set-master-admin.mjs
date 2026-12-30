@@ -5,7 +5,7 @@
  * Por padrão apenas SIMULA. Para gravar, acrescente --apply.
  *   node scripts/set-master-admin.mjs --project=<id-do-projeto> --email=<email> [--apply]
  *
- * --replace     rebaixa para PUBLICADOR o ADMIN anterior
+ * --replace     remove o acesso do ADMIN anterior, que volta a PUBLICADOR
  * --database=   ID do banco Firestore (padrão: default)
  *
  * Credenciais: Application Default Credentials / GOOGLE_APPLICATION_CREDENTIALS
@@ -42,7 +42,7 @@ const userRef = db.collection('users').doc(account.uid);
 const [profile, admins] = await Promise.all([userRef.get(), db.collection('users').where('role', '==', 'ADMIN').get()]);
 const others = admins.docs.filter(d => d.id !== account.uid);
 
-console.log(`Projeto: ${projectId} | UID: ${account.uid} | Cargo atual: ${profile.data()?.role ?? '(sem perfil)'}`);
+console.log(`Projeto: ${projectId} | UID: ${account.uid} | Privilégio atual:${profile.data()?.role ?? '(sem perfil)'}`);
 if (others.length && !replace) {
     fail(`Já existe outro ADMIN (UID: ${others.map(d => d.id).join(', ')}). Para trocar, acrescente --replace.`);
 }

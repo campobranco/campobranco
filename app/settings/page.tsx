@@ -693,7 +693,7 @@ const [uploading, setUploading] = useState(false);
         });
     };
 
-    const handlePromote = async (uid: string, currentRole: string) => {
+    const handlePrivilegeChange = async(uid: string, currentRole: string) => {
         setConfirmModal({
             isOpen: true,
             title: t('settings.messages.roleTitle'),
@@ -1341,20 +1341,20 @@ const [uploading, setUploading] = useState(false);
                                                                 </button>
                                                             )}
 
-                                                            {/* Promover/Rebaixar (não aplicável a SC ou ADMIN) */}
+                                                            {/* Designar/Remover privilégio (não aplicável a SC ou ADMIN) */}
                                                             {member.role !== 'SC' && member.role !== 'ADMIN' && (
                                                                 <button
-                                                                    onClick={() => handlePromote(member.id, member.role)}
+                                                                    onClick={() => handlePrivilegeChange(member.id, member.role)}
                                                                     className={`flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold rounded-xl transition-colors w-full text-left ${member.role === 'SERVO' ? 'text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20' : 'text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30'}`}
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
-                                                                    {member.role === 'ANCIAO' ? t('settings.admin.actions.demoteToServant') :
-                                                                        member.role === 'SERVO' ? t('settings.admin.actions.demoteToPublisher') :
-                                                                            t('settings.admin.actions.promoteToServant')}
+                                                                    {member.role === 'ANCIAO' ? t('settings.admin.actions.removeElder') :
+                                                                        member.role === 'SERVO' ? t('settings.admin.actions.removeServant') :
+                                                                            t('settings.admin.actions.assignServant')}
                                                                 </button>
                                                             )}
 
-                                                            {/* Promover a Ancião (o menu já é restrito a ancião, SC e admin) */}
+                                                            {/* Designar privilégio de Ancião (o menu já é restrito a ancião, SC e admin) */}
                                                             {member.role === 'SERVO' && (
                                                                 <button
                                                                     onClick={() => {
@@ -1364,11 +1364,11 @@ const [uploading, setUploading] = useState(false);
                                                                     className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-colors w-full text-left"
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
-                                                                    {t('settings.admin.actions.promoteToElder')}
+                                                                    {t('settings.admin.actions.assignElder')}
                                                                 </button>
                                                             )}
 
-                                                            {/* Remover da Congregação (um ancião precisa ser rebaixado antes) */}
+                                                            {/* Remover da Congregação (o privilégio de ancião precisa ser removido antes) */}
                                                             {(isAdminRoleGlobal || member.role !== 'ANCIAO') && (
                                                                 <button
                                                                     onClick={() => handleRemove(member.id)}

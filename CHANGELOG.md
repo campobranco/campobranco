@@ -3,7 +3,7 @@
 - **UX/UI Mobile, Mapas e Regras de Negócio**:
   - **Cards e Navegação**: reorganizados cards de mapas (número + descrição lado a lado, barra de progresso, data da última conclusão e contagem de conclusões por ano de serviço), ajustado modal de seleção de app de mapa (Google Maps no topo, estilo neutro e menor arredondamento), adicionados ícones na seleção de gênero e compactado card de Cobertura do Mapa e legenda externa em proporção 1:1.
   - **Listas Compartilhadas e Visitas**: `ActionSheetModal` ao clicar no card em `/share/preview`, cabeçalho acompanhando scroll, correção de upsert em `reportVisit` (sem duplicar registros ao alterar publicador), correção no input de publicador e edição de data/hora e responsável no histórico de visitas.
-  - **Permissões, Membros e Segurança**: simplificação de permissões para Visualizar/Editar, fluxo sequencial (Circuito -> Função -> Congregação) na criação e edição de membros, ocultação de opções administrativas globais para `SC`, correção de `firestore.rules` para `reference_points` e `shared_lists` (`isCircuitOverseer()`) e isolamento de leitura em `users` no `VisitsHistory`.
+  - **Permissões, Membros e Segurança**: simplificação de permissões para Visualizar/Editar, fluxo sequencial (Circuito -> Privilégio -> Congregação) na criação e edição de membros, ocultação de opções administrativas globais para `SC`, correção de `firestore.rules` para `reference_points` e `shared_lists` (`isCircuitOverseer()`) e isolamento de leitura em `users` no `VisitsHistory`.
   - **Modais e Espaçamento**: scroll interno sem cortar cantos arredondados em `NewPointModal`/`EditPointModal` e `Permissões Detalhadas`, além de redução de paddings laterais em mobile.
 
 ## 1.1.9 - 2026-11-30
@@ -17,7 +17,7 @@
   - Expandido o uso do `ActionSheetModal` com botões amplos (`DropDownItem size="lg"`) para todos os menus de ações do app: **Territórios**, **Cidades/Bairros**, **Endereços**, **Testemunho Público**, **Meus Cartões (Ver Tudo)**, **Lista Compartilhada**, **Menu de Compartilhamento/CSV de Endereços** e **Gestão de Membros** (`/settings`).
   - Otimizado o padding lateral e espaçamento em telas pequenas na página de **Relatórios** (`/reports`).
   - Reduzido arredondamento dos modais de Cidades/Bairros (`/my-maps/city`) para `rounded-xl`.
-  - Corrigido alinhamento da função e tamanho do e-mail em **Minha Conta** (`/settings`).
+  - Corrigido alinhamento do privilégio e tamanho do e-mail em **Minha Conta** (`/settings`).
 
 ## 1.1.7 - 2026-11-30
 
@@ -31,7 +31,7 @@
   - Criado `ActionSheetModal` (bottom-sheet no mobile / modal centralizado no desktop) com opções amplas (`DropDownItem size="lg"`) para **Meus Cartões**, **Histórico Recente**, **Congregações** e **Membros**.
   - Corrigida sobreposição de `ÚLTIMAS 4` com `Histórico Recente` em `VisitsHistory`.
   - Reduzido padding lateral em telas pequenas no Dashboard, `VisitsHistory` e Configurações.
-  - Exibição do cargo `SC` no cabeçalho do Dashboard (`roleLabel`) e e-mail sem quebra em **Minha Conta** e `/solicitar-congregacao`.
+  - Exibição do privilégio `SC` no cabeçalho do Dashboard (`roleLabel`) e e-mail sem quebra em **Minha Conta** e `/solicitar-congregacao`.
   - Menu de **Manutenção CSV** (`CSVActionButtons`) restrito a telas grandes (`hidden lg:block`).
   - Card **Mapas Pendentes** no `ActionCenter` transformado em link âncora para `#meus-cartoes`.
 
@@ -67,8 +67,8 @@
 ## 1.1.0 - 2026-11-30
 
 - **Superintendente de Circuito (`SC`) & Gestão de Circuitos** *(inclui entregas base `1.0.51 – 1.0.53`)*:
-  - Adicionado papel `SC` com acesso equivalente ao de Ancião nas congregações do próprio circuito, sem acesso a áreas técnicas (`bug_reports`, `error_reports`, `security_logs`, `lgpd_logs`, `system_logs`, dados órfãos).
-  - Criada tela `/admin/circuits` para `ADMIN` global gerenciar circuitos (`XX-00` e região) com associação 1:1 bidirecional a um usuário (promovendo automaticamente para `SC`, transferindo entre circuitos e revertendo o anterior para `ANCIAO`/`PUBLICADOR` ao desvincular).
+  - Adicionado privilégio `SC` com acesso equivalente ao de Ancião nas congregações do próprio circuito, sem acesso a áreas técnicas (`bug_reports`, `error_reports`, `security_logs`, `lgpd_logs`, `system_logs`, dados órfãos).
+  - Criada tela `/admin/circuits` para `ADMIN` global gerenciar circuitos (`XX-00` e região) com associação 1:1 bidirecional a um usuário (designando automaticamente o privilégio `SC`, transferindo entre circuitos e revertendo o anterior para `ANCIAO`/`PUBLICADOR` ao desvincular).
   - Sincronização bidirecional também em `/admin/users` (seletor de circuito para `SC` + scroll corrigido nos modais).
   - Em `/admin/congregations`: código da congregação (`000000`) e código do circuito (`XX-00` com dropdown pesquisável) obrigatórios no topo do modal; usuários `SC` visualizam apenas congregações do próprio circuito e só podem entrar/sair delas.
   - Regras `firestore.rules` atualizadas e implantadas em `campobrancodev`, além de suíte unitária `__tests__/circuit-overseer-sync.test.ts`.
@@ -117,7 +117,7 @@ First official (non-beta) release.
 ## 0.9.69-beta – 0.11.22-beta - 2026-07-13 to 2026-08-07
 
 - Audit: audit log coverage with structured schema; automatic return of expired territory assignments (client-side trigger).
-- Validation: strict mandatory-field checks and enums for visit statuses and user roles; removed string fallbacks; open links no longer require `assignedTo`/`assignedName`.
+- Validation: strict mandatory-field checks and enums for visit statuses and user privileges; removed string fallbacks; open links no longer require `assignedTo`/`assignedName`.
 - Congregation type: category read directly from Firestore (`TRADITIONAL` / `SIGN_LANGUAGE`), legacy values migrated, `SIGN_LANGUAGE` resolution fixes in shared lists, preview and visit modal.
 - Shared lists: deterministic snapshot IDs, deduplicated items, inactive addresses filtered out.
 - Settings/header: active congregation badge in header and member management.
@@ -125,7 +125,7 @@ First official (non-beta) release.
 
 ## 0.9.44-beta – 0.9.68-beta - 2026-06-18 to 2026-07-13
 
-- Security: multi-tenant isolation, blocked self-promotion, Next.js upgraded to mitigate vulnerabilities.
+- Security: multi-tenant isolation, blocked self-assignment of privileges, Next.js upgraded to mitigate vulnerabilities.
 - Invites: no automatic congregation transfer, friendly block message, payloads respecting Firestore rules.
 - Territories: "mark all addresses as worked" on territory return.
 - Auth: unauthenticated users redirected to login in `AuthReadyGate`; Firestore rules and admin bootstrap fixes.
