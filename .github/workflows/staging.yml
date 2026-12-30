@@ -30,18 +30,11 @@ jobs:
       - name: Apply Firebase Hosting Target
         run: npx firebase-tools target:apply hosting dev campobrancodev --project campobrancodev
 
-      - name: Deploy to Firebase Hosting (Staging)
-        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
-          projectId: campobrancodev
-          channelId: live
-          target: dev
+      - name: Build Next.js (Static Export)
+        run: |
+          npm run build
+          test -f out/sw.js || { echo "::error::out/sw.js não foi gerado pelo build."; exit 1; }
         env:
-          # Habilita o suporte ao deploy de web frameworks (Next.js) via Firebase CLI
-          FIREBASE_CLI_EXPERIMENTS: webframeworks
-          # Variáveis de ambiente necessárias para o build interno do Firebase action
           NEXT_PUBLIC_APP_NAME: ${{ vars.NEXT_PUBLIC_APP_NAME }}
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL_DEV }}
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV }}
@@ -55,6 +48,15 @@ jobs:
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
           NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+      - name: Deploy to Firebase Hosting (Staging)
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
+          projectId: campobrancodev
+          channelId: live
+          target: dev
 
       - name: Deploy Firestore Rules (Staging)
         env:

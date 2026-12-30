@@ -1,3 +1,7 @@
+## 1.1.32 - 2026-12-30
+
+- **404 do canary (sw.js e prefetch RSC)**: o deploy publicava pelo modo webframeworks do firebase-tools, que buildava sem --webpack (sem gerar o sw.js do next-pwa) e descartava os payloads de prefetch __next.*.txt. Agora o workflow roda npm run build (export estático) e o hosting publica a pasta out/ direto, com cleanUrls. Vale para canary e produção.
+
 ## 1.1.31 - 2026-12-30
 
 - **Correções lote 5 — validade do link**: gerar de novo o link de um cartão ativo substitui o anterior com a validade escolhida, e o link antigo para de abrir; responsável, visitas e progresso continuam. A validade padrão passa a ser 30 dias, e o link só nunca expira se escolhido. Subir app e regras juntos.
