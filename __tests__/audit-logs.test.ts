@@ -39,6 +39,14 @@ describe('auditoria: falhas não são silenciosas', () => {
 
     afterEach(() => consoleSpy.mockRestore());
 
+    it('o papel registrado vem do perfil, não de um e-mail configurado', async () => {
+        process.env.NEXT_PUBLIC_MASTER_EMAIL = 'pessoa@example.com';
+        await logActivity(entry);
+        delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+
+        expect(addDocMock.mock.calls[0][1].role).toBe('SERVO');
+    });
+
     it('devolve falha tipada e reporta ao Sentry quando a gravação falha', async () => {
         const error = new Error('permission-denied');
         addDocMock.mockRejectedValue(error);

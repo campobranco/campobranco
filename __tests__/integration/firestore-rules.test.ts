@@ -15,8 +15,6 @@ import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, 
 
 let env: RulesTestEnvironment;
 
-const MASTER_EMAIL = 'campobrancojw@gmail.com';
-
 beforeAll(async () => {
     env = await initializeTestEnvironment({
         projectId: 'demo-rules',
@@ -61,7 +59,7 @@ const user = (uid: string, id = uid) => doc(as(uid), 'users', id);
 describe('criação do próprio perfil', () => {
     const base = { email: 'x@teste.com', congregationId: null, permissions: null };
 
-    it.each(['ADMIN', 'SUPER_ADMIN', 'ANCIAO', 'SERVO', 'SC'])('bloqueia criar como %s', async (role) => {
+    it.each(['ADMIN', 'ANCIAO', 'SERVO', 'SC', 'INVALIDO'])('bloqueia criar como %s', async (role) => {
         await assertFails(setDoc(user('novo'), { ...base, role }));
     });
 
@@ -81,8 +79,8 @@ describe('criação do próprio perfil', () => {
         await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA' }, { merge: true }));
     });
 
-    it('permite o e-mail mestre criar o próprio perfil ADMIN', async () => {
-        await assertSucceeds(setDoc(doc(as('mestre', MASTER_EMAIL), 'users/mestre'), { ...base, role: 'ADMIN' }));
+    it('nenhum e-mail dá direito a criar o próprio perfil ADMIN', async () => {
+        await assertFails(setDoc(doc(as('mestre', 'admin@example.com'), 'users/mestre'), { ...base, role: 'ADMIN' }));
     });
 });
 
@@ -117,7 +115,7 @@ describe('criação de membros por terceiros', () => {
         await assertFails(setDoc(user('scNoCircuit', 'm4'), { ...loose, circuitCode: null }));
     });
 
-    it('admin global cria qualquer cargo', async () => {
+    it('admin global cria membro em qualquer congregação', async () => {
         await assertSucceeds(setDoc(user('admin', 'm1'), member('ANCIAO', 'congB')));
     });
 });
@@ -253,5 +251,65 @@ describe('pré-cadastro (limitação conhecida)', () => {
     it('usuário sem perfil não consegue buscar o pré-cadastro pelo e-mail', async () => {
         const db = as('novo', 'novo@teste.com');
         await assertFails(getDocs(query(collection(db, 'users'), where('email', '==', 'novo@teste.com'))));
+    });
+});
+
+describe('ADMIN master único', () => {
+    const member = { congregationId: 'congA', circuitId: null, circuitCode: 'C1' };
+    const seed = (id: string, data: object) =>
+        env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'users', id), data);
+        });
+
+    it('as regras não reconhecem ninguém pelo e-mail', () => {
+        const rules = readFileSync('firestore.rules', 'utf8');
+        expect(rules).not.toMatch(/token\.email/);
+        expect(rules).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
+    });
+
+    it('quem já tem role ADMIN no documento continua com acesso total', async () => {
+        await assertSucceeds(getDoc(user('admin', 'pubB')));
+        await assertSucceeds(setDoc(doc(as('admin'), 'circuits/C9'), { code: 'C9' }));
+        await assertSucceeds(updateDoc(user('admin'), { name: 'Outro', termsAcceptedAt: new Date() }));
+        await assertSucceeds(updateDoc(user('admin'), { congregationId: 'congA' }));
+    });
+
+    it('admin continua atribuindo os demais cargos', async () => {
+        for (const role of ['SERVO', 'ANCIAO', 'SC', 'PUBLICADOR']) {
+            await assertSucceeds(updateDoc(user('admin', 'pubA'), { role }));
+        }
+    });
+
+    it('nem o admin cria perfil ADMIN', async () => {
+        await assertFails(setDoc(user('admin', 'm1'), { ...member, role: 'ADMIN' }));
+        await assertFails(setDoc(user('admin', 'm2'), { ...member, role: 'PUBLICADOR', roles: ['ADMIN'] }));
+    });
+
+    it('nem o admin promove alguém a ADMIN', async () => {
+        await assertFails(updateDoc(user('admin', 'pubA'), { role: 'ADMIN' }));
+        await assertFails(updateDoc(user('admin', 'pubA'), { roles: ['ADMIN'] }));
+        await assertFails(setDoc(user('admin', 'pubA'), { role: 'ADMIN' }, { merge: true }));
+    });
+
+    it('o ADMIN não é rebaixado pelo app', async () => {
+        await assertFails(updateDoc(user('admin'), { role: 'PUBLICADOR' }));
+        await assertFails(updateDoc(user('admin'), { role: 'INVALIDO' }));
+        await assertFails(setDoc(user('admin'), { name: 'sem cargo' }));
+    });
+
+    it.each(['pubA', 'servantA', 'elderA', 'sc'])('%s não grava ADMIN nem valor inválido em si nem em outro', async (actor) => {
+        for (const role of ['ADMIN', 'INVALIDO']) {
+            await assertFails(updateDoc(user(actor), { role }));
+            await assertFails(updateDoc(user(actor), { roles: [role] }));
+            await assertFails(updateDoc(user(actor, 'pubA'), { role }));
+            await assertFails(setDoc(user(actor, `novo-${actor}`), { ...member, role }));
+        }
+    });
+
+    it('valor fora dos papéis reais não tem poder de admin e pode ser corrigido pelo admin', async () => {
+        await seed('invalid', { role: 'INVALIDO', congregationId: null });
+        await assertFails(getDoc(user('invalid', 'pubB')));
+        await assertFails(setDoc(doc(as('invalid'), 'circuits/C9'), { code: 'C9' }));
+        await assertSucceeds(updateDoc(user('admin', 'invalid'), { role: 'PUBLICADOR' }));
     });
 });

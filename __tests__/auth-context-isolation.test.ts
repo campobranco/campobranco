@@ -22,7 +22,7 @@ describe('AuthContext - Tenant Isolation & Anti-Fallback Protocol', () => {
         const firestoreUserData = {
             role: 'PUBLICADOR',
             congregationId: null,
-            email: 'novousuario@gmail.com'
+            email: 'novousuario@example.com'
         };
 
         // Executa a FUNÇÃO REAL DA APLICAÇÃO
@@ -44,7 +44,7 @@ describe('AuthContext - Tenant Isolation & Anti-Fallback Protocol', () => {
         const firestoreMasterData = {
             role: 'ADMIN',
             congregationId: 'ls-catanduva',
-            email: 'campobrancojw@gmail.com'
+            email: 'admin@example.com'
         };
 
         const result = resolveUserCongregationId(firestoreMasterData.congregationId);

@@ -26,7 +26,6 @@
       "uid",
       "email",
       "displayName",
-      "masterEmail",
       "existingData"
     ],
     "output": [

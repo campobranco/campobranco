@@ -100,24 +100,17 @@ export async function logActivity(params: {
         const actorUid = params.userId || currentUser?.uid || '';
         
         let actorRole = params.role || '';
-        if (!actorRole && currentUser) {
-            const masterEmail = (process.env.NEXT_PUBLIC_MASTER_EMAIL || '').trim().toLowerCase();
-            const userEmail = (currentUser.email || '').trim().toLowerCase();
-
-            if (masterEmail && userEmail === masterEmail) {
-                actorRole = 'ADMIN';
-            } else if (currentUser.uid) {
-                try {
-                    const userDocSnap = await getDoc(doc(db, 'users', currentUser.uid));
-                    if (userDocSnap.exists() && userDocSnap.data().role) {
-                        actorRole = userDocSnap.data().role;
-                    } else {
-                        actorRole = 'PUBLICADOR';
-                    }
-                } catch (e) {
-                    reportAuditFailure(e, 'role_read', params.category, params.action);
+        if (!actorRole && currentUser?.uid) {
+            try {
+                const userDocSnap = await getDoc(doc(db, 'users', currentUser.uid));
+                if (userDocSnap.exists() && userDocSnap.data().role) {
+                    actorRole = userDocSnap.data().role;
+                } else {
                     actorRole = 'PUBLICADOR';
                 }
+            } catch (e) {
+                reportAuditFailure(e, 'role_read', params.category, params.action);
+                actorRole = 'PUBLICADOR';
             }
         }
         if (!actorRole) actorRole = 'PUBLICADOR';

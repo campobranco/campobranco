@@ -7,7 +7,6 @@ export interface EnsureUserProfileInput {
     uid: string;
     email: string | null;
     displayName: string | null;
-    masterEmail: string;
     existingData?: any; // Se null, perfil não existe
 }
 
@@ -15,22 +14,18 @@ export interface EnsureUserProfileInput {
  * Contrato de Mutações de Autenticação e Perfil
  */
 
-export const VALID_USER_ROLES = ['ADMIN', 'SUPER_ADMIN', 'ANCIAO', 'SERVO', 'PUBLICADOR'] as const;
+export const VALID_USER_ROLES = ['ADMIN', 'ANCIAO', 'SERVO', 'SC', 'PUBLICADOR'] as const;
 
 export async function ensureUserProfileMutation(input: EnsureUserProfileInput): Promise<MutationResult> {
     if (!input.uid) return { success: false, message: 'UID do usuário obrigatório.' };
     if (!input.email || !input.email.trim()) return { success: false, message: 'E-mail do usuário obrigatório.' };
 
     const userEmail = input.email.trim().toLowerCase();
-    const masterEmail = (input.masterEmail || '').trim().toLowerCase();
-    const isMaster = Boolean(masterEmail && userEmail === masterEmail);
     
     const userName = (input.displayName && input.displayName.trim()) ? input.displayName.trim() : userEmail.split('@')[0];
     
-    const assignedRole = isMaster ? 'ADMIN' : 'PUBLICADOR';
-    if (!VALID_USER_ROLES.includes(assignedRole as any)) {
-        throw new Error(`Role de usuário inválida: '${assignedRole}'. Use: ${VALID_USER_ROLES.join(', ')}`);
-    }
+    // O cliente nunca grava ADMIN: o master é definido fora do app (ver README)
+    const assignedRole = 'PUBLICADOR';
 
     const userRef = doc(db, 'users', input.uid);
 
@@ -38,11 +33,6 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
         if (input.existingData) {
             if (input.existingData.role && !VALID_USER_ROLES.includes(input.existingData.role as any)) {
                 throw new Error(`Role de usuário existente inválida: '${input.existingData.role}'.`);
-            }
-            // Se usuário já existe, mas é o Master e não está como ADMIN, corrija
-            if (isMaster && input.existingData.role !== 'ADMIN') {
-                console.log(`[AUTH MUTATION] Corrigindo role do Master para ADMIN`);
-                await setDoc(userRef, { role: 'ADMIN', updatedAt: serverTimestamp() }, { merge: true });
             }
         } else {
             // Perfil novo: verifica se existe pré-cadastro administrativo com ID temporário/aleatório para o mesmo e-mail
@@ -67,7 +57,7 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
             }
 
             const finalName = preCreatedData?.name || userName;
-            const finalRole = isMaster ? 'ADMIN' : (preCreatedData?.role || assignedRole);
+            const finalRole = preCreatedData?.role || assignedRole;
             const finalCongId = preCreatedData?.congregationId || null;
             const finalPermissions = preCreatedData?.permissions || null;
 
@@ -76,7 +66,7 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
                 ? (await getDoc(doc(db, 'congregations', finalCongId))).data()?.circuitCode || null
                 : preCreatedData?.circuitCode || null;
 
-            console.log(`[AUTH MUTATION] Criando/vinculando perfil para users/${input.uid}. Admin? ${isMaster}`);
+            console.log(`[AUTH MUTATION] Criando/vinculando perfil para users/${input.uid}`);
             await setDoc(userRef, {
                 name: finalName,
                 email: userEmail,

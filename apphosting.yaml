@@ -41,7 +41,8 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  - variable: NEXT_PUBLIC_MASTER_EMAIL
+  # E-mail de contato exibido no app (não concede acesso). O nome do secret é legado.
+  - variable: NEXT_PUBLIC_SUPPORT_EMAIL
     secret: MASTER_EMAIL
     availability:
       - BUILD

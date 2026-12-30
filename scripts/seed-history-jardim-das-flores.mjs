@@ -41,7 +41,13 @@ const app = initializeApp({
 });
 
 const auth = getAuth(app);
-const cred = await signInWithEmailAndPassword(auth, 'campobrancojw@gmail.com', 'REDACTED_OLD_PASSWORD');
+const email = process.argv[2] || process.env.SEED_EMAIL;
+const password = process.argv[3] || process.env.SEED_PASSWORD;
+if (!email || !password) {
+    console.error('Informe as credenciais: argumentos <email> <senha> ou SEED_EMAIL e SEED_PASSWORD.');
+    process.exit(1);
+}
+const cred = await signInWithEmailAndPassword(auth, email, password);
 const userId = cred.user.uid;
 const db = getFirestore(app, env.NEXT_PUBLIC_FIREBASE_DATABASE_ID);
 

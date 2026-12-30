@@ -28,7 +28,7 @@ export const APP_CONFIG = {
     description: process.env.NEXT_PUBLIC_APP_DESCRIPTION || 'Gestão de Territórios',
     version: APP_VERSION,
     url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
-    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || process.env.NEXT_PUBLIC_MASTER_EMAIL || '',
+    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '',
 };
 
 /**

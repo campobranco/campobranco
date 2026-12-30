@@ -12,7 +12,7 @@ export function getInviteBlockReason(
 
     const role = userData.role || 'PUBLICADOR';
 
-    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+    if (role === 'ADMIN') {
         return 'Sua conta é de administrador, e aceitar o convite trocaria seu cargo para publicador. Para acessar esta congregação, entre por Administração > Congregações.';
     }
     if (role === 'SC') {

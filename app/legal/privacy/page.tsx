@@ -6,7 +6,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 export default function PrivacyPage() {
     const { t } = useTranslation();
     const appName = process.env.NEXT_PUBLIC_APP_NAME || 'Campo Branco';
-    const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || process.env.NEXT_PUBLIC_MASTER_EMAIL || '';
+    const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
 
     return (
         <article className="prose prose-slate dark:prose-invert max-w-none">

@@ -28,7 +28,7 @@ export async function syncMembersCircuitCode(congregationId: string, circuitCode
     const snap = await getDocs(query(collection(db, 'users'), where('congregationId', '==', congregationId)));
     const outdated = snap.docs.filter(d => {
         const data = d.data() as any;
-        return !['SC', 'ADMIN', 'SUPER_ADMIN'].includes(data.role) && (data.circuitCode ?? null) !== circuitCode;
+        return !['SC', 'ADMIN'].includes(data.role) && (data.circuitCode ?? null) !== circuitCode;
     });
 
     // Um por um: cada gravação consome leituras próprias nas regras, e um lote grande estouraria o limite

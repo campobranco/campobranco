@@ -18,8 +18,13 @@ import {
 } from 'firebase/firestore';
 
 const CONG_ID = 'google-play-review-demo';
-const EMAIL = process.argv[2] || 'campobrancojw@gmail.com';
-const PASSWORD = process.argv[3] || 'REDACTED_OLD_PASSWORD';
+const EMAIL = process.argv[2] || process.env.SEED_EMAIL;
+const PASSWORD = process.argv[3] || process.env.SEED_PASSWORD;
+
+if (!EMAIL || !PASSWORD) {
+    console.error('Informe as credenciais: argumentos <email> <senha> ou SEED_EMAIL e SEED_PASSWORD.');
+    process.exit(1);
+}
 
 function loadEnv(filePath) {
     return Object.fromEntries(

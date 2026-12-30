@@ -12,8 +12,8 @@ service cloud.firestore {
     }
 
     // Busca o papel do usuário (padrão: PUBLICADOR) de forma robusta.
-    // O bootstrap do primeiro admin é feito via NEXT_PUBLIC_MASTER_EMAIL no AuthContext,
-    // que cria o documento users/{uid} com role: 'ADMIN' no Firestore.
+    // users/{uid}.role é a única fonte de ADMIN, aqui e no cliente. O ADMIN (master) de cada
+    // instalação é gravado fora do app (Console do Firebase ou scripts/set-master-admin.mjs).
     function getAuthRole() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
              ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'PUBLICADOR')
@@ -22,10 +22,7 @@ service cloud.firestore {
 
     // getAuthRole() lê o banco: chame uma única vez por função (limite de 1000 expressões por requisição)
     function isGlobalAdmin() {
-      return isAuthenticated() && (
-        (request.auth.token.email != null && request.auth.token.email.lower() == 'campobrancojw@gmail.com') ||
-        getAuthRole() in ['ADMIN', 'SUPER_ADMIN']
-      );
+      return isAuthenticated() && getAuthRole() == 'ADMIN';
     }
 
     function isCircuitOverseer() {
@@ -152,6 +149,26 @@ service cloud.firestore {
              (!('roles' in data) || data.roles == [data.get('role', 'PUBLICADOR')]);
     }
 
+    // --- ADMIN MASTER ---
+    // Nenhum cliente, nem o próprio ADMIN, cria, promove ou rebaixa um ADMIN.
+
+    function createsNoAdmin(data) {
+      return data.get('role', 'PUBLICADOR') != 'ADMIN' &&
+             !data.get('roles', []).hasAny(['ADMIN']);
+    }
+
+    function keepsAdminUntouched() {
+      let oldRole = resource.data.get('role', 'PUBLICADOR');
+      let newRole = request.resource.data.get('role', 'PUBLICADOR');
+      return (
+        newRole == oldRole ||
+        (oldRole != 'ADMIN' && newRole != 'ADMIN')
+      ) && (
+        !('roles' in request.resource.data.diff(resource.data).affectedKeys()) ||
+        !request.resource.data.get('roles', []).hasAny(['ADMIN'])
+      );
+    }
+
     // --- ATUALIZAÇÃO DE USUÁRIOS ---
     // Separada em "próprio perfil" e "perfil de outra pessoa" para que cada requisição avalie
     // só o necessário. Uma sequência única de condições estourava o limite de expressões.
@@ -258,12 +275,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow read, list: if isAuthenticated() && (
         request.auth.uid == userId || 
-        (request.auth.token.email != null && request.auth.token.email.lower() == 'campobrancojw@gmail.com') ||
         isAdmin() || 
         (isCircuitOverseer() && getUserData().get('circuitId', null) != null && resource.data.get('circuitCode', null) == getUserData().get('circuitId', null)) ||
         ((isServant() || isElder() || hasPermission('members', 'manage')) && isOwnCongregation(resource.data))
       );
-      allow create: if isAuthenticated() && (
+      allow create: if isAuthenticated() && createsNoAdmin(request.resource.data) && (
         isAdmin() ||
         // Próprio perfil (primeiro login ou convite): sempre como PUBLICADOR
         (
@@ -276,7 +292,7 @@ service cloud.firestore {
           canCreateCircuitMember(request.resource.data)
         ))
       );
-      allow update: if isAuthenticated() && (
+      allow update: if isAuthenticated() && keepsAdminUntouched() && (
         isAdmin() ||
         (request.auth.uid == userId ? canUpdateSelf() : canUpdateOther())
       );

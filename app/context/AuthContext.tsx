@@ -167,15 +167,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { onIdTokenChanged } = require("firebase/auth");
         const unsubscribe = onIdTokenChanged(auth, async (firebaseUser: User | null) => {
             if (firebaseUser) {
-                const masterEmail = (process.env.NEXT_PUBLIC_MASTER_EMAIL || '').trim().toLowerCase();
-                const userEmail = (firebaseUser.email || '').trim().toLowerCase();
-                const isMaster = masterEmail && userEmail === masterEmail;
-
-                if (isMaster) {
-                    console.log(`[AUTH] Admin Mestre detectado: ${userEmail}`);
-                    setRole('ADMIN');
-                }
-
                 setUser(firebaseUser);
 
                 // Salva o token no cookie para uso nas API routes
@@ -253,18 +244,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             let awaitingServer = false;
             try {
                 const data = userSnap.exists() ? userSnap.data() : null;
-                const masterEmail = (process.env.NEXT_PUBLIC_MASTER_EMAIL || '').trim().toLowerCase();
-                const userEmail = (user.email || '').trim().toLowerCase();
-                const isMaster = masterEmail && userEmail === masterEmail;
-
-                if (isMaster) {
-                    setRole('ADMIN');
-                }
-
                 if (userSnap.exists() && data) {
                     setTermsCheck({ uid: user.uid, accepted: Boolean(data.termsAcceptedAt) });
                     setCircuitId(data.circuitId || null);
-                    const assignedRole = isMaster ? 'ADMIN' : (data.role || 'PUBLICADOR');
+                    const assignedRole = data.role || 'PUBLICADOR';
                     console.log(`[AUTH] Perfil carregado -> User: ${user.email} | Role: ${assignedRole} | CongregationId: ${data.congregationId || 'NULL'}`);
                     setRole(assignedRole);
                     setPermissions(normalizePermissions(data.permissions ?? null));
@@ -299,8 +282,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     const res = await ensureUserProfileMutation({
                         uid: user.uid,
                         email: user.email,
-                        displayName: user.displayName,
-                        masterEmail
+                        displayName: user.displayName
                     });
 
                     if (!res.success) {
@@ -314,16 +296,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         });
                     }
 
-                    if (isMaster) {
-                        setRole('ADMIN');
-                        const storedCong = typeof window !== 'undefined' ? localStorage.getItem('selectedCongregationId') : null;
-                        setCongregationId(storedCong || null);
-                    } else {
-                        setRole('PUBLICADOR');
-                        setCongregationId(null);
-                        if (typeof window !== 'undefined') {
-                            localStorage.removeItem('selectedCongregationId');
-                        }
+                    setRole('PUBLICADOR');
+                    setCongregationId(null);
+                    if (typeof window !== 'undefined') {
+                        localStorage.removeItem('selectedCongregationId');
                     }
                 }
             } catch (error) {

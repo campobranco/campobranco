@@ -116,7 +116,35 @@ npm run dev
 
 Toda a infraestrutura do projeto foi desenhada sob uma política **Zero Trust** utilizando regras de segurança rígidas no Firestore:
 - **Zero Trust Rules:** Validações finas baseadas no papel do usuário logado diretamente no `firestore.rules`.
-- **Master Admin:** O primeiro acesso ao sistema é configurado pela variável `NEXT_PUBLIC_MASTER_EMAIL`. Se o usuário logado coincidir com este e-mail, ele é promovido a ADMIN automaticamente.
+- **Master Admin:** Cada instalação tem um único ADMIN, definido no Firestore por quem instala (veja [Primeiro acesso: virar o ADMIN](#primeiro-acesso-virar-o-admin)). Nenhuma tela do app cria, promove ou rebaixa um ADMIN.
+
+### Primeiro acesso: virar o ADMIN
+
+O ADMIN é o usuário cujo documento `users/{uid}` tem `role: "ADMIN"`. Faça isso uma vez, na sua própria instalação.
+
+**Antes do primeiro login**
+1. Crie o projeto no Firebase, ative o **Authentication** (provedor Google) e crie o banco **Firestore** com o ID `default`.
+2. Copie `.env.example` para `.env` e preencha a configuração do seu projeto (`NEXT_PUBLIC_FIREBASE_*`) e, se quiser, `NEXT_PUBLIC_SUPPORT_EMAIL`. Não há e-mail de administrador para configurar.
+3. Publique as regras: `npx firebase-tools deploy --only firestore:rules --project <seu-projeto>`.
+4. Publique ou rode o app e **entre uma vez** com a conta que será o ADMIN. Ela nasce como PUBLICADOR.
+
+**Promova a sua conta (escolha um caminho)**
+
+- **Console do Firebase (sem instalar nada):** Firestore Database → banco `default` → coleção `users` → documento com o seu UID (o mesmo da aba Authentication) → altere o campo `role` para `ADMIN` (texto, em maiúsculas).
+- **Script:** com credencial de administrador do projeto (`gcloud auth application-default login`, ou `GOOGLE_APPLICATION_CREDENTIALS` apontando para uma chave de conta de serviço que fique fora do repositório). Com `gcloud`, se o script pedir um *quota project*, rode `gcloud auth application-default set-quota-project <seu-projeto>`:
+
+```bash
+# Simula e mostra o que seria feito
+node scripts/set-master-admin.mjs --project=<seu-projeto> --email=voce@example.com
+# Grava
+node scripts/set-master-admin.mjs --project=<seu-projeto> --email=voce@example.com --apply
+```
+
+O app aberto passa a mostrar o perfil de ADMIN sem novo login.
+
+Para **trocar o ADMIN**, rode o script com a nova conta e `--replace --apply`: o anterior vira PUBLICADOR. Se o ADMIN excluir a própria conta, repita este passo com a nova.
+
+> **Instalações que usavam `NEXT_PUBLIC_MASTER_EMAIL`:** a variável não é mais lida. Antes de publicar esta versão, confira no Console que o seu `users/{uid}` tem `role: "ADMIN"`. Se a variável também servia de e-mail de contato, defina `NEXT_PUBLIC_SUPPORT_EMAIL`.
 
 ### Comandos de Deploy
 - Fazer deploy de regras e hospedagem: `firebase deploy`
@@ -149,7 +177,7 @@ npm run emulator
 Contribuições são muito bem-vindas! Se você deseja ajudar na evolução da plataforma, por favor leia o nosso guia de contribuição detalhado em [CONTRIBUTING.md](file:///C:/Users/design/Desktop/dev/campobranco/CONTRIBUTING.md).
 
 Desenvolvido por **Paulo Jacomelli**.
-- E-mail: `campobrancojw@gmail.com`
+- Contato: abra uma issue no repositório.
 
 ## 📄 Licença
 Este projeto está licenciado sob a licença MIT.

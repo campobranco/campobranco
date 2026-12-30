@@ -35,7 +35,6 @@ const ROLE_DEFINITIONS = [
     { label: 'Publicador', value: 'PUBLICADOR', weight: 1 },
     { label: 'Servo de Territórios', value: 'SERVO', weight: 2 },
     { label: 'Superintendente de Serviço', value: 'ANCIAO', weight: 3 },
-    { label: 'ADMIN', value: 'ADMIN', weight: 4 },
 ];
 
 export default function UserManagementList({ congregationId }: { congregationId?: string | null }) {

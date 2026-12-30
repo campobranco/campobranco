@@ -6,7 +6,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 
 export default function RequestCongregationPage() {
     const { t } = useTranslation();
-    const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || process.env.NEXT_PUBLIC_MASTER_EMAIL || "";
+    const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
 
     return (
         <div className="min-h-screen bg-background flex items-center justify-center p-6 font-sans text-main">

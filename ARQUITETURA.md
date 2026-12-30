@@ -106,8 +106,8 @@ Os contadores são armazenados em um objeto aninhado `stats` no documento de cad
 
 ## 8. Instalação e Primeiro Acesso (Zero Configuration Admin)
 
-*   **Master Admin**: O primeiro acesso administrativo é definido pela variável `NEXT_PUBLIC_MASTER_EMAIL`.
-*   **Promoção Automática**: Se o usuário logado corresponder a este e-mail, o `AuthContext` cria ou atualiza o perfil Firestore com o papel `ADMIN` automaticamente.
+*   **Master Admin**: Um único ADMIN por instalação. `users/{uid}.role` é a única fonte, no app e no `firestore.rules`.
+*   **Bootstrap**: Gravado fora do app, pelo Console do Firebase ou por `scripts/set-master-admin.mjs` (passo a passo no README). O cliente nunca grava `ADMIN`.
 
 ---
 ### 📈 Registro de Melhorias Recentes:

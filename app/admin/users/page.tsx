@@ -114,8 +114,8 @@ export default function AdminUsersPage() {
     const { t } = useTranslation();
     const { user, isAdminRoleGlobal, isElder, isCircuitOverseer, circuitId: userCircuitId, congregationId, loading } = useAuth();
 
-    // Espelha o firestore.rules: SC e ADMIN só são atribuídos pelo admin global
-    const canAssignRole = (role: string) => isAdminRoleGlobal || (role !== 'SC' && role !== 'ADMIN');
+    // Espelha o firestore.rules: SC só é atribuído pelo admin global; ADMIN, por ninguém no app
+    const canAssignRole = (role: string) => role !== 'ADMIN' && (isAdminRoleGlobal || role !== 'SC');
 
     const getRoleLabel = (role: string) => {
         if (role === 'ADMIN' || role === 'SC' || role === 'ANCIAO' || role === 'SERVO' || role === 'PUBLICADOR') {
@@ -343,7 +343,9 @@ export default function AdminUsersPage() {
             // Calcula o 'role' legado com base no papel de maior hierarquia selecionado
             // O banco Supabase possui apenas a coluna 'role' (string/enum),
             // não existe coluna 'roles' (array) na tabela users
-            const legacyRole = editRoles.includes('ADMIN') ? 'ADMIN' :
+            // No próprio perfil o cargo não é editável: preserva o gravado, mesmo com `roles` desatualizado
+            const legacyRole = editingUser.id === user?.uid ? editingUser.role :
+                editRoles.includes('ADMIN') ? 'ADMIN' :
                 editRoles.includes('SC') ? 'SC' :
                     editRoles.includes('ANCIAO') ? 'ANCIAO' :
                         editRoles.includes('SERVO') ? 'SERVO' : 'PUBLICADOR';

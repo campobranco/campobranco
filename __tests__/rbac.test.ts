@@ -91,7 +91,7 @@ describe('RBAC - Role Based Access Control', () => {
             expect(checkPermission(adminContext, 'maps.create')).toBe(true);
             expect(checkPermission(adminContext, 'reports.view')).toBe(true);
             expect(checkPermission(elderContext, 's13.delete')).toBe(true);
-            expect(checkPermission(elderContext, 'random.action')).toBe(true); // Superadmin behavior
+            expect(checkPermission(elderContext, 'random.action')).toBe(true);
         });
 
         it('deve conceder acesso padrão completo aos 5 módulos operacionais para SERVO', () => {

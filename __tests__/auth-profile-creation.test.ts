@@ -1,4 +1,5 @@
-import { ensureUserProfileMutation } from '../lib/contracts/mutations/authMutations';
+import { setDoc } from 'firebase/firestore';
+import { ensureUserProfileMutation, VALID_USER_ROLES } from '../lib/contracts/mutations/authMutations';
 
 // Mock do Firebase Firestore no Jest
 jest.mock('firebase/firestore', () => ({
@@ -26,8 +27,7 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         const input = {
             uid: 'test-uid-123',
             email: 'usuario.teste@exemplo.com',
-            displayName: null,
-            masterEmail: 'master@exemplo.com'
+            displayName: null
         };
 
         const result = await ensureUserProfileMutation(input);
@@ -39,8 +39,7 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         const input = {
             uid: 'test-uid-456',
             email: 'maria@exemplo.com',
-            displayName: '   ',
-            masterEmail: 'master@exemplo.com'
+            displayName: '   '
         };
 
         const result = await ensureUserProfileMutation(input);
@@ -52,13 +51,41 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         const input = {
             uid: 'test-uid-789',
             email: '',
-            displayName: 'Novo Usuário',
-            masterEmail: 'master@exemplo.com'
+            displayName: 'Novo Usuário'
         };
 
         const result = await ensureUserProfileMutation(input);
 
         expect(result.success).toBe(false);
         expect(result.message).toMatch(/E-mail do usuário obrigatório/);
+    });
+
+    it('nunca grava ADMIN, mesmo que o e-mail coincida com um "master" informado ou configurado', async () => {
+        process.env.NEXT_PUBLIC_MASTER_EMAIL = 'master@exemplo.com';
+        (setDoc as jest.Mock).mockClear();
+        const input = { uid: 'u-master', email: 'master@exemplo.com', displayName: 'M', masterEmail: 'master@exemplo.com' };
+
+        await ensureUserProfileMutation(input);
+        await ensureUserProfileMutation({ ...input, existingData: { role: 'PUBLICADOR' } } as typeof input);
+        delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+
+        const roles = (setDoc as jest.Mock).mock.calls.map(call => call[1].role);
+        expect(roles).toEqual(['PUBLICADOR']);
+    });
+
+    it('os papéis válidos são os reais do sistema (SC incluso)', async () => {
+        expect([...VALID_USER_ROLES].sort()).toEqual(['ADMIN', 'ANCIAO', 'PUBLICADOR', 'SC', 'SERVO']);
+        const result = await ensureUserProfileMutation({
+            uid: 'u-sc', email: 'sc@exemplo.com', displayName: 'SC', existingData: { role: 'SC' }
+        });
+        expect(result.success).toBe(true);
+    });
+
+    it('rejeita perfil existente com papel fora dos reais', async () => {
+        const result = await ensureUserProfileMutation({
+            uid: 'u-x', email: 'x@exemplo.com', displayName: 'X', existingData: { role: 'INVALIDO' }
+        });
+        expect(result.success).toBe(false);
+        expect(result.message).toMatch(/Role de usuário existente inválida/);
     });
 });

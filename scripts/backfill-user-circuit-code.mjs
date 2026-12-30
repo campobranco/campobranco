@@ -31,7 +31,7 @@ const changes = [];
 const orphans = [];
 for (const d of usersSnap.docs) {
     const u = d.data();
-    if (!u.congregationId || ['SC', 'ADMIN', 'SUPER_ADMIN'].includes(u.role)) continue;
+    if (!u.congregationId || ['SC', 'ADMIN'].includes(u.role)) continue;
     const cong = congs.get(u.congregationId);
     if (!cong) {
         orphans.push(d.id);

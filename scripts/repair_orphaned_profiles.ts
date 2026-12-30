@@ -50,10 +50,9 @@ export async function repairUserProfile(uid: string, email: string, displayName?
         return true;
     }
 
-    const masterEmail = (process.env.NEXT_PUBLIC_MASTER_EMAIL || '').trim().toLowerCase();
-    const isMaster = email.trim().toLowerCase() === masterEmail;
     const userName = (displayName && displayName.trim()) ? displayName.trim() : email.split('@')[0];
-    const role = isMaster ? 'ADMIN' : 'PUBLICADOR';
+    // Admin não é recriado por aqui: use scripts/set-master-admin.mjs
+    const role = 'PUBLICADOR';
 
     console.log(`[REPAIR] Criando perfil órfão para ${email} (${uid})...`);
     await setDoc(userRef, {
