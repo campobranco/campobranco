@@ -20,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules';
+import { isClosedCard } from '../rbac';
 import { logActivity } from './audit_logs';
 import { linkToCardCongregation } from './membership';
 
@@ -1496,4 +1497,42 @@ export async function purgeExpiredSharedListSnapshots(congregationId: string): P
         durationMs: Date.now() - startTime,
         errors,
     };
+}
+
+/**
+ * Remove o responsável de um cartão aberto sem liberar o território (o território segue
+ * designado para ninguém). Em cartão fechado ou Registro Manual, recusa para preservar o
+ * nome gravado exibido no S-13.
+ */
+export async function removeCardResponsible(sharedListId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!sharedListId) {
+            return { success: false, error: 'ID do cartão inválido.' };
+        }
+
+        const listRef = doc(db, LISTS_TABLE, sharedListId);
+        const listSnap = await getDoc(listRef);
+        if (!listSnap.exists()) {
+            return { success: false, error: 'Cartão não encontrado.' };
+        }
+
+        const card = listSnap.data() as any;
+        if (isClosedCard(card) || card.title === 'Registro Manual') {
+            return {
+                success: false,
+                error: 'Cartão fechado não pode ter o responsável removido para preservar o histórico do S-13.',
+            };
+        }
+
+        await updateDoc(listRef, {
+            assignedTo: null,
+            assignedName: null,
+            updatedAt: serverTimestamp(),
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('[removeCardResponsible] Erro ao remover responsável:', error);
+        return { success: false, error: error?.message || 'Erro ao remover responsável.' };
+    }
 }

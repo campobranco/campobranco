@@ -1,4 +1,4 @@
-import { createSharedList, processSharedListAction, deleteSharedList } from '@/lib/services/shared_lists';
+import { createSharedList, processSharedListAction, deleteSharedList, removeCardResponsible } from '@/lib/services/shared_lists';
 import { MutationResult } from './types';
 import { logActivity } from '@/lib/services/audit_logs';
 
@@ -172,5 +172,10 @@ export async function acceptResponsibilityMutation(input: AcceptResponsibilityIn
 
 export async function deleteSharedListMutation(id: string): Promise<MutationResult> {
     const result = await deleteSharedList(id);
+    return { success: result.success, error: result.error };
+}
+
+export async function removeCardResponsibleMutation(id: string): Promise<MutationResult> {
+    const result = await removeCardResponsible(id);
     return { success: result.success, error: result.error };
 }

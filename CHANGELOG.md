@@ -1,3 +1,7 @@
+## 1.1.36 - 2026-12-30
+
+- **Correções lote 7 — remover responsável em cartão fechado**: cartão fechado (completed, archived, expired) e Registro Manual não perdem o nome gravado do S-13, na tela, na remoção em massa, no serviço e nas regras. Cartão aberto segue designado para ninguém ao remover o responsável.
+
 ## 1.1.35 - 2026-12-30
 
 - **Correções lote 6 — apagar a própria conta por privilégio**: publicador e servo apagam livre; ancião e superintendente com aviso a quem cuida ou outro ancião na congregação; ADMIN master não apaga a própria conta pelo app (troca pelo env). Nome preservado no S-13.

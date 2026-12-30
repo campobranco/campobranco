@@ -113,9 +113,13 @@ export const canDeleteCard = (
         (byMaps && !!viewer.congregationId && card.congregationId === viewer.congregationId);
 };
 
-// Remover responsável: quem cuida, ou o próprio responsável se removendo do cartão ativo
+// Cartão fechado: preserva o nome gravado para o S-13 e o histórico
+export const isClosedCard = (card: Pick<CardState, 'status'>): boolean =>
+    card.status === 'completed' || card.status === 'archived' || card.status === 'expired';
+
+// Remover responsável: só em cartão aberto (não fechado/S-13), por quem cuida ou pelo próprio responsável
 export const canRemoveResponsible = (viewer: CardViewer, card: CardState): boolean =>
-    card.status !== 'archived' && (
+    !isClosedCard(card) && card.title !== 'Registro Manual' && (
         caresForCard(viewer, card) ||
-        (!!viewer.uid && card.assignedTo === viewer.uid && card.status === 'active' && card.title !== 'Registro Manual')
+        (!!viewer.uid && card.assignedTo === viewer.uid && card.status === 'active')
     );

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 // eslint-disable-next-line no-restricted-imports
 import { returnExpiredTerritoryAssignments, purgeExpiredSharedListSnapshots, deleteSharedList } from "@/lib/services/shared_lists";
+import { removeCardResponsibleMutation as removeCardResponsible } from "@/lib/contracts/mutations/territoryMutations";
 import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
@@ -573,11 +574,11 @@ export default function DashboardPage() {
     const handleRemoveResponsible = async (id: string) => {
         setConfirmModal(null);
         try {
-            await updateDoc(doc(db, 'shared_lists', id), {
-                assignedTo: null,
-                assignedName: null,
-                updatedAt: serverTimestamp()
-            });
+            const res = await removeCardResponsible(id);
+            if (!res.success) {
+                toast.error(res.error || t('dashboard.removeError'));
+                return;
+            }
             fetchSharedHistory();
             setMyAssignments(prev => {
                 const updated = prev.filter(item => item.id !== id);

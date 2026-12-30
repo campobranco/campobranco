@@ -903,12 +903,33 @@ service cloud.firestore {
           request.resource.data.get('createdAt', null) == request.time;
       }
 
+      // Cartão já fechado (devolvido, arquivado ou encerrado) não perde o nome do S-13;
+      // só muda ao abrir um ciclo novo (o anterior já foi arquivado), ao preencher nome vazio
+      // ou ao editar Registro Manual mantendo um nome válido
+      function keepsClosedAssignee() {
+        let closed = resource.data.get('status', '') in ['completed', 'archived', 'expired'];
+        let newCycle = request.resource.data.get('status', '') == 'active' &&
+          request.resource.data.get('createdAt', null) == request.time;
+        let fillsEmptyName = resource.data.get('assignedName', null) in [null, ''] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedName']) &&
+          request.resource.data.get('assignedName', null) is string &&
+          request.resource.data.assignedName != '';
+        let manualKeepsName = resource.data.get('title', '') == 'Registro Manual' &&
+          request.resource.data.get('assignedName', null) is string &&
+          request.resource.data.assignedName != '';
+        return !closed ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedTo', 'assignedName']) ||
+          newCycle ||
+          fillsEmptyName ||
+          manualKeepsName;
+      }
+
       // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
       allow update:if isAuthenticated() &&
         (isAdmin() || (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['congregationId']) &&
           (request.resource.data.get('title', '') == 'Registro Manual') == (resource.data.get('title', '') == 'Registro Manual')
-        )) && (isMaster() || keepsArchived()) && (
+        )) && (isMaster() || keepsArchived()) && keepsClosedAssignee() && (
         // Conta saindo: grava o nome em registro próprio que ainda não tem
         (resource.data.get('assignedTo', null) == request.auth.uid &&
           resource.data.get('assignedName', null) in [null, ''] &&

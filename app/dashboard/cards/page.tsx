@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { formatExpirationTime } from "@/lib/utils/formatters";
-import { deleteSharedListMutation as deleteSharedList } from "@/lib/contracts/mutations/territoryMutations";
+import { deleteSharedListMutation as deleteSharedList, removeCardResponsibleMutation as removeCardResponsible } from "@/lib/contracts/mutations/territoryMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from "@/app/context/AuthContext";
@@ -12,10 +12,6 @@ import {
     query,
     where,
     getDocs,
-    doc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    updateDoc,
     limit,
     orderBy,
     startAfter,
@@ -23,8 +19,6 @@ import {
     QueryDocumentSnapshot,
     QueryConstraint,
     DocumentData,
-    serverTimestamp,
-    writeBatch,
 } from "firebase/firestore";
 import { expandSharedListCards, TerritorySummary } from "@/lib/utils/cardDisplay";
 import { getServiceYear, getServiceYearRange } from "@/lib/serviceYearUtils";
@@ -285,12 +279,11 @@ function CardsContent() {
     const handleRemoveResponsible = async (id: string) => {
         setConfirmModal(null);
         try {
-            const listRef = doc(db, "shared_lists", id);
-            await updateDoc(listRef, {
-                assignedTo: null,
-                assignedName: null,
-                updatedAt: serverTimestamp()
-            });
+            const res = await removeCardResponsible(id);
+            if (!res.success) {
+                toast.error(res.error || "Erro ao remover responsável.");
+                return;
+            }
 
             logActivity({
                 level: 'WARN',
@@ -300,7 +293,12 @@ function CardsContent() {
                 targetId: id
             });
 
-            setLists(prev => prev.map(item => item.id === id ? { ...item, assignedTo: null, assignedName: null } : item));
+            setLists(prev => prev.map(item => item.id === id ? {
+                ...item,
+                assignedTo: null,
+                assignedName: null,
+                responsibleName: scope === 'mine' ? 'Você' : 'Não atribuído',
+            } : item));
             toast.success("Responsável removido.");
         } catch (err: any) {
             console.error("Error removing responsible:", err);
@@ -339,21 +337,24 @@ function CardsContent() {
         setConfirmModal(null);
         setLoading(true);
         try {
-            const batch = writeBatch(db);
-            selectedIds.forEach(id => {
-                const listRef = doc(db, "shared_lists", id);
-                batch.update(listRef, {
-                    assignedTo: null,
-                    assignedName: null,
-                    updatedAt: serverTimestamp()
-                });
-            });
-            await batch.commit();
+            const removable = selectedIds.filter(id => lists.some(list =>
+                list.id === id && canRemoveResponsible({ uid: user?.uid, role, congregationId }, list)));
+            let removed = 0;
+            for (const id of removable) {
+                const res = await removeCardResponsible(id);
+                if (res.success) removed++;
+            }
 
             fetchLists();
             setSelectedIds([]);
             setIsSelectionMode(false);
-            toast.success(`Responsáveis removidos de ${selectedIds.length} cartões.`);
+            if (removed > 0) {
+                toast.success(`Responsáveis removidos de ${removed} cartões.`);
+            }
+            const kept = selectedIds.length - removed;
+            if (kept > 0) {
+                toast.info(`${kept} cartões mantidos: cartões fechados preservam o responsável no S-13.`);
+            }
         } catch (err) {
             console.error("Bulk remove responsible error:", err);
             toast.error("Erro ao remover responsáveis.");
