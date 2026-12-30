@@ -154,7 +154,6 @@
       "visitId",
       "notes",
       "status",
-      "visitDate",
       "publisherName"
     ],
     "output": [

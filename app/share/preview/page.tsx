@@ -58,6 +58,8 @@ interface PreviewItem {
     number?: string;
     status?: string;
     residentName?: string;
+    // Nome registrado na última visita; ausente quando não há visita
+    publisherName?: string;
     googleMapsLink?: string;
     wazeLink?: string;
     lat?: number;
@@ -215,6 +217,7 @@ function SharedPreviewContent() {
                     ...addr,
                     visitStatus: finalStatus,
                     visitNotes: visitRecord?.notes || '',
+                    publisherName: visitRecord ? visitRecord.publisherName || visitRecord.userName || '' : undefined,
                     completed: finalStatus === 'contacted'
                 };
             });
@@ -299,12 +302,16 @@ function SharedPreviewContent() {
         try {
             const visitDate = new Date().toISOString();
 
+            // Visita já registrada não recebe o nome de quem edita
+            const userName = data.publisherName ||
+                (selectedAddressForReport.publisherName !== undefined ? '' : profileName || 'Visitante');
+
             // Prepare visit data
             const visitData = {
                 addressId: selectedAddressForReport.id,
                 territoryId: selectedAddressForReport.territoryId,
                 userId: user?.uid || null,
-                userName: data.publisherName || profileName || 'Visitante',
+                userName,
                 status: data.status,
                 notes: data.observations || '',
                 visitDate: visitDate
@@ -323,7 +330,7 @@ function SharedPreviewContent() {
                         addressId: selectedAddressForReport.id,
                         shareId,
                         isRevisiting: data.isRevisiting,
-                        publisherName: data.publisherName
+                        publisherName: data.revisitingName
                     });
                 } catch (revisitError) {
                     console.error("Error saving revisit mark:", revisitError);
@@ -335,7 +342,7 @@ function SharedPreviewContent() {
             // Refresh Local State (Optimistic + Server Fetch)
             setItems(prev => prev.map(item =>
                 item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting }
+                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting, publisherName: userName || item.publisherName }
                     : item
             ));
 
@@ -362,7 +369,7 @@ function SharedPreviewContent() {
             // Optimistic UI Update: Reset status to 'none' and clear visitNotes
             setItems(prev => prev.map(item =>
                 item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : 'none', visitNotes: '', completed: false }
+                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : 'none', visitNotes: '', completed: false, publisherName: undefined }
                     : item
             ));
 

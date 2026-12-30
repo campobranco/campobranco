@@ -72,7 +72,6 @@ export interface UpdateVisitHistoryInput {
     visitId: string;
     notes: string;
     status: string;
-    visitDate?: string;
     publisherName?: string;
 }
 
@@ -87,10 +86,8 @@ export async function updateVisitHistoryMutation(input: UpdateVisitHistoryInput)
             status: input.status,
             updatedAt: serverTimestamp()
         };
-        if (input.visitDate !== undefined) {
-            payload.visitDate = input.visitDate;
-        }
-        if (input.publisherName !== undefined) {
+        // Data e horário são os do registro original; nome em branco mantém o registrado
+        if (input.publisherName) {
             payload.publisherName = input.publisherName;
             payload.userName = input.publisherName;
         }

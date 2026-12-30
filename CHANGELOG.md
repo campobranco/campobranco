@@ -1,3 +1,7 @@
+## 1.1.30 - 2026-12-30
+
+- **Correções lote 4 — editar visita**: o nome de quem visitou não troca sozinho ao editar, pelo link ou pelo histórico: aparece o nome do registro e a pessoa altera se quiser. A data e o horário originais se mantêm, e a edição no histórico deixa de ter campo de data.
+
 ## 1.1.29 - 2026-12-30
 
 - **Correções lote 3 — não visitar**: o publicador marca direto no registro da visita e outra visita no mesmo endereço não sobrepõe a marcação; editar ou excluir a visita que marcou a remove, inclusive das cópias nos cartões. Fora isso, só desativa quem cuida dos territórios (servo e ancião da congregação, superintendente no circuito, ADMIN e permissão de mapas), na tela e nas regras. Subir app e regras juntos.

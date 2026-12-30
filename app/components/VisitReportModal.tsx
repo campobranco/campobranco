@@ -106,7 +106,10 @@ export default function VisitReportModal({
         (address.visitStatus && address.visitStatus !== 'none') ? address.visitStatus : ''
     );
     const [observations, setObservations] = useState(address.visitNotes || '');
-    const [publisherName, setPublisherName] = useState(address.publisherName || profileName || user?.displayName || '');
+    // Visita já registrada: aparece o nome de quem a fez (vazio se não houver), não o de quem edita
+    const recordedName: string | undefined = address.publisherName;
+    const myName: string = profileName || user?.displayName || '';
+    const [publisherName, setPublisherName] = useState(recordedName ?? myName);
     const [isListening, setIsListening] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [isMapSelectOpen, setIsMapSelectOpen] = useState(false);
@@ -125,7 +128,7 @@ export default function VisitReportModal({
     }, []);
 
     useEffect(() => {
-        if (!publisherName && (profileName || user?.displayName)) {
+        if (recordedName === undefined && !publisherName && (profileName || user?.displayName)) {
             setPublisherName(profileName || user?.displayName || '');
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,7 +202,10 @@ export default function VisitReportModal({
         }
 
         const revisitingChange = revisit && revisit.checked !== revisit.saved ? revisit.checked : undefined;
-        if (revisitingChange && !publisherName.trim()) {
+        // Quem revisita é quem está marcando, salvo se o nome do campo foi trocado
+        const nameKept = recordedName !== undefined && publisherName.trim() === recordedName.trim();
+        const revisitingName = ((nameKept && myName) || publisherName).trim();
+        if (revisitingChange && !revisitingName) {
             toast.error(t('visitReport.revisitingNameRequired'));
             return;
         }
@@ -210,6 +216,7 @@ export default function VisitReportModal({
                 status: finalStatus,
                 observations,
                 publisherName: publisherName.trim(),
+                revisitingName,
                 isRevisiting: revisitingChange
             });
             onClose();

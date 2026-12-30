@@ -165,6 +165,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                             completed: resolvedStatus === 'contacted',
                             visitStatus: resolvedStatus,
                             visitNotes: result?.notes || '',
+                            publisherName: result ? result.publisherName || result.userName || '' : undefined,
                             inactivatedAt: sourceData.inactivatedAt
                         };
                     })
@@ -478,9 +479,12 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
     const handleSaveVisit = async (data: any) => {
         if (!visitingItem || !id) return;
+        // Visita já registrada não recebe o nome de quem edita
+        const userName = data.publisherName ||
+            (visitingItem.publisherName !== undefined ? '' : profileName || t('sharedList.visitorFallback'));
         setItems(prev => prev.map(item =>
             item.id === visitingItem.id
-                ? { ...item, completed: data.status === 'contacted', visitStatus: data.status, visitNotes: data.observations || '' }
+                ? { ...item, completed: data.status === 'contacted', visitStatus: data.status, visitNotes: data.observations || '', publisherName: userName || item.publisherName }
                 : item
         ));
         const savedItem = visitingItem;
@@ -491,7 +495,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 addressId: savedItem.id,
                 territoryId: savedItem.territoryId || listData?.territoryId,
                 userId: user?.uid || 'anonymous',
-                userName: data.publisherName || profileName || t('sharedList.visitorFallback'),
+                userName,
                 status: data.status,
                 notes: data.observations || '',
                 visitDate: visitDate
@@ -518,7 +522,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     addressId: savedItem.id,
                     sharedListId: id as string,
                     isRevisiting: data.isRevisiting,
-                    publisherName: data.publisherName
+                    publisherName: data.revisitingName
                 });
                 if (revisitResult.success) {
                     setItems(prev => prev.map(item =>
@@ -547,7 +551,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
             if (!resData.success) throw new Error(resData.error || t('sharedList.deleteVisitError'));
             setItems(prev => prev.map(item =>
                 item.id === visitingItem.id
-                    ? { ...item, completed: false, visitStatus: resData.data?.markHeld ? 'doNotVisit' : 'none', visitNotes: '' }
+                    ? { ...item, completed: false, visitStatus: resData.data?.markHeld ? 'doNotVisit' : 'none', visitNotes: '', publisherName: undefined }
                     : item
             ));
             toast.success(t('sharedList.deleteVisitSuccess'));

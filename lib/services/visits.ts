@@ -246,6 +246,8 @@ export async function reportVisit(shareId: string, visitData: any) {
 
         let docId: string;
         let previousStatus: string | undefined;
+        // Data do último registro no endereço: ao editar, segue a da visita original
+        let visitedAt = new Date().toISOString();
         if (visitData.addressId) {
             const existingQ = query(
                 collection(db, TABLE),
@@ -254,7 +256,15 @@ export async function reportVisit(shareId: string, visitData: any) {
             );
             const [existingDoc] = currentCycle((await getDocs(existingQ)).docs, list);
             if (existingDoc) {
-                const { createdAt: _ignoredCreatedAt, ...updateFields } = finalVisitData;
+                // Editar não muda quando a visita aconteceu, e sem nome informado o registrado fica
+                const { createdAt: _ignoredCreatedAt, visitDate: _ignoredVisitDate, ...updateFields } = finalVisitData;
+                if (!updateFields.publisherName) {
+                    delete updateFields.publisherName;
+                    delete updateFields.userName;
+                }
+                const original = existingDoc.data();
+                const originalTime = getVisitTimestampMs({ createdAt: original.visitDate || original.createdAt });
+                if (originalTime) visitedAt = new Date(originalTime).toISOString();
                 await updateDoc(existingDoc.ref, {
                     ...updateFields,
                     ...(existingDoc.data().addressText ? {} : written),
@@ -282,7 +292,7 @@ export async function reportVisit(shareId: string, visitData: any) {
                 try {
                     await updateDoc(doc(db, 'addresses', visitData.addressId), {
                         visitStatus: visitData.status,
-                        lastVisitedAt: new Date().toISOString(),
+                        lastVisitedAt: visitedAt,
                         lastVisitedBy: uid,
                         notes: visitData.notes || '',
                         ...(visitData.status === 'doNotVisit' ? { doNotVisitVisitId: docId }

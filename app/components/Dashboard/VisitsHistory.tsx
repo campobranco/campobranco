@@ -55,7 +55,6 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
     const [editForm, setEditForm] = useState({
         observations: '',
         status: '',
-        visitDate: '',
         publisherName: ''
     });
 
@@ -264,31 +263,25 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
 
     const startEdit = (visit: any) => {
         setEditingId(visit.id);
-        const d = visit.date instanceof Date && !isNaN(visit.date.getTime()) ? visit.date : new Date();
-        const pad = (n: number) => String(n).padStart(2, '0');
-        const localDateTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
         setEditForm({
             observations: visit.observations || '',
             status: visit.status || '',
-            visitDate: localDateTime,
-            publisherName: visit.userName || visit.publisherName || ''
+            publisherName: visit.publisherName || visit.userName || ''
         });
     };
 
     const cancelEdit = () => {
         setEditingId(null);
-        setEditForm({ observations: '', status: '', visitDate: '', publisherName: '' });
+        setEditForm({ observations: '', status: '', publisherName: '' });
     };
 
     const saveEdit = async (visit: any) => {
         try {
-            const isoDate = editForm.visitDate ? new Date(editForm.visitDate).toISOString() : undefined;
             const trimmedPublisher = editForm.publisherName.trim();
             const res = await updateVisitHistoryMutation({
                 visitId: visit.id,
                 notes: editForm.observations,
                 status: editForm.status,
-                visitDate: isoDate,
                 publisherName: trimmedPublisher
             });
             if (!res.success) throw new Error(res.message);
@@ -300,9 +293,9 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
                         ...v,
                         observations: editForm.observations,
                         status: editForm.status,
-                        date: editForm.visitDate ? new Date(editForm.visitDate) : v.date,
-                        userName: trimmedPublisher,
-                        publisherName: trimmedPublisher
+                        ...(trimmedPublisher
+                            ? { userName: trimmedPublisher, publisherName: trimmedPublisher, displayName: trimmedPublisher }
+                            : {})
                     };
                 }
                 return v;
@@ -432,12 +425,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label className="text-[10px] font-bold text-muted uppercase">Data e Hora</label>
-                                            <input
-                                                type="datetime-local"
-                                                className="w-full mt-1 p-2 rounded-lg border border-surface-border text-sm bg-surface text-main"
-                                                value={editForm.visitDate}
-                                                onChange={e => setEditForm({ ...editForm, visitDate: e.target.value })}
-                                            />
+                                            <p className="w-full mt-1 p-2 text-sm text-muted">{formatDate(visit.sortDate)}</p>
                                         </div>
                                         <div>
                                             <label className="text-[10px] font-bold text-muted uppercase">Responsável pela Visita</label>
