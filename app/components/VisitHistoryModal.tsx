@@ -10,6 +10,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, limit, getDocs, doc, getDoc, documentId } from 'firebase/firestore';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
+import { addressStatusAlreadyRecorded } from '@/lib/utils/visitHistory';
 import {
     X,
     ThumbsUp,
@@ -107,7 +108,7 @@ export default function VisitHistoryModal({
                                 || (addrData.updatedAt?.toDate ? addrData.updatedAt.toDate().toISOString() : null)
                                 || (addrData.createdAt?.toDate ? addrData.createdAt.toDate().toISOString() : null);
 
-                            if (dateVal) {
+                            if (dateVal && !addressStatusAlreadyRecorded(rawVisits, addrData.visitStatus, dateVal)) {
                                 rawVisits.push({
                                     id: `address-status-${addressId}`,
                                     addressId: addressId,

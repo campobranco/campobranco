@@ -24,7 +24,8 @@ import {
     Navigation,
     History as HistoryIcon,
     Calendar,
-    User
+    User,
+    Hand
 } from 'lucide-react';
 import VisitReportModal from '@/app/components/VisitReportModal';
 import VisitHistoryModal from '@/app/components/VisitHistoryModal';
@@ -777,6 +778,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                                     {item.street}{!item.street?.includes(item.number || '') && item.number !== 'S/N' ? `, ${item.number}` : ''}{item.complement ? ` - ${item.complement}` : ''}
                                                 </h3>
                                                 <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted">
+                                                    {item.visitStatus === 'doNotVisit' && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Hand className="w-3 h-3" />{t('visitReport.doNotVisit')}</span>}
                                                     {item.isRevisiting && <span className="flex items-center gap-1 text-[10px]"><Repeat className="w-3 h-3" />{t('visitReport.revisiting')}</span>}
                                                     {item.isActive === false && (item.inactivatedAt) && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Calendar className="w-3 h-3" /> Desativado em: {new Date(item.inactivatedAt).toLocaleDateString('pt-BR')}</span>}
                                                 </div>

@@ -1652,6 +1652,7 @@
     "exp14d": "14 Días",
     "exp30d": "30 Días (Predeterminado)",
     "expNever": "Nunca Expira",
+    "expiresOn": "Vence el {date}",
     "assignToOptional": "Asignar A (Opcional)",
     "assignToDesc": "Seleccione un miembro de la congregación para vincular a este enlace.",
     "noMemberSelected": "Ningún miembro seleccionado",

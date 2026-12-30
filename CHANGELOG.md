@@ -1,3 +1,7 @@
+## 1.1.41 - 2026-12-30
+
+- **Correções do teste real no canário**: cartão devolvido nas 24h bloqueia registrar/editar pela tela do link sem retomar; histórico do endereço sem duplicar visita; link avisa "não visitar"; gerar link mostra a data de expiração calculada.
+
 ## 1.1.40 - 2026-12-30
 
 - **Correções lote 9 — apagar cartão**: conferido e provado por teste de integração que apagar cartão limpa designação e snapshot do link, preserva visitas e quem tem permissão de mapas apaga. Sem mudança de código, já estava conforme desde o lote 1.

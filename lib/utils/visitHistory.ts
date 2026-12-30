@@ -22,3 +22,18 @@ export function visitHistoryFilters(scope: 'mine' | 'all', viewer: VisitHistoryV
     if (congregationId) return [['congregationId', congregationId]];
     return role === 'ADMIN' ? [] : null;
 }
+
+const dayOf = (value: any): string => {
+    const date: Date = value?.toDate ? value.toDate() : new Date(value || 0);
+    return Number.isNaN(date.getTime()) ? '' : date.toDateString();
+};
+
+/**
+ * O cadastro do endereço repete o último registro: só vira entrada do histórico quando
+ * nenhuma visita daquele dia o representa. "Não visitar" só é coberto por outra igual.
+ */
+export function addressStatusAlreadyRecorded(visits: any[], status: string, lastVisitedAt: any): boolean {
+    const day = dayOf(lastVisitedAt);
+    return !!day && visits.some(v =>
+        (status !== 'doNotVisit' || v.status === status) && dayOf(v.visitDate || v.createdAt) === day);
+}

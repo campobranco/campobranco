@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
+import { linkExpiryDate } from '@/lib/utils/shareLink';
 import { toast } from 'sonner';
 import { AuthReadyGate } from '@/app/components/AuthReadyGate';
 import { ShareSetupPageSkeleton } from '@/app/components/Skeleton';
@@ -45,7 +46,7 @@ function ShareSetupContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { user, profileName, congregationId: authCongregationId, loading: authLoading, canGenerateLinks } = useAuth();
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     // Só quem pode gerar link fica nesta tela
     useEffect(() => {
@@ -193,14 +194,7 @@ function ShareSetupContent() {
         setGenerating(true);
         try {
             const now = new Date();
-            let expiresAt: Date | null = new Date();
-
-            switch (expiration) {
-                case '7d': expiresAt.setDate(now.getDate() + 7); break;
-                case '14d': expiresAt.setDate(now.getDate() + 14); break;
-                case '30d': expiresAt.setDate(now.getDate() + 30); break;
-                case 'never': expiresAt = null; break;
-            }
+            const expiresAt = linkExpiryDate(expiration, now);
 
             let title = t('shareSetup.sharedTerritoriesTitle');
             if (territories.length === 1) {
@@ -358,6 +352,11 @@ function ShareSetupContent() {
                             <option value="30d">{t('shareSetup.exp30d')}</option>
                             <option value="never">{t('shareSetup.expNever')}</option>
                         </select>
+                        {!generatedLink && expiration !== 'never' && (
+                            <p className="text-xs font-bold text-main">
+                                {t('shareSetup.expiresOn', { date: linkExpiryDate(expiration)!.toLocaleDateString(locale) })}
+                            </p>
+                        )}
                     </div>
 
                     <div className="space-y-2 relative">
