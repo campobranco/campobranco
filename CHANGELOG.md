@@ -1,3 +1,75 @@
+## 1.1.28 - 2026-12-30
+
+- **Correções lote 2 — cartão devolvido**: devolvido é trabalho acabado; nas 24 horas o responsável retoma para registrar ou mudar visita e devolver de verdade, reiniciando a contagem. Sem retomar, não registra, edita nem exclui visita; quem cuida dos territórios (servo e ancião da congregação, superintendente no circuito, ADMIN e permissão de mapas) segue trabalhando.
+
+## 1.1.27 - 2026-12-30
+
+- **Correções lote 1 — apagar de baixo para cima**: circuito só o ADMIN cria e apaga, e circuito em uso não apaga; superintendente só apaga congregação vazia (sem cidades, territórios, cartões, pontos de testemunho público e sem membros), com dados só o ADMIN forçando em cascata. Cada nível só apaga quando vazio; endereço leva o histórico de anotações, visita guarda o endereço escrito, visitas e S-13 apagam em cascata com a congregação e quem fica sem congregação vira publicador.
+
+## 1.1.26 - 2026-12-30
+
+- **Matriz lote 9 — logado sem congregação lê pelo link**: quem cria conta pelo link lê cartão, território, endereços e visitas daquele link válido para registrar a visita e se vincular à congregação dona do link; sem link válido, continua sem leitura dos territórios.
+
+## 1.1.25 - 2026-12-30
+
+- **Matriz lote 8 — código morto**: remoção do código morto no caminho da matriz de permissões, sem resto desligado no lugar.
+
+## 1.1.24 - 2026-12-30
+
+- **Matriz lote 7 — linguagem de privilégio**: telas, mensagens e documentação passam a dizer designar privilégio e remover privilégio, sem cargo, promover ou rebaixar.
+
+## 1.1.23 - 2026-12-30
+
+- **Matriz lote 6 — excluir a própria conta**: decisão individual permitida, preservando o nome nos registros da congregação, como o S-13, e liberando os cartões sem apagar o histórico.
+
+## 1.1.22 - 2026-12-30
+
+- **Matriz lote 5 — link**: validade escolhida por quem gera o link, janela de 24 horas na devolução para retomar o cartão e snapshot público sem histórico de visitas para quem não tem conta.
+
+## 1.1.21 - 2026-12-30
+
+- **Script de migração de UID**: migração dos registros de uma conta recriada para o novo UID, com simulação por padrão, backup fora do repositório e sem designar privilégio de ADMIN.
+
+## 1.1.20 - 2026-12-30
+
+- **Matriz lote 4 — publicador**: excluir cartão só quem cuida dos territórios, remover responsável pelo servo e acima ou pelo próprio responsável, e gerar link como permissão granular própria, separada da de mapas.
+
+## 1.1.19 - 2026-12-30
+
+- **ADMIN master por e-mail do env**: cada instalação configura o e-mail master dela no env e esse e-mail é o único ADMIN, nas regras e na tela, sem e-mail pessoal no código e sem `SUPER_ADMIN`.
+
+## 1.1.18 - 2026-12-30
+
+- **Matriz lote 3 — escopo e privilégio**: quem perde o escopo perde o privilégio e volta a publicador; superintendente só no circuito dele, ancião e servo só na congregação deles, e congregação sempre com circuito, herdado pelo membro.
+
+## 1.1.17 - 2026-12-30
+
+- **Matriz lote 2 — vínculo automático pelo link**: publicador sem congregação entra na congregação dona do link ao registrar visita por ele, sem sobrescrever vínculo existente; sem visita, continua sem congregação.
+
+## 1.1.16 - 2026-12-30
+
+- **Matriz lote 1 — regras de acesso**: leitura de territórios só com vínculo, convite com prova, edição e exclusão de visita por quem trabalha no link ou cuida dos territórios, e logs e relatórios fechados para quem não cuida.
+
+## 1.1.15 - 2026-12-30
+
+- **Remoção do `SUPER_ADMIN`**: privilégio morto removido por completo de regras, tipos e testes, junto com credenciais fixas que estavam em scripts.
+
+## 1.1.14 - 2026-12-29
+
+- **Auditoria, issues fechadas com evidência**: gate de consentimento sem montar a página durante loading ou erro, falha de gravação de auditoria reportada, datas futuras, confirmação nativa, permissão de localização, identificação Nominatim, service worker fora do build Android, `exhaustive-deps` e rotas com múltiplas paradas no Google Maps.
+
+## 1.1.13 - 2026-12-29
+
+- **Visitas, configurações e PWA**: marcação "Revisitando" com erros visíveis ao salvar visita, textos traduzidos e erro visível ao carregar membros, service worker gerado no build, página sem montar sem o aceite dos termos e acessos diretos a serviços movidos para a camada de contratos.
+
+## 1.1.12 - 2026-12-07
+
+- **Painel, membros e segurança**: paginação de cartões e histórico com menos leituras, acesso por congregação restringido nas regras, `users.circuitCode` mantido em dia, busca completa de membros, captura de tela no relatório de erro e efeito de vidro no botão de idioma do login.
+
+## 1.1.11 - 2026-12-01
+
+- **Ano de serviço, circuito e relatórios**: fechamento de ano de serviço, data de início e tipo da congregação por circuito, fluxo do superintendente com relatórios por circuito, seletor global de congregação em relatórios, cache de estatísticas e aviso global de indisponibilidade temporária por cota.
+
 ## 1.1.10 - 2026-11-30
 
 - **UX/UI Mobile, Mapas e Regras de Negócio**:
