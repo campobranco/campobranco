@@ -78,7 +78,7 @@ const list = () => mockDocs.get('shared_lists/terrA');
 const territory = () => mockDocs.get('territories/terrA');
 const territorySnapshot = () => mockDocs.get('shared_list_snapshots/terrA_terrA').data;
 
-const generate = (expiresInHours?: number) => createSharedList({
+const generate = (expiresInHours?: number | null) => createSharedList({
     title: 'Cartão', type: 'territory', items: ['terrA'], congregationId: 'congA',
     assignedTo: 'pubA', assignedName: 'Ana', expiresInHours, territories: [{ id: 'terrA', name: 'A' }],
 });
@@ -104,7 +104,7 @@ describe('1. validade é escolha de quem gera', () => {
     });
 
     it('nunca expira: sem validade, o link abre', async () => {
-        await generate();
+        await generate(null);
         expect(list().expiresAt).toBeNull();
         expect((await getSharedListWithData('terrA', list().shareToken)).success).toBe(true);
     });
@@ -145,7 +145,7 @@ describe('2. devolução: 24h para pegar de volta', () => {
     });
 
     it('link sem validade volta sem validade', async () => {
-        await generate();
+        await generate(null);
         await returnMap();
         await takeBack();
         expect(list().expiresAt).toBeNull();

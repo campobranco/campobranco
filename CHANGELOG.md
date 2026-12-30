@@ -1,3 +1,7 @@
+## 1.1.31 - 2026-12-30
+
+- **Correções lote 5 — validade do link**: gerar de novo o link de um cartão ativo substitui o anterior com a validade escolhida, e o link antigo para de abrir; responsável, visitas e progresso continuam. A validade padrão passa a ser 30 dias, e o link só nunca expira se escolhido. Subir app e regras juntos.
+
 ## 1.1.30 - 2026-12-30
 
 - **Correções lote 4 — editar visita**: o nome de quem visitou não troca sozinho ao editar, pelo link ou pelo histórico: aparece o nome do registro e a pessoa altera se quiser. A data e o horário originais se mantêm, e a edição no histórico deixa de ter campo de data.

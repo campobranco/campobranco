@@ -99,6 +99,8 @@ function coerceToArrays(territory: any): {
     };
 }
 
+export const DEFAULT_LINK_HOURS = 30 * 24;
+
 export const VALID_SHARED_LIST_TYPES = ['territory', 'LIST_CARDS'] as const;
 
 export async function createSharedList(data: {
@@ -108,7 +110,8 @@ export async function createSharedList(data: {
     congregationId: string;
     assignedTo: string;
     assignedName: string;
-    expiresInHours?: number;
+    // Sem informar: 30 dias. Nunca expira só com null, escolhido de propósito
+    expiresInHours?: number | null;
     territories?: any[];
 }) {
     if (!data.title || !data.title.trim()) {
@@ -146,9 +149,48 @@ export async function createSharedList(data: {
         const businessKey = sortedTerritoryIds.join('_');
         const listRef = doc(db, 'shared_lists', businessKey);
 
+        const hours = data.expiresInHours === undefined ? DEFAULT_LINK_HOURS : data.expiresInHours;
+        const expiresAt = hours ? new Date(Date.now() + hours * 60 * 60 * 1000) : null;
+        const ttlTimestamp = expiresAt ? Timestamp.fromDate(expiresAt) : null;
+
+        // Retrato do que o link mostra: territórios e endereços, sem histórico de visitas
+        const snapshotItems = data.type === 'territory' && data.territories && Array.isArray(data.territories)
+            ? [
+                ...data.territories.map((t: any) => ({
+                    itemId: t.id, type: 'territory', data: { ...t, visitStatus: 'none' }
+                })),
+                ...addressesDocs.map(d => ({
+                    itemId: d.id,
+                    type: 'address',
+                    data: {
+                        ...withoutVisitHistory(d.data()),
+                        visitStatus: d.data().visitStatus === 'doNotVisit' ? 'doNotVisit' : 'none'
+                    }
+                }))
+            ]
+            : [];
+        const writeSnapshot = (transaction: any, item: (typeof snapshotItems)[number]) => {
+            transaction.set(doc(db, SNAPSHOTS_TABLE, `${businessKey}_${item.itemId}`), {
+                sharedListId: businessKey,
+                congregationId: data.congregationId,
+                ...item,
+                ttlExpiresAt: ttlTimestamp,
+                createdAt: serverTimestamp()
+            });
+        };
+
+        // Cartão já ativo: os retratos existentes guardam o andamento, só o prazo muda
+        const listSnapshotIds = new Set<string>();
+        if ((await getDoc(listRef)).data()?.status === 'active') {
+            (await getDocs(query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', businessKey))))
+                .docs.forEach(d => listSnapshotIds.add(d.id));
+        }
+
         let resultLink: any = null;
         const recoveryLogs: any[] = [];
         let existingActiveLink = false;
+        // Nome de quem continuou responsável quando outra pessoa foi escolhida
+        let assigneeKept: string | null = null;
 
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURA ATÔMICA DO DOCUMENTO DE NEGÓCIO DETERMINÍSTICO (V18)
@@ -158,9 +200,56 @@ export async function createSharedList(data: {
             if (listSnap.exists()) {
                 const listVal = listSnap.data() as any;
                 if (listVal.status === 'active') {
+                    // Gerar de novo substitui o link: novo token e a validade escolhida. O trabalho
+                    // (responsável, visitas, progresso) continua o mesmo.
                     existingActiveLink = true;
-                    resultLink = { success: true, id: businessKey, shareData: { id: businessKey, ...listVal } };
-                    return; // Retorno de idempotência segura
+                    const assigns = !!data.assignedTo && !listVal.assignedTo && !listVal.assignedName;
+                    if (data.assignedTo && !assigns && listVal.assignedTo !== data.assignedTo) {
+                        assigneeKept = listVal.assignedName || null;
+                    }
+
+                    const territoryRefs: any[] = [];
+                    if (assigns && data.type === 'territory') {
+                        for (const id of data.items) {
+                            const terrRef = doc(db, 'territories', id);
+                            const terrDoc = await transaction.get(terrRef);
+                            if (terrDoc.exists()) territoryRefs.push({ terrRef, terrDoc });
+                        }
+                    }
+
+                    const replacement = {
+                        shareToken: generateShareToken(),
+                        version: (listVal.version || 0) + 1,
+                        expiresAt: ttlTimestamp,
+                        updatedAt: serverTimestamp(),
+                        ...(assigns ? { assignedTo: data.assignedTo, assignedName: data.assignedName } : {}),
+                    };
+                    transaction.update(listRef, replacement);
+
+                    for (const { terrRef, terrDoc } of territoryRefs) {
+                        const { assignedToUsers } = coerceToArrays(terrDoc.data());
+                        transaction.update(terrRef, {
+                            assignedToUsers: Array.from(new Set([...assignedToUsers, data.assignedTo])),
+                            assignedTo: data.assignedTo,
+                            updatedAt: serverTimestamp()
+                        });
+                    }
+
+                    snapshotItems.forEach(item => {
+                        const snapDocId = `${businessKey}_${item.itemId}`;
+                        if (!listSnapshotIds.has(snapDocId)) writeSnapshot(transaction, item);
+                    });
+                    listSnapshotIds.forEach(snapDocId => {
+                        transaction.update(doc(db, SNAPSHOTS_TABLE, snapDocId), { ttlExpiresAt: ttlTimestamp });
+                    });
+
+                    resultLink = {
+                        success: true,
+                        id: businessKey,
+                        shareData: { id: businessKey, ...listVal, ...replacement },
+                        assigneeKept,
+                    };
+                    return;
                 }
                 // Se existe mas está inativo/devolvido, a transação avança incrementando a versão física (CAS)
             }
@@ -246,9 +335,6 @@ export async function createSharedList(data: {
             }
 
             // FASE 3: ESCRITAS (Commit Único Lógico V19 - CAS Versionado)
-            const expiresAt = data.expiresInHours 
-                ? new Date(Date.now() + data.expiresInHours * 60 * 60 * 1000)
-                : null;
             const shareToken = generateShareToken();
 
             const listData = {
@@ -265,7 +351,7 @@ export async function createSharedList(data: {
                 returnedAt: null,
                 snapshotsPurgedAt: null,
                 assignedAt: serverTimestamp(),
-                expiresAt: expiresAt ? Timestamp.fromDate(expiresAt) : null,
+                expiresAt: ttlTimestamp,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             };
@@ -309,39 +395,7 @@ export async function createSharedList(data: {
                 });
             }
 
-            if (data.type === 'territory' && data.territories && Array.isArray(data.territories)) {
-                const ttlTimestamp = expiresAt ? Timestamp.fromDate(expiresAt) : null;
-                data.territories.forEach((t: any) => {
-                    const snapDocId = `${businessKey}_${t.id}`;
-                    const snapRef = doc(db, SNAPSHOTS_TABLE, snapDocId);
-                    transaction.set(snapRef, {
-                        sharedListId: businessKey,
-                        congregationId: data.congregationId,
-                        itemId: t.id,
-                        type: 'territory',
-                        data: { ...t, visitStatus: 'none' },
-                        ttlExpiresAt: ttlTimestamp,
-                        createdAt: serverTimestamp()
-                    });
-                });
-
-                addressesDocs.forEach(d => {
-                    const snapDocId = `${businessKey}_${d.id}`;
-                    const snapRef = doc(db, SNAPSHOTS_TABLE, snapDocId);
-                    transaction.set(snapRef, {
-                        sharedListId: businessKey,
-                        congregationId: data.congregationId,
-                        itemId: d.id,
-                        type: 'address',
-                        data: {
-                            ...withoutVisitHistory(d.data()),
-                            visitStatus: d.data().visitStatus === 'doNotVisit' ? 'doNotVisit' : 'none'
-                        },
-                        ttlExpiresAt: ttlTimestamp,
-                        createdAt: serverTimestamp()
-                    });
-                });
-            }
+            snapshotItems.forEach(item => writeSnapshot(transaction, item));
 
             resultLink = { success: true, id: businessKey, shareData: { id: businessKey, ...listData } };
         });

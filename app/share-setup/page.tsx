@@ -57,7 +57,7 @@ function ShareSetupContent() {
     const [loading, setLoading] = useState(true);
     const [territories, setTerritories] = useState<any[]>([]);
     const [cityName, setCityName] = useState<string>('');
-    const [expiration, setExpiration] = useState('never');
+    const [expiration, setExpiration] = useState('30d');
     const [generatedLink, setGeneratedLink] = useState<string | null>(null);
     const [generating, setGenerating] = useState(false);
     const [loadError, setLoadError] = useState('');
@@ -217,7 +217,7 @@ function ShareSetupContent() {
                 congregationId: authCongregationId || '',
                 assignedTo: selectedUser ? selectedUser.id : '',
                 assignedName: selectedUser ? selectedUser.name : '',
-                expiresInHours: expiresAt ? (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60) : undefined,
+                expiresInHours: expiresAt ? (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60) : null,
                 territories: territories
             });
 
@@ -225,6 +225,10 @@ function ShareSetupContent() {
                 setLoadError(resData.message || t('shareSetup.createListError'));
                 toast.error(resData.message || t('shareSetup.createListError'));
                 return null;
+            }
+
+            if (resData.data?.assigneeKept) {
+                toast.warning(t('shareSetup.assigneeKept', { name: resData.data.assigneeKept }));
             }
 
             const shareToken = resData.data?.shareData?.shareToken;
