@@ -115,7 +115,8 @@ function SharedPreviewContent() {
     const [isInactiveExpanded, setIsInactiveExpanded] = useState(false);
     const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
     const [mapAppSelect, setMapAppSelect] = useState<{ isOpen: boolean; address: PreviewItem } | null>(null);
-    const [congregationType, setCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
+    const [listCongregationType, setListCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
+    const congregationType = listCongregationType || userCongregationType || null;
     const isTraditional = congregationType === 'TRADITIONAL';
 
     const fetchData = useCallback(async () => {
@@ -143,7 +144,7 @@ function SharedPreviewContent() {
             const { list: listData, items: fetchedItems, visits: visitsData, congregationType: fetchedType } = res;
 
             setPageCongregationId(listData.congregationId || null);
-            setCongregationType((fetchedType || userCongregationType || null) as any);
+            setListCongregationType((fetchedType || null) as any);
             setVisits(visitsData || []);
 
             // 2. Identify "Main Data" (The Territory or City being previewed)
@@ -278,7 +279,7 @@ function SharedPreviewContent() {
             setError("Erro ao carregar dados.");
             setLoading(false);
         }
-    }, [shareId, id, type]);
+    }, [shareId, id, type, shareToken]);
 
     useEffect(() => {
         if (authLoading) return;

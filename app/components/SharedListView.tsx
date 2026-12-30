@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useRef, Suspense } from 'react';
 // Supabase removido — operações agora passam pelos serviços de cliente
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/contracts/queries/sharedListQueries';
 import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/sharedListMutations';
@@ -70,6 +70,9 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
     const id = propId || searchParams.get('id');
     const { user, profileName, role, congregationId: userCongregationId, congregationType: userCongregationType } = useAuth();
     const { t } = useTranslation();
+    // Última versão de t para o efeito de carga, sem refazer a busca ao trocar de idioma
+    const tRef = useRef(t);
+    useEffect(() => { tRef.current = t; }, [t]);
     const router = useRouter();
     const shareToken = searchParams.get('t');
 
@@ -95,7 +98,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
         variant?: 'danger' | 'info';
     }>({ isOpen: false, title: '', message: '', onConfirm: () => { } });
     const [mapSelectionItem, setMapSelectionItem] = useState<any | null>(null);
-    const [congregationType, setCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
+    const [listCongregationType, setListCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
+    const congregationType = listCongregationType || userCongregationType || null;
 
     // Stats
     const [addressCounts, setAddressCounts] = useState<Record<string, number>>({});
@@ -119,7 +123,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
     useEffect(() => {
         const fetchList = async () => {
             if (!id) {
-                setError(t('sharedList.missingIdError'));
+                setError(tRef.current('sharedList.missingIdError'));
                 setLoading(false);
                 return;
             }
@@ -129,9 +133,9 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 const resData = await getSharedListWithData(id, shareToken ?? null);
 
                 if (!resData.success) {
-                    if (resData.status === 404) setError(t('sharedList.notFoundError'));
-                    else if (resData.status === 410) setError(t('sharedList.expiredError'));
-                    else setError(resData.error || t('sharedList.loadError'));
+                    if (resData.status === 404) setError(tRef.current('sharedList.notFoundError'));
+                    else if (resData.status === 410) setError(tRef.current('sharedList.expiredError'));
+                    else setError(resData.error || tRef.current('sharedList.loadError'));
                     setLoading(false);
                     return;
                 }
@@ -139,7 +143,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 const { list, items: fetchedItems, visits, congregationType: type } = resData as any;
 
                 setListData(list as any);
-                setCongregationType(type || userCongregationType || null);
+                setListCongregationType(type || null);
 
                 // Show responsibility modal if no one is assigned, list is active, and user IS logged in
                 const hasResponsible = list.assignedTo || list.assignedName;
@@ -264,14 +268,14 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                 }
             } catch (err) {
                 console.error("Fetch Shared List Error:", err);
-                setError(t('sharedList.fetchError'));
+                setError(tRef.current('sharedList.fetchError'));
             } finally {
                 setLoading(false);
             }
         };
 
         if (id) fetchList();
-    }, [id, user]);
+    }, [id, user, shareToken]);
 
     const performReturnMapExecution = async () => {
         if (!id || !user) return;

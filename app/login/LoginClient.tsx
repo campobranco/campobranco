@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { auth } from '@/lib/firebase';
 import { GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -54,7 +54,7 @@ export default function LoginClient() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { appIconSrc } = useAppIcon();
-    const getRedirectUrl = () => {
+    const getRedirectUrl = useCallback(() => {
         const redirectParam = searchParams.get('redirect') || searchParams.get('callbackUrl');
         if (!redirectParam) return '/dashboard';
 
@@ -82,13 +82,13 @@ export default function LoginClient() {
         }
 
         return '/dashboard';
-    };
+    }, [searchParams]);
 
     useEffect(() => {
         if (!authLoading && user) {
             router.replace(getRedirectUrl());
         }
-    }, [user, authLoading, router]);
+    }, [user, authLoading, router, getRedirectUrl]);
 
     if (authLoading || user) {
         return (

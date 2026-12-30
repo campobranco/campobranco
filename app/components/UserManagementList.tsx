@@ -88,7 +88,7 @@ export default function UserManagementList({ congregationId }: { congregationId?
             setLoadingData(false);
         });
         return () => unsubscribe();
-    }, [congregationId]);
+    }, [congregationId, isAdminRoleGlobal]);
 
     const canAssignRole = (targetRole: string): boolean => {
         if (isAdminRoleGlobal) return true;

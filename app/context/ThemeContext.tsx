@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -67,6 +67,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         return 'auto';
     });
     const [loaded, setLoaded] = useState(false);
+    // Tamanhos atuais como fallback da sincronização, sem reler o Firestore a cada ajuste
+    const sizesRef = useRef({ textSize, displayScale });
+    useEffect(() => {
+        sizesRef.current = { textSize, displayScale };
+    }, [textSize, displayScale]);
 
     // Apply styles
     useEffect(() => {
@@ -143,8 +148,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                     if (isMounted && userSnap.exists()) {
                         const prefs = userSnap.data()?.preferences as any;
                         if (prefs && prefs.themeMode) {
-                            const newText = prefs.textSize || textSize;
-                            const newScale = prefs.displayScale || displayScale;
+                            const newText = prefs.textSize || sizesRef.current.textSize;
+                            const newScale = prefs.displayScale || sizesRef.current.displayScale;
                             const newTheme = prefs.themeMode;
 
                             setThemeMode(newTheme);
@@ -166,8 +171,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                         } else {
                             // Se o Firestore não possui preferências gravadas, aplica o padrão 'auto'
                             const defaultPrefs = {
-                                textSize,
-                                displayScale,
+                                ...sizesRef.current,
                                 themeMode: 'auto' as ThemeMode
                             };
                             setThemeMode('auto');
