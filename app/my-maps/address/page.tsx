@@ -1324,6 +1324,7 @@ function AddressListContent() {
                             canEditMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
                             canDeleteMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
                             onReferencePointsClick={() => setIsReferencePointsModalOpen(true)}
+                            routeAddresses={activeAddresses}
                         />
                     )}
                 </div>

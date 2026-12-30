@@ -1639,7 +1639,13 @@
     "importCsv": "Import CSV",
     "exportCsv": "Export to CSV",
     "templateSheet": "Template Sheet",
-    "newAddressTitle": "New Address"
+    "newAddressTitle": "New Address",
+    "routeOpen": "Open route in Google Maps",
+    "routeCopy": "Copy route link",
+    "routeBatchLabel": "Route {number} ({from}-{to})",
+    "routeLinkCopied": "Route link copied!",
+    "routeCopyError": "Could not copy the route link.",
+    "routeNoStops": "No active address with coordinates to build a route."
   },
   "shareSetup": {
     "noTerritorySelected": "No territory selected.",

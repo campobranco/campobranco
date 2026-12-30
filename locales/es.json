@@ -1639,7 +1639,13 @@
     "importCsv": "Importar CSV",
     "exportCsv": "Exportar a CSV",
     "templateSheet": "Hoja de Plantilla",
-    "newAddressTitle": "Nueva Dirección"
+    "newAddressTitle": "Nueva Dirección",
+    "routeOpen": "Abrir ruta en Google Maps",
+    "routeCopy": "Copiar enlace de la ruta",
+    "routeBatchLabel": "Ruta {number} ({from}-{to})",
+    "routeLinkCopied": "¡Enlace de la ruta copiado!",
+    "routeCopyError": "Error al copiar el enlace de la ruta.",
+    "routeNoStops": "No hay direcciones activas con coordenadas para armar la ruta."
   },
   "shareSetup": {
     "noTerritorySelected": "Ningún territorio seleccionado.",

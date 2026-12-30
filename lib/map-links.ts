@@ -140,3 +140,48 @@ export function resolveNavigationLinks(input: ResolveNavigationLinksInput): {
         wazeLink: manualWaze || buildWazeLink(input),
     };
 }
+
+/** Máximo de paradas por rota do Google Maps: 9 waypoints + 1 destino. */
+export const MAX_STOPS_PER_ROUTE = 10;
+
+export interface RouteStopInput {
+    lat?: number | string | null;
+    lng?: number | string | null;
+    isActive?: boolean | null;
+}
+
+export interface GoogleMapsRouteBatch {
+    url: string;
+    /** Posição (base 1) da primeira e da última parada do lote entre os endereços elegíveis. */
+    from: number;
+    to: number;
+}
+
+/**
+ * Divide os endereços, na ordem recebida, em rotas do Google Maps.
+ * Entram só os ativos com coordenadas salvas válidas. Sem `origin`: o Maps parte da localização atual.
+ */
+export function buildGoogleMapsRouteBatches(addresses: readonly RouteStopInput[]): GoogleMapsRouteBatch[] {
+    const stops: string[] = [];
+    for (const address of addresses) {
+        if (address.isActive === false) continue;
+        const coords = hasValidCoordinates(address.lat, address.lng);
+        if (coords) stops.push(`${coords.lat},${coords.lng}`);
+    }
+
+    const batches: GoogleMapsRouteBatch[] = [];
+    for (let start = 0; start < stops.length; start += MAX_STOPS_PER_ROUTE) {
+        const batch = stops.slice(start, start + MAX_STOPS_PER_ROUTE);
+        const destination = batch[batch.length - 1];
+        const waypoints = batch.slice(0, -1);
+        const waypointsParam = waypoints.length > 0 ? `&waypoints=${waypoints.join('|')}` : '';
+
+        batches.push({
+            url: `https://www.google.com/maps/dir/?api=1&destination=${destination}${waypointsParam}&travelmode=driving`,
+            from: start + 1,
+            to: start + batch.length,
+        });
+    }
+
+    return batches;
+}
