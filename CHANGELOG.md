@@ -1,3 +1,7 @@
+## 1.1.33 - 2026-12-30
+
+- **Correções lote 11 — código morto de LGPD**: removido lib/lgpd-registry.ts, sem uso. Referências históricas às coleções lgpd_logs/lgpd_requests mantidas para compatibilidade de migração. lib/rate-limit.ts mantido para depois.
+
 ## 1.1.32 - 2026-12-30
 
 - **404 do canary (sw.js e prefetch RSC)**: o deploy publicava pelo modo webframeworks do firebase-tools, que buildava sem --webpack (sem gerar o sw.js do next-pwa) e descartava os payloads de prefetch __next.*.txt. Agora o workflow roda npm run build (export estático) e o hosting publica a pasta out/ direto, com cleanUrls. Vale para canary e produção.
