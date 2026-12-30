@@ -162,9 +162,17 @@ export default function VisitHistoryModal({
                     }
                 }
 
+                // Conta excluída não tem mais perfil: a entrada montada a partir do endereço
+                // usa o nome gravado na visita mais recente da mesma pessoa
+                const recordedNames = new Map<string, string>();
+                rawVisits.forEach((v: any) => {
+                    const recorded = v.publisherName || v.userName;
+                    if (v.userId && recorded && !recordedNames.has(v.userId)) recordedNames.set(v.userId, recorded);
+                });
+
                 const mergedVisits = rawVisits.map((v: any) => ({
                     ...v,
-                    displayName: v.publisherName || v.userName || (v.userId && userNamesMap.get(v.userId)) || '',
+                    displayName: v.publisherName || v.userName || (v.userId && (userNamesMap.get(v.userId) || recordedNames.get(v.userId))) || '',
                     visitDate: v.visitDate || v.createdAt,
                     observations: v.observations || v.notes || ''
                 }));

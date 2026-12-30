@@ -142,7 +142,7 @@
     "dangerZone": {
       "title": "Zona de Perigo",
       "deleteTitle": "Excluir Conta",
-      "deleteDescription": "Essa ação é irreversível. Seus dados de perfil serão apagados permanentemente. Se você for o único administrador de uma congregação, entre em contato com o suporte antes.",
+      "deleteDescription": "Essa ação é irreversível. Seu perfil e seu login serão apagados e seus cartões em aberto serão liberados. Seu nome continua nos registros da congregação, como a S-13 e o histórico de visitas.",
       "deleteButton": "Excluir Minha Conta"
     },
     "footer": {
@@ -1700,6 +1700,7 @@
     "empty": "Nenhum histórico encontrado para este território.",
     "completed": "Concluído",
     "open": "Em Aberto",
+    "notCompleted": "Não concluído",
     "startLabel": "Início: {date}",
     "endLabel": "Fim: {date}",
     "closeBtn": "Fechar"

@@ -142,7 +142,7 @@
     "dangerZone": {
       "title": "Danger Zone",
       "deleteTitle": "Delete Account",
-      "deleteDescription": "This action is irreversible. Your profile data will be permanently deleted. If you are the only administrator of a congregation, contact support first.",
+      "deleteDescription": "This action is irreversible. Your profile and sign-in will be deleted and your open cards will be released. Your name stays in the congregation records, such as the S-13 and the visit history.",
       "deleteButton": "Delete My Account"
     },
     "footer": {
@@ -1700,6 +1700,7 @@
     "empty": "No history found for this territory.",
     "completed": "Completed",
     "open": "Open",
+    "notCompleted": "Not completed",
     "startLabel": "Start: {date}",
     "endLabel": "End: {date}",
     "closeBtn": "Close"

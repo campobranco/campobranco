@@ -21,6 +21,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 // eslint-disable-next-line no-restricted-imports
 import { getRegistryData } from '@/lib/services/reports';
 import { getClosedServiceYear } from '@/lib/contracts/queries/serviceYearQueries';
+import { withoutReleasedOpenCards } from '@/lib/utils/releasedCards';
 
 interface Territory {
     id: string;
@@ -203,7 +204,7 @@ export default function RegistryPage() {
 
             const terrData = resData.territories;
             const cityData = resData.cities;
-            const listData = resData.shared_lists || [];
+            const listData = withoutReleasedOpenCards<any>(resData.shared_lists || []);
 
             const cityMap = new Map<string, string>();
             cityData?.forEach((d: any) => cityMap.set(d.id, d.name));

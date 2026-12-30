@@ -375,6 +375,14 @@ service cloud.firestore {
           resource.data.get('code', null) == getUserData().get('circuitId', null))
       );
       allow write: if isGlobalAdmin();
+      // SC excluindo a própria conta se retira do circuito
+      allow update: if isAuthenticated() &&
+        resource.data.get('overseerId', null) == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['overseerId', 'overseerName', 'overseerEmail', 'updatedAt']) &&
+        request.resource.data.overseerId == null &&
+        request.resource.data.overseerName == null &&
+        request.resource.data.overseerEmail == null;
     }
 
     match /congregations/{congregation_id} {
@@ -653,7 +661,34 @@ service cloud.firestore {
         (isSameCongregation(resource.data) &&
           (isServant() || hasPermission('s13', 'view') || hasPermission('reports', 'view')))
       );
+      // Conta saindo: ao liberar o próprio cartão ativo, a designação fica registrada à parte,
+      // cópia fiel do cartão, já vencida (não é link) e sem conclusão
+      function keepsDepartedAssignment() {
+        let data = request.resource.data;
+        let origin = data.get('releasedFrom', null);
+        let before = getList(origin);
+        return id.split('__left_')[0] == origin &&
+          data.keys().hasOnly(['congregationId', 'type', 'title', 'items', 'createdAt', 'assignedAt',
+            'releasedFrom', 'assignedTo', 'assignedName', 'status', 'expiresAt', 'updatedAt']) &&
+          before.get('assignedTo', null) == request.auth.uid &&
+          before.get('status', '') == 'active' &&
+          before.get('title', '') != 'Registro Manual' &&
+          getAfter(/databases/$(database)/documents/shared_lists/$(origin)).data.get('assignedTo', null) == null &&
+          data.get('congregationId', null) == before.get('congregationId', null) &&
+          data.get('type', null) == before.get('type', null) &&
+          data.get('title', null) == before.get('title', null) &&
+          data.get('items', null) == before.get('items', null) &&
+          data.get('createdAt', null) == before.get('createdAt', null) &&
+          data.get('assignedAt', null) == before.get('assignedAt', null) &&
+          data.get('assignedTo', null) == null &&
+          data.get('assignedName', null) is string && data.assignedName != '' &&
+          (before.get('assignedName', null) in [null, ''] || data.assignedName == before.assignedName) &&
+          data.get('status', '') == 'expired' &&
+          data.get('expiresAt', null) == request.time;
+      }
+
       allow create: if isAuthenticated() && (
+        'releasedFrom' in request.resource.data ? keepsDepartedAssignment() :
         request.resource.data.get('title', '') == 'Registro Manual' ? (
           (isAdmin() || isServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data)
         ) : (
@@ -694,12 +729,27 @@ service cloud.firestore {
               request.resource.data.get('expiresAt', null) == until));
       }
 
+      // O responsável não regrava o nome de registro que já tem: só preenche o que está vazio
+      // ou o limpa ao sair do registro
+      function keepsOwnName() {
+        return resource.data.get('assignedTo', null) != request.auth.uid ||
+          resource.data.get('assignedName', null) in [null, ''] ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedName']) ||
+          (request.resource.data.get('assignedName', null) == null &&
+            request.resource.data.get('assignedTo', null) == null);
+      }
+
       // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
-      allow update: if isAuthenticated() &&
+      allow update:if isAuthenticated() &&
         (isAdmin() || (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['congregationId']) &&
           (request.resource.data.get('title', '') == 'Registro Manual') == (resource.data.get('title', '') == 'Registro Manual')
         )) && (
+        // Conta saindo: grava o nome em registro próprio que ainda não tem
+        (resource.data.get('assignedTo', null) == request.auth.uid &&
+          resource.data.get('assignedName', null) in [null, ''] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedName']) &&
+          request.resource.data.assignedName is string && request.resource.data.assignedName != '') ||
         // Gerar de novo o link de um cartão encerrado
         (resource.data.get('status', '') != 'active' &&
           resource.data.get('title', '') != 'Registro Manual' &&
@@ -710,7 +760,7 @@ service cloud.firestore {
         (isSameCongregation(resource.data) && (
           resource.data.get('title', '') == 'Registro Manual' ? (
             isAdmin() || isServant() || hasPermission('s13', 'edit') ||
-            (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'progress']))
+            (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'progress']) && keepsOwnName())
           ) : (
             isAdmin() || isServant()
           )
@@ -734,7 +784,8 @@ service cloud.firestore {
           (resource.data.get('assignedTo', null) == null || resource.data.get('assignedTo', '') == '' || resource.data.get('assignedTo', null) == request.auth.uid) &&
           request.resource.data.get('assignedTo', null) == request.auth.uid &&
           request.resource.data.get('status', '') == 'active' &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt']) &&
+          keepsOwnName()
         ) ||
         // 3. Ações do responsável atual (devolver, pegar de volta ou atualizar progresso) — mesma ou outra congregação
         (

@@ -66,6 +66,20 @@ it('cria o perfil quando a conta ainda não tem um', async () => {
     expect(await profile('dono')).toMatchObject({ role: 'ADMIN', email: 'dono@example.com', congregationId: null });
 });
 
+it('o único ADMIN excluiu a própria conta: a instalação volta pelo mesmo script', async () => {
+    await account('unico');
+    expect(run('--email=unico@example.com', '--apply').status).toBe(0);
+
+    // O que a exclusão pelo app deixa: sem perfil e sem login
+    await db.doc('users/unico').delete();
+    await getAuth(app).deleteUser('unico');
+    expect((await db.collection('users').where('role', '==', 'ADMIN').get()).size).toBe(0);
+
+    await account('sucessor');
+    expect(run('--email=sucessor@example.com', '--apply').status).toBe(0);
+    expect(await profile('sucessor')).toMatchObject({ role: 'ADMIN' });
+});
+
 it('mantém um único ADMIN: trocar exige --replace', async () => {
     await account('antigo');
     await account('novo');

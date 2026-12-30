@@ -11,6 +11,7 @@ import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { auth, db } from "@/lib/firebase";
 import { UserPermissions, getRoleFlags, checkPermission } from "@/lib/rbac";
+import { isAccountBeingDeleted } from "@/lib/contracts/mutations/accountMutations";
 import { ensureUserProfileMutation, updateUserNotificationsMutation } from "@/lib/contracts/mutations/authMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 
@@ -284,6 +285,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             throw serverError;
                         }
                     }
+                    // Perfil sumiu porque a própria conta está sendo excluída: não recria
+                    if (isAccountBeingDeleted(user.uid)) return;
                     // Perfil novo ainda não aceitou: não depende do próximo snapshot
                     setTermsCheck({ uid: user.uid, accepted: false });
                     console.log(`[AUTH] Documento de perfil não encontrado em users/${user.uid}. Criando com createdAt...`);

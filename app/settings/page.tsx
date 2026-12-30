@@ -20,9 +20,6 @@ import {
     getDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-    deleteDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
     addDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -32,6 +29,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth, storage } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
+import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
     LogOut,
@@ -1724,48 +1722,8 @@ const [uploading, setUploading] = useState(false);
 
                                     setIsDeleting(true);
                                     try {
-                                        // 2. Preserva o nome na S-13 e libera territórios ativos atribuídos ao usuário
-                                        const listsQuery = query(
-                                            collection(db, "shared_lists"),
-                                            where("assignedTo", "==", user.uid)
-                                        );
-                                        const listsSnap = await getDocs(listsQuery);
-                                        const territoryIdsToRelease = new Set<string>();
-                                        const fallbackName = profileName || user.displayName || user.email?.split('@')[0] || 'Publicador';
-
-                                        for (const listDoc of listsSnap.docs) {
-                                            const data = listDoc.data();
-                                            const isActiveCard = data.status !== 'completed' && data.status !== 'expired' && data.status !== 'archived';
-                                            const updatePayload: Record<string, any> = {
-                                                assignedName: data.assignedName || fallbackName,
-                                                assignedTo: null,
-                                                updatedAt: new Date().toISOString()
-                                            };
-
-                                            if (isActiveCard) {
-                                                updatePayload.status = 'expired';
-                                                if (data.territoryId) territoryIdsToRelease.add(data.territoryId);
-                                                if (Array.isArray(data.items)) {
-                                                    data.items.forEach((tId: string) => {
-                                                        if (tId) territoryIdsToRelease.add(tId);
-                                                    });
-                                                }
-                                            }
-
-                                            await updateDoc(listDoc.ref, updatePayload);
-                                        }
-
-                                        for (const tId of Array.from(territoryIdsToRelease)) {
-                                            await updateDoc(doc(db, "territories", tId), {
-                                                status: 'LIVRE',
-                                                assignedTo: null,
-                                                updatedAt: serverTimestamp()
-                                            });
-                                        }
-
-                                        // 3. Remove o perfil no Firestore e depois exclui no Auth
-                                        await deleteDoc(doc(db, "users", user.uid));
-                                        await deleteUser(currentAuthUser);
+                                        // 2. Mantém o nome nos registros, libera os cartões e exclui perfil e login
+                                        await deleteOwnAccountMutation(currentAuthUser, () => deleteUser(currentAuthUser));
 
                                         await authLogout();
                                         toast.success(t('settings.messages.accountDeleted'));
