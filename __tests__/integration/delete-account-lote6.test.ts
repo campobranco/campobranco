@@ -18,7 +18,7 @@ import {
 import { deleteOwnAccount, isAccountBeingDeleted } from '@/lib/services/account';
 import { processSharedListAction } from '@/lib/services/shared_lists';
 import { withoutReleasedOpenCards } from '@/lib/utils/releasedCards';
-import { buildRules, claims } from './helpers/rules';
+import { buildRules, claims, MASTER_EMAIL } from './helpers/rules';
 
 let mockDb: any;
 jest.mock('@/lib/firebase', () => ({
@@ -118,7 +118,7 @@ const deleteAs = async (uid: string, deleteLogin = jest.fn(async () => {})) => {
 };
 
 describe('1. a própria pessoa exclui a conta, sozinha', () => {
-    it.each(['pubA', 'pubA2', 'servantA', 'elderA', 'sc', 'admin', 'loose'])('%s exclui a própria conta', async (uid) => {
+    it.each(['pubA', 'pubA2', 'servantA', 'elderA', 'sc', 'loose'])('%s exclui a própria conta', async (uid) => {
         const deleteLogin = await deleteAs(uid);
         expect(await read(`users/${uid}`)).toBeUndefined();
         expect(deleteLogin).toHaveBeenCalledTimes(1);
@@ -140,6 +140,30 @@ describe('1. a própria pessoa exclui a conta, sozinha', () => {
         const failing = jest.fn(async () => { throw new Error('auth/requires-recent-login'); });
         await expect(deleteAs('servantA', failing)).rejects.toThrow('requires-recent-login');
         expect(isAccountBeingDeleted('servantA')).toBe(false);
+    });
+});
+
+describe('o ADMIN master não exclui a própria conta', () => {
+    it('as regras recusam', async () => {
+        await assertFails(deleteDoc(at('admin', 'users/admin')));
+        expect(await read('users/admin')).toBeDefined();
+    });
+
+    it('o serviço recusa antes de mexer em qualquer registro', async () => {
+        process.env.NEXT_PUBLIC_MASTER_EMAIL = MASTER_EMAIL;
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'shared_lists/ofMaster'), card('admin'));
+        });
+        const deleteLogin = jest.fn(async () => {});
+        mockDb = as('admin');
+        try {
+            await expect(deleteOwnAccount({ uid: 'admin', email: MASTER_EMAIL }, deleteLogin))
+                .rejects.toThrow('administrador master');
+        } finally {
+            delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+        }
+        expect(deleteLogin).not.toHaveBeenCalled();
+        expect(await read('shared_lists/ofMaster')).toMatchObject({ assignedTo: 'admin' });
     });
 });
 

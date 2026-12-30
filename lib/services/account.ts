@@ -4,6 +4,7 @@ import {
     serverTimestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isMasterEmail } from '@/lib/rbac';
 
 const DELETION_KEY = 'accountBeingDeleted';
 const DELETION_TTL_MS = 2 * 60 * 1000;
@@ -101,12 +102,17 @@ async function leaveWitnessingPoints(congregationId: string, uid: string) {
     }
 }
 
+export const MASTER_ACCOUNT_MESSAGE =
+    'A conta do administrador master não é excluída pelo app. Para trocar o master, altere o e-mail no ambiente da instalação.';
+
 /**
  * Exclui a conta de quem está logado. O uid vem sempre da sessão: não há como apontar outra pessoa.
  * Qualquer falha antes de apagar o perfil interrompe tudo, para nenhum registro ficar sem nome.
  */
 export async function deleteOwnAccount(account: OwnAccount, deleteLogin: () => Promise<void>) {
     const { uid } = account;
+    // Antes de qualquer escrita: a troca de master é pelo env
+    if (isMasterEmail(account.email)) throw new Error(MASTER_ACCOUNT_MESSAGE);
     const userRef = doc(db, 'users', uid);
     const profile: any = (await getDoc(userRef)).data() || {};
     const name: string = profile.name || account.displayName || account.email?.split('@')[0] || 'Publicador';

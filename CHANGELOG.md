@@ -1,3 +1,7 @@
+## 1.1.35 - 2026-12-30
+
+- **Correções lote 6 — apagar a própria conta por privilégio**: publicador e servo apagam livre; ancião e superintendente com aviso a quem cuida ou outro ancião na congregação; ADMIN master não apaga a própria conta pelo app (troca pelo env). Nome preservado no S-13.
+
 ## 1.1.34 - 2026-12-30
 
 - **Correções lote 12 — linguagem de privilégio**: texto "nível de acesso" trocado por "designar este privilégio" na tela de usuários.

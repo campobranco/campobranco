@@ -140,7 +140,8 @@
       "title": "Danger Zone",
       "deleteTitle": "Delete Account",
       "deleteDescription": "This action is irreversible. Your profile and sign-in will be deleted and your open cards will be released. Your name stays in the congregation records, such as the S-13 and the visit history.",
-      "deleteButton": "Delete My Account"
+      "deleteButton": "Delete My Account",
+      "masterAccount": "The master administrator account cannot be deleted in the app. The master is changed in the installation environment."
     },
     "footer": {
       "openSourceProject": "Open Source Project"

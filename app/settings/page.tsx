@@ -1565,17 +1565,23 @@ const [uploading, setUploading] = useState(false);
                                         {t('settings.dangerZone.deleteDescription')}
                                     </p>
                                 </div>
-                                <button
-                                    onClick={() => {
-                                        setIsDeleteModalOpen(true);
-                                        setConfirmEmail('');
-                                        setConfirmCongName('');
-                                    }}
-                                    className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg flex items-center gap-2 transition-colors shadow-lg shadow-red-600/20 whitespace-nowrap"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                    {t('settings.dangerZone.deleteButton')}
-                                </button>
+                                {isAdminRoleGlobal ? (
+                                    <p className="text-xs font-bold text-red-700 dark:text-red-400 max-w-xs">
+                                        {t('settings.dangerZone.masterAccount')}
+                                    </p>
+                                ) : (
+                                    <button
+                                        onClick={() => {
+                                            setIsDeleteModalOpen(true);
+                                            setConfirmEmail('');
+                                            setConfirmCongName('');
+                                        }}
+                                        className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg flex items-center gap-2 transition-colors shadow-lg shadow-red-600/20 whitespace-nowrap"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                        {t('settings.dangerZone.deleteButton')}
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}

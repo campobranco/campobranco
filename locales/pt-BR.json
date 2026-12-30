@@ -140,7 +140,8 @@
       "title": "Zona de Perigo",
       "deleteTitle": "Excluir Conta",
       "deleteDescription": "Essa ação é irreversível. Seu perfil e seu login serão apagados e seus cartões em aberto serão liberados. Seu nome continua nos registros da congregação, como a S-13 e o histórico de visitas.",
-      "deleteButton": "Excluir Minha Conta"
+      "deleteButton": "Excluir Minha Conta",
+      "masterAccount": "A conta do administrador master não é excluída pelo app. A troca de master é feita no ambiente da instalação."
     },
     "footer": {
       "openSourceProject": "Projeto Open Source"

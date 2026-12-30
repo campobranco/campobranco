@@ -580,8 +580,9 @@ service cloud.firestore {
         isAdmin() ||
         (request.auth.uid == userId ? canUpdateSelf() : canUpdateOther())
       );
-      allow delete: if isAdmin() ||
-        (isAuthenticated() && request.auth.uid == userId) ||
+      // O master não exclui a própria conta: a troca é pelo env
+      allow delete: if (isAdmin() && request.auth.uid != userId) ||
+        (isAuthenticated() && request.auth.uid == userId && !isMaster()) ||
         (
           isAuthenticated() &&
           getAuthRole() == 'ANCIAO' &&
