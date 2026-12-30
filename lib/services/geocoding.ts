@@ -2,6 +2,8 @@
 // Serviço de cliente para Geocoding via Photon (OpenStreetMap), Nominatim e ViaCEP (100% gratuito)
 // Compatível com build estático (output: export)
 
+import * as Sentry from '@sentry/nextjs';
+import { APP_CONFIG } from '@/lib/config';
 import { extractCoordsFromMapUrl } from '@/lib/map-links';
 
 export interface GeocodeResult {
@@ -209,17 +211,47 @@ async function fetchPhoton(
     }
 }
 
-async function fetchNominatim(query: string, limit: number): Promise<GeocodeResult[]> {
+// Política de uso do Nominatim: no máximo 1 requisição por segundo.
+const NOMINATIM_MIN_INTERVAL_MS = 1000;
+
+type Throttle = () => Promise<void>;
+
+function createThrottle(minIntervalMs: number): Throttle {
+    let lastCallAt: number | null = null;
+    return async () => {
+        if (lastCallAt !== null) {
+            const waitMs = lastCallAt + minIntervalMs - Date.now();
+            if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+        lastCallAt = Date.now();
+    };
+}
+
+// Só o status: a query pode conter endereço de morador.
+function reportNominatimFailure(status: number): void {
+    const message = `[geocoding] Nominatim respondeu HTTP ${status}; usando fallback`;
+    console.warn(message);
+    // console.* é removido no build de produção (compiler.removeConsole).
+    Sentry.logger.warn(message, { status });
+}
+
+async function fetchNominatim(query: string, limit: number, waitTurn: Throttle): Promise<GeocodeResult[]> {
     try {
+        await waitTurn();
+        const email = APP_CONFIG.supportEmail.trim();
+        const emailParam = email ? `&email=${encodeURIComponent(email)}` : '';
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 5000);
         const response = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=${limit}&countrycodes=br&addressdetails=1`,
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=${limit}&countrycodes=br&addressdetails=1${emailParam}`,
             { signal: controller.signal }
         );
         clearTimeout(timeoutId);
 
-        if (!response.ok) return [];
+        if (!response.ok) {
+            reportNominatimFailure(response.status);
+            return [];
+        }
         const data = await response.json();
         if (!Array.isArray(data)) return [];
 
@@ -235,7 +267,13 @@ async function fetchNominatim(query: string, limit: number): Promise<GeocodeResu
     }
 }
 
-async function fetchViaCepFallback(cep: string, limit: number, biasLat?: number, biasLng?: number): Promise<GeocodeResult[]> {
+async function fetchViaCepFallback(
+    cep: string,
+    limit: number,
+    waitNominatimTurn: Throttle,
+    biasLat?: number,
+    biasLng?: number
+): Promise<GeocodeResult[]> {
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -249,7 +287,7 @@ async function fetchViaCepFallback(cep: string, limit: number, biasLat?: number,
         const cepQuery = [data.logradouro, data.localidade, data.uf, 'Brasil'].filter(Boolean).join(', ');
         const photonResults = await fetchPhoton(cepQuery, limit, biasLat, biasLng);
         if (photonResults.length > 0) return photonResults;
-        return await fetchNominatim(cepQuery, limit);
+        return await fetchNominatim(cepQuery, limit, waitNominatimTurn);
     } catch {
         return [];
     }
@@ -287,8 +325,10 @@ export async function geocodeAddress(query: string, options?: GeocodeOptions): P
     const limit = options?.limit ?? 5;
     const candidates = buildSearchCandidates(query, options?.cityName);
 
+    const waitNominatimTurn = createThrottle(NOMINATIM_MIN_INTERVAL_MS);
+
     for (const candidate of candidates) {
-        const nominatimResults = await fetchNominatim(candidate, limit);
+        const nominatimResults = await fetchNominatim(candidate, limit, waitNominatimTurn);
         if (nominatimResults.length > 0) {
             return deduplicateResults(nominatimResults);
         }
@@ -301,7 +341,7 @@ export async function geocodeAddress(query: string, options?: GeocodeOptions): P
 
     const cep = extractBrazilianCep(query);
     if (cep) {
-        const cepResults = await fetchViaCepFallback(cep, limit, options?.biasLat, options?.biasLng);
+        const cepResults = await fetchViaCepFallback(cep, limit, waitNominatimTurn, options?.biasLat, options?.biasLng);
         if (cepResults.length > 0) {
             return deduplicateResults(cepResults);
         }

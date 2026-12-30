@@ -120,8 +120,12 @@ export default function RootLayout({
                   for (let registration of registrations) {
                     registration.unregister();
                   }
-                  console.log('Service Workers desregistrados. Registrando Kill Switch...');
-                  return navigator.serviceWorker.register('/sw-kill.js');
+                  console.log('Service Workers desregistrados.');
+                  const isNative = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+                  if (!isNative) {
+                    console.log('Registrando Kill Switch...');
+                    return navigator.serviceWorker.register('/sw-kill.js');
+                  }
                 }).catch(err => console.log('Erro ao limpar SWs:', err));
               }
 

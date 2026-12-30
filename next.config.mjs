@@ -48,7 +48,8 @@ const withPWA = withPWAPkg({
     cacheOnFrontEndNav: true,
     aggressiveFrontEndNavCaching: true,
     reloadOnOnline: true,
-    disable: process.env.NODE_ENV === "development",
+    // No build Android (Capacitor) o service worker não pode ser embarcado no APK.
+    disable: process.env.NODE_ENV === "development" || process.env.CAPACITOR_BUILD === "true",
     skipWaiting: true,
     register: false,
     scope: "/",
