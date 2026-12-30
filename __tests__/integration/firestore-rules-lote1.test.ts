@@ -60,6 +60,7 @@ beforeEach(async () => {
             'cities/cityA': { congregationId: 'congA' },
             'cities/cityB': { congregationId: 'congB' },
             'territories/terrA': { congregationId: 'congA', status: 'Disponível', assignedToUsers: [], activeLinkIds: ['terrA'], activeLinkId: 'terrA' },
+            'territories/terrB': { congregationId: 'congA', status: 'Disponível', assignedToUsers: [], activeLinkIds: [] },
             'addresses/addrA': { congregationId: 'congA', territoryId: 'terrA', street: 'Rua 1' },
             'addresses/addrOther': { congregationId: 'congA', territoryId: 'terrZ', street: 'Rua 2' },
             'addresses/addrA/history/h1': { notes: 'x' },
@@ -88,11 +89,17 @@ const seed = (path: string, data: object) =>
 const proof = (listId: string) => ({ listId, at: serverTimestamp() });
 
 describe('1. leitura exige vínculo', () => {
-    it.each(['cities/cityA', 'territories/terrA', 'addresses/addrA', 'witnessing_points/wpA', 'visits/vPubA', 'addresses/addrA/history/h1'])(
+    // terrA e addrA estão num link válido (lote 9); o que o link não cobre segue fechado
+    it.each(['cities/cityA', 'territories/terrB', 'addresses/addrOther', 'witnessing_points/wpA', 'visits/vPubA', 'addresses/addrA/history/h1'])(
         'sem congregação não lê %s',
         async (path) => {
             await assertFails(getDoc(at('loose', path)));
         });
+
+    it('sem congregação lê o território e o endereço que um link válido abre', async () => {
+        await assertSucceeds(getDoc(at('loose', 'territories/terrA')));
+        await assertSucceeds(getDoc(at('loose', 'addresses/addrA')));
+    });
 
     it('sem congregação não lista congregações, circuitos nem snapshots de todos', async () => {
         for (const name of ['congregations', 'circuits', 'shared_list_snapshots']) {
