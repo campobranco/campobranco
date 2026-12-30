@@ -10,7 +10,7 @@ import {
     initializeTestEnvironment,
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { buildRules, MASTER_EMAIL } from './helpers/rules';
 
 jest.setTimeout(30000);
@@ -72,7 +72,7 @@ const adminOperations = (db: Db): (() => Promise<unknown>)[] => [
     () => getDoc(doc(db, 'users/pubB')),
     () => getDocs(collection(db, 'users')),
     () => setDoc(doc(db, 'circuits/C9'), { code: 'C9' }),
-    () => setDoc(doc(db, 'congregations/congC'), { name: 'C' }),
+    () => setDoc(doc(db, 'congregations/congC'), { name: 'C', circuitCode: 'C1' }),
     () => getDoc(doc(db, 'system_logs/l1')),
     () => updateDoc(doc(db, 'cities/cityB'), { name: 'B' }),
     () => updateDoc(doc(db, 'users/pubB'), { role: 'ANCIAO' }),
@@ -165,5 +165,31 @@ describe('(d) ninguém cria, designa ou remove ADMIN pelo app', () => {
             setDoc(doc(ctx.firestore(), 'users/dono'), { role: 'PUBLICADOR', congregationId: 'congA' }));
         await assertSucceeds(deleteDoc(doc(common('elderA'), 'users/dono')));
         await expectAdmin(master());
+    });
+});
+
+describe('(e) escopo do lote 3 com o master do env', () => {
+    const profile = (uid: string, data: object) =>
+        env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), `users/${uid}`), data));
+
+    it('o master entra e sai de congregação pelo painel, sem gravar circuitCode', async () => {
+        await profile('dono', { role: 'PUBLICADOR', congregationId: null });
+        await assertSucceeds(updateDoc(doc(master(), 'users/dono'), { congregationId: 'congA' }));
+        await assertSucceeds(updateDoc(doc(master(), 'users/dono'), { congregationId: null }));
+    });
+
+    it('nos outros perfis nem o master grava circuito divergente, mesmo com ADMIN gravado', async () => {
+        await assertFails(updateDoc(doc(master(), 'users/pubA'), { congregationId: 'congB' }));
+        await assertFails(updateDoc(doc(master(), 'users/stale'), { congregationId: 'congA' }));
+        await assertSucceeds(updateDoc(doc(master(), 'users/stale'), { congregationId: 'congA', circuitCode: 'C1' }));
+    });
+
+    it('perfil com ADMIN gravado entra por convite como publicador comum', async () => {
+        await env.withSecurityRulesDisabled(ctx =>
+            setDoc(doc(ctx.firestore(), 'invites/tokA'), { congregationId: 'congA' }));
+        const join = { congregationId: 'congA', circuitCode: 'C1', joinProof: { inviteToken: 'tokA', at: serverTimestamp() } };
+        await assertFails(updateDoc(doc(common('stale'), 'users/stale'), { ...join, permissions: { members: { manage: true } } }));
+        await assertSucceeds(updateDoc(doc(common('stale'), 'users/stale'), join));
+        await expectNoAdmin(common('stale'));
     });
 });

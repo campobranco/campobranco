@@ -343,7 +343,8 @@
       "partialList": "Mostrando {count} membros.",
       "searchingAll": "Buscando entre todos os membros...",
       "searchIncomplete": "Não foi possível buscar entre todos. O resultado está incompleto; limpe a busca e tente novamente.",
-      "noCircuit": "Nenhum circuito"
+      "noCircuit": "Nenhum circuito",
+      "privilegeNeedsScope": "A pessoa ficou como publicador: superintendente de circuito precisa de circuito; ancião e servo, de congregação."
     },
     "orphanedData": {
       "title": "Dados Órfãos",

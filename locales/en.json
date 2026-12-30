@@ -343,7 +343,8 @@
       "partialList": "Showing {count} members.",
       "searchingAll": "Searching all members...",
       "searchIncomplete": "Could not search all members. Results are incomplete; clear the search and try again.",
-      "noCircuit": "No circuit"
+      "noCircuit": "No circuit",
+      "privilegeNeedsScope": "This person is now a publisher: a circuit overseer needs a circuit; elders and ministerial servants need a congregation."
     },
     "orphanedData": {
       "title": "Orphaned Data",

@@ -19,6 +19,7 @@ import {
     documentId
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { visitHistoryFilters } from "@/lib/utils/visitHistory";
 import { deleteVisitHistoryMutation, updateVisitHistoryMutation } from "@/lib/contracts/mutations/visitMutations";
 import {
     History,
@@ -81,22 +82,14 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
         try {
             const visitsRef = collection(db, 'visits');
             const pageSize = showViewAll ? 5 : 10;
-            const constraints: any[] = [];
-
-            if (congregationId) {
-                constraints.push(where('congregationId', '==', congregationId));
-            } else if (role !== 'ADMIN') {
+            const filters = visitHistoryFilters(scope, { uid: user?.uid, role, congregationId, isElder, isServant });
+            if (!filters) {
                 setVisits([]);
                 setLoading(false);
                 setLoadingMore(false);
                 return;
             }
-
-            if (scope === 'mine' && user?.uid) {
-                constraints.push(where('userId', '==', user.uid));
-            } else if (scope === 'all' && role !== 'ADMIN' && !isElder && !isServant && user?.uid) {
-                constraints.push(where('userId', '==', user.uid));
-            }
+            const constraints: any[] = filters.map(([field, value]) => where(field, '==', value));
 
             // Na página completa (Ver Tudo), restringe ao Ano de Serviço selecionado (ou atual)
             if (!showViewAll) {
@@ -120,19 +113,11 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
             setHasMore(!showViewAll && hasNextPage);
             lastDocRef.current = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
 
-            const myName = (profileName || user?.displayName || '').trim().toLowerCase();
-            const filteredVisits = pageDocs
-                .map(d => ({ id: d.id, ...d.data() }))
-                .filter((v: any) => {
-                    if (scope === 'mine' && myName && v.publisherName) {
-                        return String(v.publisherName).trim().toLowerCase() === myName;
-                    }
-                    return true;
-                });
+            const pageVisits: any[] = pageDocs.map(d => ({ id: d.id, ...d.data() }));
 
             // 3. Fetch Related Names manually
-            const addressIds = Array.from(new Set(filteredVisits.map((v: any) => v.addressId).filter(id => !!id)));
-            const userIds = Array.from(new Set(filteredVisits.map((v: any) => v.userId).filter(id => !!id)));
+            const addressIds = Array.from(new Set(pageVisits.map((v: any) => v.addressId).filter(id => !!id)));
+            const userIds = Array.from(new Set(pageVisits.map((v: any) => v.userId).filter(id => !!id)));
 
             const addressMap: Record<string, string> = {};
             const userMap: Record<string, string> = {};
@@ -149,8 +134,13 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
                         collection(db, 'addresses'),
                         where(documentId(), 'in', chunk)
                     );
-                    const addrSnap = await getDocs(qAddr);
-                    addrSnap.forEach(docSnap => addressMap[docSnap.id] = docSnap.data().street);
+                    try {
+                        const addrSnap = await getDocs(qAddr);
+                        addrSnap.forEach(docSnap => addressMap[docSnap.id] = docSnap.data().street);
+                    } catch (addrErr) {
+                        // Sem vínculo não se lê endereço: o histórico próprio aparece sem o nome da rua
+                        console.warn("Não foi possível resolver os endereços:", addrErr);
+                    }
                 }));
             }
 
@@ -184,7 +174,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
                 }
             }
 
-            const mergedVisits = filteredVisits.map((v: any) => {
+            const mergedVisits = pageVisits.map((v: any) => {
                 const addressId = v.addressId;
                 const userId = v.userId;
                 const visitDate = v.visitDate;
@@ -211,7 +201,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
             setLoading(false);
             setLoadingMore(false);
         }
-    }, [congregationId, isElder, isServant, role, user?.uid, user?.displayName, profileName, scope, showViewAll, serviceYear, t]);
+    }, [congregationId, isElder, isServant, role, user?.uid, profileName, scope, showViewAll, serviceYear, t]);
 
     // Timeout for safety
     useEffect(() => {

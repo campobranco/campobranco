@@ -298,19 +298,20 @@ export async function getTerritoryHistory(congregationId: string, territoryId: s
         }
 
         const listsRef = collection(db, 'shared_lists');
+        // As regras só listam cartões filtrados pela própria congregação
         const listsQuery = query(
             listsRef,
+            where('congregationId', '==', congregationId),
             where('items', 'array-contains', territoryId)
         );
 
         const snapshot = await getDocs(listsQuery);
-        // Filtragem de congregação e ordenação no cliente para máxima compatibilidade e evitar necessidade de índices compostos manuais
+        // Ordenação no cliente para evitar necessidade de índices compostos manuais
         const data = snapshot.docs
             .map(doc => ({
                 id: doc.id,
                 ...doc.data()
             } as any))
-            .filter(item => item.congregationId === congregationId)
             .sort((a, b) => {
                 const dateA = a.createdAt || a.assignedAt || 0;
                 const d1 = dateA.toDate ? dateA.toDate().getTime() : new Date(dateA).getTime();

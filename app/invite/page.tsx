@@ -7,7 +7,7 @@ import { Users, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { InviteCardSkeleton } from '@/app/components/Skeleton';
 import { toast } from 'sonner';
 import { getInviteBlockReason } from '@/lib/utils/inviteBlock';
-import { isMasterEmail } from '@/lib/rbac';
+import { isMasterEmail, resolveRole } from '@/lib/rbac';
 import { db } from '@/lib/firebase';
 import { logActivityMutation as logActivity } from '@/lib/contracts/mutations/auditMutations';
 import {
@@ -16,7 +16,8 @@ import {
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
     setDoc,
-    serverTimestamp
+    serverTimestamp,
+    deleteField
 } from 'firebase/firestore';
 
 function InviteContent() {
@@ -97,6 +98,8 @@ function InviteContent() {
                 congregationId: congregationId,
                 circuitCode: congSnap.data()?.circuitCode || null,
                 role: 'PUBLICADOR',
+                // Privilégio antigo não volta: entra sem permissões
+                permissions: deleteField(),
                 joinProof: { inviteToken: token, at: serverTimestamp() },
                 updatedAt: serverTimestamp(),
                 email: user.email,
@@ -157,7 +160,7 @@ function InviteContent() {
             }
 
             const blockReason = getInviteBlockReason(
-                userData && isMasterEmail(user.email) ? { ...userData, role: 'ADMIN' } : userData,
+                userData && { ...userData, role: resolveRole(userData.role, isMasterEmail(user.email)) },
                 congregationId,
                 congregationName
             );

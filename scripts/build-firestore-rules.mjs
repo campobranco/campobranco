@@ -34,7 +34,7 @@ function fail(message) {
 const valid = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email);
 if (email && !valid) fail('NEXT_PUBLIC_MASTER_EMAIL não é um e-mail válido. Regras não geradas.');
 if (!email && !emulator) {
-    fail('NEXT_PUBLIC_MASTER_EMAIL não definida. Regras não geradas (no GitHub Actions, crie o secret MASTER_EMAIL).');
+    fail('NEXT_PUBLIC_MASTER_EMAIL não definida. Regras não geradas (no GitHub Actions, defina a variável de repositório MASTER_EMAIL).');
 }
 
 const source = readFileSync(resolve(root, 'firestore.rules'), 'utf8');

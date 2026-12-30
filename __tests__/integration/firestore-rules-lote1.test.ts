@@ -127,6 +127,7 @@ describe('2. convite', () => {
     const join = (uid: string, congregationId: string, inviteToken?: string) =>
         setDoc(at(uid, `users/${uid}`), {
             congregationId,
+            circuitCode: congregationId === 'congA' ? 'C1' : 'C2',
             role: 'PUBLICADOR',
             ...(inviteToken ? { joinProof: { inviteToken, at: serverTimestamp() } } : {}),
         }, { merge: true });
@@ -163,7 +164,10 @@ describe('2. convite', () => {
 
     it('cartão válido vincula; vencido ou de outra congregação não', async () => {
         const byCard = (congregationId: string, sharedListId: string) =>
-            updateDoc(at('loose', 'users/loose'), { congregationId, joinProof: { sharedListId, at: serverTimestamp() } });
+            updateDoc(at('loose', 'users/loose'), {
+                congregationId, circuitCode: congregationId === 'congA' ? 'C1' : 'C2',
+                joinProof: { sharedListId, at: serverTimestamp() },
+            });
         await assertFails(byCard('congA', 'expired'));
         await assertFails(byCard('congB', 'terrA'));
         await assertSucceeds(byCard('congA', 'terrA'));

@@ -99,7 +99,7 @@ jest.mock('firebase/firestore', () => ({
 }));
 
 import {
-    resolveRoleAfterCircuitRemoval,
+    resolveRoleForScope,
     saveCircuit,
     deleteCircuit,
     updateUser,
@@ -114,11 +114,14 @@ describe('Sincronização 1:1 Circuito <-> Superintendente de Circuito (SC)', ()
         jest.clearAllMocks();
     });
 
-    it('resolveRoleAfterCircuitRemoval retorna ANCIAO quando possui congregação e PUBLICADOR quando sem congregação', () => {
-        expect(resolveRoleAfterCircuitRemoval('cong-1')).toBe('ANCIAO');
-        expect(resolveRoleAfterCircuitRemoval(null)).toBe('PUBLICADOR');
-        expect(resolveRoleAfterCircuitRemoval(undefined)).toBe('PUBLICADOR');
-        expect(resolveRoleAfterCircuitRemoval('')).toBe('PUBLICADOR');
+    it('resolveRoleForScope: SC precisa de circuito; ancião e servo, de congregação', () => {
+        expect(resolveRoleForScope('SC', 'cong-1', null)).toBe('PUBLICADOR');
+        expect(resolveRoleForScope('SC', null, 'SP-56')).toBe('SC');
+        for (const role of ['ANCIAO', 'SERVO']) {
+            expect(resolveRoleForScope(role, null, 'SP-56')).toBe('PUBLICADOR');
+            expect(resolveRoleForScope(role, 'cong-1', null)).toBe(role);
+        }
+        expect(resolveRoleForScope('ADMIN', null, null)).toBe('ADMIN');
     });
 
     it('saveCircuit rejeita código fora do padrão XX-00, renomeação de código existente e associação de ADMIN', async () => {
@@ -164,9 +167,10 @@ describe('Sincronização 1:1 Circuito <-> Superintendente de Circuito (SC)', ()
         // LS-04 ficou sem superintendente
         expect(mockStore.circuits['LS-04'].overseerId).toBeNull();
 
-        // u1 tinha congregação -> voltou para ANCIAO com circuitId null
-        expect(mockStore.users['u1'].role).toBe('ANCIAO');
+        // u1 ficou sem circuito: volta a publicador, mesmo tendo congregação
+        expect(mockStore.users['u1'].role).toBe('PUBLICADOR');
         expect(mockStore.users['u1'].circuitId).toBeNull();
+        expect(mockStore.users['u1'].permissions).toEqual({});
     });
 
     it('deleteCircuit remove o circuito e reverte SC sem congregação para PUBLICADOR, mantendo ADMIN intacto', async () => {
@@ -192,7 +196,7 @@ describe('Sincronização 1:1 Circuito <-> Superintendente de Circuito (SC)', ()
         const promoteRes = await updateUser('u2', { name: 'Pedro', role: 'SC', congregationId: 'cong-1', circuitId: 'SP-56' });
         expect(promoteRes.success).toBe(true);
         expect(mockStore.circuits['SP-56'].overseerId).toBe('u2');
-        expect(mockStore.users['u1'].role).toBe('ANCIAO');
+        expect(mockStore.users['u1'].role).toBe('PUBLICADOR');
         expect(mockStore.users['u1'].circuitId).toBeNull();
 
         // Rebaixar u2 para ANCIAO -> limpa SP-56

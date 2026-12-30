@@ -88,11 +88,14 @@ service cloud.firestore {
 
     // Verifica se o recurso pertence à mesma congregação do usuário autenticado (ou se o usuário é Admin global).
     // Usado para isolamento multi-tenant em coleções que possuem congregationId.
+    // Sem congregação não há "mesma congregação": numa listagem sem filtro por congregationId o
+    // campo vale null, que não pode casar com o usuário sem vínculo (ex.: SC fora de congregação).
     function isSameCongregation(resourceData) {
       return isAuthenticated() && (
         isAdmin() ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          getCongId(resourceData) != null &&
           getCongId(getUserData()) == getCongId(resourceData)
         )
       );
@@ -105,6 +108,13 @@ service cloud.firestore {
              getUserData().get('circuitId', null) != null &&
              exists(/databases/$(database)/documents/congregations/$(congId)) &&
              get(/databases/$(database)/documents/congregations/$(congId)).data.get('circuitCode', null) == getUserData().get('circuitId', null);
+    }
+
+    // Congregação (pelos dados dela) no circuito deste SC
+    function isOwnCircuit(data) {
+      let me = getUserData();
+      return me.get('role', '') == 'SC' && me.get('circuitId', null) != null &&
+             data.get('circuitCode', null) == me.get('circuitId', null);
     }
 
     // --- LEITURA, LINK E RESPONSABILIDADE PELOS TERRITÓRIOS ---
@@ -163,7 +173,7 @@ service cloud.firestore {
     }
 
     // Entrada numa congregação: exige, gravado nesta requisição, o token de convite dela
-    // ou um cartão dela ainda sem outro responsável.
+    // ou um link válido dela (mesmo com outro responsável: quem entra pelo link está ajudando).
     function hasJoinProof(data) {
       let proof = data.get('joinProof', {});
       let token = proof.get('inviteToken', null);
@@ -175,9 +185,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/invites/$(token)).data.congregationId == data.congregationId
         ) || (
           isValidLink(listId) &&
-          getList(listId).congregationId == data.congregationId &&
-          getList(listId).get('status', '') == 'active' &&
-          getList(listId).get('assignedTo', null) in [null, '', request.auth.uid]
+          getList(listId).congregationId == data.congregationId
         )
       );
     }
@@ -232,8 +240,30 @@ service cloud.firestore {
              data.get('circuitCode', null) == getUserData().get('circuitId', null) &&
              data.get('circuitId', null) == null &&
              data.get('permissions', null) == null &&
-             data.get('role', 'PUBLICADOR') in ['PUBLICADOR', 'SERVO', 'ANCIAO'] &&
+             data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
              (!('roles' in data) || data.roles == [data.get('role', 'PUBLICADOR')]);
+    }
+
+    // --- ESCOPO DO PRIVILÉGIO ---
+    // SC só com circuito (mesmo sem congregação); ancião e servo só com congregação
+    function hasScopeForRole(data) {
+      let role = data.get('role', 'PUBLICADOR');
+      return (role != 'SC' || !(data.get('circuitId', null) in [null, ''])) &&
+             (!(role in ['ANCIAO', 'SERVO']) || !(getCongId(data) in [null, '']));
+    }
+
+    // Quem tem congregação (fora SC) herda o circuito dela
+    function inheritsCircuit(data) {
+      return data.get('role', 'PUBLICADOR') == 'SC' || getCongId(data) == null || matchesCongCircuit(data);
+    }
+
+    // Só cobra o que a requisição altera: cadastro antigo irregular ainda salva nome, tema e termos
+    function keepsScope() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return (!changed.hasAny(['role', 'congregationId', 'circuitId']) || hasScopeForRole(request.resource.data)) &&
+             (!(changed.hasAny(['congregationId', 'circuitCode']) ||
+                (changed.hasAny(['role']) && resource.data.get('role', '') == 'SC')) ||
+              inheritsCircuit(request.resource.data));
     }
 
     // --- ADMIN MASTER ---
@@ -269,8 +299,10 @@ service cloud.firestore {
     function canUpdateSelf() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return (
-        // Perfil: nunca altera role, permissions ou circuitId
-        !changed.hasAny(['role', 'permissions', 'circuitId']) &&
+        // Perfil: nunca altera role ou circuitId; permissões só mudam na entrada numa
+        // congregação, e para sair (privilégio antigo não volta)
+        !changed.hasAny(['role', 'circuitId']) &&
+        (!('permissions' in changed) || 'congregationId' in changed) &&
         keepsValidCircuitCode() &&
         keepsValidRoles() &&
         (
@@ -278,9 +310,11 @@ service cloud.firestore {
           (
             // Só publicador se vincula sozinho (convite/cartão). Quem tem cargo levaria
             // os poderes para a congregação escolhida, então o vínculo é feito pelo admin.
-            resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
+            // 'ADMIN' gravado vale PUBLICADOR
+            resource.data.get('role', 'PUBLICADOR') in ['PUBLICADOR', 'ADMIN'] &&
             resource.data.get('congregationId', null) == null &&
             request.resource.data.get('congregationId', null) != null &&
+            (request.resource.data.get('permissions', null) == null || request.resource.data.permissions == {}) &&
             hasJoinProof(request.resource.data)
           )
         )
@@ -307,7 +341,7 @@ service cloud.firestore {
       // Tudo abaixo vale apenas dentro da própria congregação
       return isOwnCongregation(resource.data) && (
         // Permissões detalhadas
-        (isManager && changed.hasOnly(['permissions', 'updatedAt'])) ||
+        (isManager && !isProtected && changed.hasOnly(['permissions', 'updatedAt'])) ||
 
         // Troca de cargo. Ancião: entre PUBLICADOR, SERVO e ANCIAO.
         // Gestor sem esse cargo: apenas PUBLICADOR <-> SERVO.
@@ -326,8 +360,8 @@ service cloud.firestore {
         (
           isManager && oldRole in ['PUBLICADOR', 'SERVO'] &&
           newCong == null && newRole == 'PUBLICADOR' &&
-          changed.hasOnly(['congregationId', 'circuitCode', 'role', 'permissions', 'updatedAt']) &&
-          keepsValidCircuitCode()
+          changed.hasOnly(['congregationId', 'circuitCode', 'role', 'roles', 'permissions', 'updatedAt']) &&
+          keepsValidCircuitCode() && keepsValidRoles()
         ) ||
 
         // Dados cadastrais básicos por servo ou superior
@@ -355,7 +389,8 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         isMaster() ||
         getUserData().get('congregationId', null) != null ||
-        (getUserData().get('role', '') == 'SC' && resource.data.get('code', null) == getUserData().get('circuitId', ''))
+        (getUserData().get('role', '') == 'SC' && getUserData().get('circuitId', null) != null &&
+          resource.data.get('code', null) == getUserData().get('circuitId', null))
       );
       allow write: if isGlobalAdmin();
     }
@@ -366,14 +401,36 @@ service cloud.firestore {
       allow list: if isAuthenticated() && (
         isMaster() ||
         getUserData().get('congregationId', null) != null ||
-        (getUserData().get('role', '') == 'SC' && resource.data.get('circuitCode', null) == getUserData().get('circuitId', ''))
+        // circuitId null gravado não casa com documento sem circuito (null == null)
+        isOwnCircuit(resource.data)
       );
-      allow create, delete: if isGlobalAdmin();
+
+      // Toda congregação tem circuito: ADMIN em qualquer um, SC só no próprio
+      function hasCircuit(data) {
+        return data.get('circuitCode', null) is string && data.circuitCode != '';
+      }
+
+      function circuitExists(data) {
+        return exists(/databases/$(database)/documents/circuits/$(data.circuitCode));
+      }
+
+      allow create: if isAuthenticated() &&
+        hasCircuit(request.resource.data) &&
+        (isGlobalAdmin() || isOwnCircuit(request.resource.data)) &&
+        circuitExists(request.resource.data);
+      allow delete: if isGlobalAdmin() || (isAuthenticated() && isOwnCircuit(resource.data));
       // O token de convite mora em invites/{token}, nunca no documento da congregação
-      allow update: if isAuthenticated() && (isGlobalAdmin() || (
-        isElder() && congregation_id == getCongId(getUserData()) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteToken'])
-      ));
+      allow update: if isAuthenticated() &&
+        hasCircuit(request.resource.data) &&
+        (request.resource.data.circuitCode == resource.data.get('circuitCode', null) || circuitExists(request.resource.data)) && (
+          isGlobalAdmin() ||
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteToken']) && (
+            (isOwnCircuit(resource.data) && isOwnCircuit(request.resource.data)) ||
+            // Ancião cuida da própria congregação, sem trocar o circuito dela
+            (isElder() && congregation_id == getCongId(getUserData()) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['circuitCode']))
+          ))
+        );
     }
 
     // Convites: quem tem o token consulta; só a própria congregação lista.
@@ -382,12 +439,15 @@ service cloud.firestore {
       allow list: if isAuthenticated() && (
         isAdmin() ||
         (isOwnCongregation(resource.data) &&
-          (isServant() || hasPermission('members', 'invite') || hasPermission('members', 'manage')))
+          (isServant() || hasPermission('members', 'invite') || hasPermission('members', 'manage'))) ||
+        // SC limpa os convites ao excluir uma congregação do circuito
+        isSameCircuit(resource.data.get('congregationId', null))
       );
       allow create: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(request.resource.data)));
       // Só na migração de ID de congregação (ADMIN)
       allow update: if isAdmin();
-      allow delete: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(resource.data)));
+      allow delete: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(resource.data)) ||
+        isSameCircuit(resource.data.get('congregationId', null)));
     }
 
     // 2. Coleção de Usuários
@@ -398,10 +458,13 @@ service cloud.firestore {
         request.auth.uid == userId || 
         isAdmin() || 
         (isCircuitOverseer() && getUserData().get('circuitId', null) != null && resource.data.get('circuitCode', null) == getUserData().get('circuitId', null)) ||
-        ((isServant() || isElder() || hasPermission('members', 'manage')) && isOwnCongregation(resource.data))
+        ((isServant() || isElder() || hasPermission('members', 'manage')) && isOwnCongregation(resource.data)) ||
+        // SC: também pelo circuito da congregação do membro
+        isSameCircuit(resource.data.get('congregationId', null))
       );
       allow create: if isAuthenticated() && createsNoAdmin(request.resource.data) &&
-        !claimsMasterEmail(request.resource.data) && (
+        !claimsMasterEmail(request.resource.data) &&
+        hasScopeForRole(request.resource.data) && inheritsCircuit(request.resource.data) && (
         isAdmin() ||
         // Próprio perfil (primeiro login ou convite): sempre como PUBLICADOR
         (
@@ -415,7 +478,9 @@ service cloud.firestore {
           canCreateCircuitMember(request.resource.data)
         ))
       );
+      // O master entra e sai de congregação pelo painel sem gravar circuitCode: o escopo não vale para o próprio perfil
       allow update: if isAuthenticated() && keepsAdminUntouched() &&
+        (keepsScope() || (request.auth.uid == userId && isMaster())) &&
         (!('email' in request.resource.data.diff(resource.data).affectedKeys()) || !claimsMasterEmail(request.resource.data)) && (
         isAdmin() ||
         (request.auth.uid == userId ? canUpdateSelf() : canUpdateOther())
@@ -541,8 +606,10 @@ service cloud.firestore {
     match /visits/{id} {
       // Autor (painel), quem trabalha no link da visita ou quem cuida dos territórios
       function canChangeVisit() {
+        let listId = resource.data.get('sharedListId', null);
         return resource.data.get('userId', null) == request.auth.uid ||
-               isValidLink(resource.data.get('sharedListId', null)) ||
+               // Cartão devolvido é só leitura, mesmo dentro do prazo do link
+               (isValidLink(listId) && getList(listId).get('status', '') != 'completed') ||
                caresFor(resource.data.get('congregationId', null));
       }
 
@@ -584,17 +651,25 @@ service cloud.firestore {
       allow get: if isAuthenticated() && (
         resource == null ||
         isAdmin() ||
-        isCircuitOverseer() ||
+        isSameCircuit(resource.data.get('congregationId', null)) ||
         (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')))
       );
-      allow list: if isAdmin() || isCircuitOverseer() || (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')));
+      allow list: if isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
+        (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')));
       allow create, update: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(request.resource.data);
       allow delete: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data);
     }
 
     match /shared_lists/{id} {
       allow get: if true; // Leitura pública via link
-      allow list: if isAdmin() || isServant() || isCircuitOverseer() || hasPermission('s13', 'view') || hasPermission('reports', 'view') || (isAuthenticated() && resource.data.get('assignedTo', null) == request.auth.uid);
+      // Servo e ancião (ou permissão de S-13/relatórios) só listam os da própria congregação;
+      // o SC, os das congregações do próprio circuito
+      allow list: if isAuthenticated() && (
+        resource.data.get('assignedTo', null) == request.auth.uid ||
+        isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
+        (isSameCongregation(resource.data) &&
+          (isServant() || hasPermission('s13', 'view') || hasPermission('reports', 'view')))
+      );
       allow create: if isAuthenticated() && (
         request.resource.data.get('title', '') == 'Registro Manual' ? (
           (isAdmin() || isServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data)
@@ -756,8 +831,12 @@ service cloud.firestore {
     }
 
     match /reports/{id} {
-      allow get, list: if isAdmin() || isServant() || hasPermission('reports', 'view');
-      allow write: if isAdmin() || isCircuitOverseer();
+      allow get, list: if isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
+        (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view')));
+      allow create: if isAdmin() || isSameCircuit(request.resource.data.get('congregationId', null));
+      allow update: if isAdmin() || (isSameCircuit(resource.data.get('congregationId', null)) &&
+        isSameCircuit(request.resource.data.get('congregationId', null)));
+      allow delete: if isAdmin() || isSameCircuit(resource.data.get('congregationId', null));
     }
 
     match /bug_reports/{reportId} {

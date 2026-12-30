@@ -23,7 +23,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules';
 import { logActivity } from './audit_logs';
-import { isMasterEmail, resolveRole } from '../rbac';
+import { linkToCardCongregation } from './membership';
 
 const LISTS_TABLE = 'shared_lists';
 const SNAPSHOTS_TABLE = 'shared_list_snapshots';
@@ -907,26 +907,13 @@ export async function processSharedListAction(id: string, action: string, payloa
 
             let reloadRequired = false;
 
-            // 0. Atualiza a congregação do usuário ANTES da transação para que as regras de segurança (isSameCongregation) não bloqueiem as próximas escritas
+            // 0. Vincula ANTES da transação para que as regras não bloqueiem as próximas escritas.
+            // Só quando o aceite é possível: aceite recusado não vincula.
             if (userCongregationId) {
-                const userRef = doc(db, 'users', userId);
-                const userDoc = await getDoc(userRef);
-                if (userDoc.exists()) {
-                    const userData = userDoc.data() as any;
-                    // Só publicador é vinculado automaticamente (firestore.rules); quem tem cargo aceita o cartão sem vínculo
-                    const isPublisher = resolveRole(userData?.role, isMasterEmail(auth.currentUser?.email)) === 'PUBLICADOR';
-                    if (userData && !userData.congregationId && isPublisher) {
-                        const congSnap = await getDoc(doc(db, 'congregations', userCongregationId));
-                        await updateDoc(userRef, {
-                            congregationId: userCongregationId,
-                            circuitCode: congSnap.data()?.circuitCode || null,
-                            joinProof: { sharedListId: id, at: serverTimestamp() }
-                        });
-                        reloadRequired = true;
-                        // O Firestore client lida com caching, mas um pequeno log ajuda a rastrear a ordem
-                        console.log('[processSharedListAction] User congregation updated PRE-transaction.');
-                    }
-                }
+                const card = (await getDoc(listRef)).data();
+                const open = card && card.status !== 'completed' && card.status !== 'archived' &&
+                    (!card.assignedTo || card.assignedTo === userId);
+                if (open) reloadRequired = await linkToCardCongregation(userId, id, userCongregationId);
             }
 
             let returnGraceExpiresAt: Date | null = null;
@@ -1256,27 +1243,48 @@ export async function getLatestTerritoryCycleVisits(territoryId: string): Promis
     if (!territoryId) return empty;
 
     try {
-        const [listsSnapRes, terrDocRes] = await Promise.all([
-            getDocs(query(collection(db, LISTS_TABLE), where('items', 'array-contains', territoryId))),
-            getDoc(doc(db, 'territories', territoryId)),
-        ]);
+        const terrDocRes = await getDoc(doc(db, 'territories', territoryId));
+        const terrCongregationId = terrDocRes.data()?.congregationId;
+        // Cartões só são listados por quem os gerencia (null = sem essa permissão)
+        const listsSnapRes = await getDocs(query(
+            collection(db, LISTS_TABLE),
+            ...(terrCongregationId ? [where('congregationId', '==', terrCongregationId)] : []),
+            where('items', 'array-contains', territoryId)
+        )).catch((error) => {
+            if (error?.code !== 'permission-denied' || !terrCongregationId) throw error;
+            return null;
+        });
 
         const listsMap = new Map<string, any>();
-        listsSnapRes.docs.forEach((d) => {
+        listsSnapRes?.docs.forEach((d) => {
             listsMap.set(d.id, { id: d.id, ...(d.data() as any) });
         });
 
-        const missingActiveIds: string[] = [];
+        const missingIds = new Set<string>();
         if (terrDocRes.exists()) {
             const { activeLinkIds } = coerceToArrays(terrDocRes.data());
             activeLinkIds.forEach((id) => {
-                if (id && !listsMap.has(id)) missingActiveIds.push(id);
+                if (id && !listsMap.has(id)) missingIds.add(id);
             });
         }
 
-        if (missingActiveIds.length > 0) {
+        // Quem ajuda outra congregação chega aos cartões pelas visitas do território,
+        // que todo vínculo lê, e abre cada um pelo ID
+        if (!listsSnapRes) {
+            const terrVisits = await getDocs(query(
+                collection(db, VISITS_TABLE),
+                where('congregationId', '==', terrCongregationId),
+                where('territoryId', '==', territoryId)
+            ));
+            terrVisits.docs.forEach((d) => {
+                const { sharedListId } = d.data();
+                if (sharedListId) missingIds.add(sharedListId);
+            });
+        }
+
+        if (missingIds.size > 0) {
             const extraSnaps = await Promise.all(
-                missingActiveIds.map((shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
+                Array.from(missingIds, (shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
             );
             extraSnaps.forEach((s) => {
                 if (s.exists()) {

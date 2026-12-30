@@ -21,10 +21,10 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
-      # Antes de qualquer publicação: sem o secret, o job para aqui
+      # Antes de qualquer publicação: sem a variável MASTER_EMAIL, o job para aqui
       - name: Generate Firestore Rules
         env:
-          NEXT_PUBLIC_MASTER_EMAIL: ${{ secrets.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
         run: node scripts/build-firestore-rules.mjs
 
       - name: Apply Firebase Hosting Target
@@ -53,12 +53,12 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID_PROD }}
           NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_PROD }}
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
-          NEXT_PUBLIC_MASTER_EMAIL: ${{ secrets.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Deploy Firestore Rules (Production)
         env:
-          NEXT_PUBLIC_MASTER_EMAIL: ${{ secrets.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
           SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPO_BRANCO }}
         run: |
           echo "$SA_JSON" > "$RUNNER_TEMP/sa-prod.json"

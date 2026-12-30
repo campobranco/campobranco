@@ -33,6 +33,7 @@ jobs:
       - name: Build Next.js (Export)
         run: |
           rm -f .env.production
+          test -n "$NEXT_PUBLIC_MASTER_EMAIL" || { echo "::error::Variável MASTER_EMAIL vazia: o APK sairia sem ADMIN."; exit 1; }
           npm run build
         env:
           NEXT_PUBLIC_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD }}
@@ -46,7 +47,7 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID_PROD }}
           NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_PROD }}
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
-          NEXT_PUBLIC_MASTER_EMAIL: ${{ secrets.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
 
       - name: Sync Capacitor for Production
         run: npx cap sync android

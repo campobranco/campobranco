@@ -1,7 +1,7 @@
 import { collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './audit_logs';
-import { isMasterEmail } from '../rbac';
+import { isMasterEmail, resolveRole } from '../rbac';
 
 /**
  * Busca todas as congregações
@@ -22,16 +22,51 @@ export async function getCongregations(circuitCode?: string | null) {
     }
 }
 
+// Quem perde o privilégio volta a publicador comum: nada do privilégio antigo fica no documento
+const PUBLISHER_PRIVILEGE = { role: 'PUBLICADOR', roles: ['PUBLICADOR'], permissions: {} };
+
+// 'ADMIN' gravado em outra conta vale publicador, mas as regras não deixam o app apagar o valor
+const publisherPrivilege = (role?: string) => role === 'ADMIN' ? { permissions: {} } : PUBLISHER_PRIVILEGE;
+
+// SC e o master não herdam o circuito da congregação: o do SC é o `circuitId`
+const isOutsideCongregationScope = (user: { role?: string; email?: string }) =>
+    user.role === 'SC' || isMasterEmail(user.email);
+
+/** Privilégio só vale com escopo: SC precisa de circuito; ancião e servo, de congregação. */
+export function resolveRoleForScope(role?: string | null, congregationId?: string | null, circuitId?: string | null): string {
+    if (role === 'SC') return circuitId ? 'SC' : 'PUBLICADOR';
+    if ((role === 'ANCIAO' || role === 'SERVO') && !congregationId) return 'PUBLICADOR';
+    return role || 'PUBLICADOR';
+}
+
+/** Circuito que o membro herda da congregação */
+async function getCongregationCircuit(congregationId?: string | null): Promise<string | null> {
+    if (!congregationId) return null;
+    const snap = await getDoc(doc(db, 'congregations', congregationId));
+    return snap.data()?.circuitCode || null;
+}
+
+/** Campos de quem fica sem o circuito. Só quem era SC perde o privilégio. */
+async function circuitRemovalFields(user: { role?: string; congregationId?: string | null }, now: string) {
+    if (user.role !== 'SC') return { circuitId: null, updatedAt: now };
+    return {
+        ...PUBLISHER_PRIVILEGE,
+        circuitId: null,
+        circuitCode: await getCongregationCircuit(user.congregationId),
+        updatedAt: now
+    };
+}
+
 /**
  * Copia o circuito da congregação para `users.circuitCode`, campo usado pela consulta e pela
  * regra do Superintendente de Circuito. Grava apenas quem está divergente.
- * SC e ADMIN ficam de fora: o circuito do SC é o `circuitId`.
+ * SC e o master ficam de fora: o circuito do SC é o `circuitId`.
  */
 export async function syncMembersCircuitCode(congregationId: string, circuitCode: string | null) {
     const snap = await getDocs(query(collection(db, 'users'), where('congregationId', '==', congregationId)));
     const outdated = snap.docs.filter(d => {
         const data = d.data() as any;
-        return !['SC', 'ADMIN'].includes(data.role) && (data.circuitCode ?? null) !== circuitCode;
+        return !isOutsideCongregationScope(data) && (data.circuitCode ?? null) !== circuitCode;
     });
 
     // Um por um: cada gravação consome leituras próprias nas regras, e um lote grande estouraria o limite
@@ -47,7 +82,11 @@ export const VALID_CONGREGATION_CATEGORIES = ['TRADITIONAL', 'SIGN_LANGUAGE', 'F
 
 export async function saveCongregation(data: any) {
     try {
-        const { id, name, city, category, termType, customId, code, circuitCode, startDate } = data;
+        const { id, name, city, category, termType, customId, code, circuitCode, startDate, syncMembers = true } = data;
+
+        if (!circuitCode) {
+            throw new Error('Toda congregação precisa de um circuito.');
+        }
 
         // Validação estrita de schema (enum de categorias válidas)
         if (category && !VALID_CONGREGATION_CATEGORIES.includes(category as any)) {
@@ -66,12 +105,13 @@ export async function saveCongregation(data: any) {
             category,
             termType,
             code: code || null,
-            circuitCode: circuitCode || null,
+            circuitCode,
             startDate: startDate || null,
             updatedAt: new Date().toISOString()
         }, { merge: true });
 
-        await syncMembersCircuitCode(finalId, circuitCode || null);
+        // Só o ADMIN troca o circuito (e pode listar os membros sem filtro); para o SC nada muda
+        if (syncMembers) await syncMembersCircuitCode(finalId, circuitCode);
 
         return { success: true, id: finalId };
     } catch (error: any) {
@@ -80,28 +120,39 @@ export async function saveCongregation(data: any) {
     }
 }
 
+type DeleteCongregationResult =
+    | { success: true }
+    | { success: false; error: string; code?: 'HAS_RELATIONS' };
+
 /**
- * Deleta uma congregação
+ * Deleta uma congregação. Os membros são desvinculados, nunca excluídos.
  */
-export async function deleteCongregation(id: string, force: boolean = false) {
+export async function deleteCongregation(id: string, force: boolean = false): Promise<DeleteCongregationResult> {
     try {
+        const members = await getDocs(query(collection(db, 'users'), where('congregationId', '==', id)));
+        // SC e o master só estão de passagem: o escopo deles não é a congregação
+        const dataCollections = ['territories', 'cities', 'shared_lists', 'addresses', 'visits', 'witnessing_points'];
+
         if (!force) {
             // Check for relations before deleting
-            const collectionsToCheck = ['users', 'territories', 'cities', 'shared_lists'];
-            for (const col of collectionsToCheck) {
-                const q = query(collection(db, col), where('congregationId', '==', id));
-                const snap = await getDocs(q);
-                if (!snap.empty) {
-                    return { success: false, error: `Não é possível excluir. Existem registros (${snap.size}) em '${col}' vinculados a esta congregação.`, code: 'HAS_RELATIONS' };
-                }
+            const relations = (col: string, size: number): DeleteCongregationResult => ({
+                success: false,
+                error: `Não é possível excluir. Existem registros (${size}) em '${col}' vinculados a esta congregação.`,
+                code: 'HAS_RELATIONS'
+            });
+            const linked = members.docs.filter(d => !isOutsideCongregationScope(d.data()));
+            if (linked.length > 0) return relations('users', linked.length);
+
+            for (const col of dataCollections) {
+                const snap = await getDocs(query(collection(db, col), where('congregationId', '==', id)));
+                if (!snap.empty) return relations(col, snap.size);
             }
         }
 
         // Se for force, poderíamos apagar tudo, mas no client-side é muito pesado.
         // O ideal é alertar o usuário para migrar os dados ou que a deleção forçada precisará limpar essas coleções manualmente.
         if (force) {
-            const collectionsToClean = ['users', 'territories', 'cities', 'shared_lists', 'addresses', 'visits', 'witnessing_points'];
-            for (const col of collectionsToClean) {
+            for (const col of dataCollections) {
                 const q = query(collection(db, col), where('congregationId', '==', id));
                 const snap = await getDocs(q);
                 if (!snap.empty) {
@@ -110,6 +161,14 @@ export async function deleteCongregation(id: string, force: boolean = false) {
                     await batch.commit();
                 }
             }
+        }
+
+        // Um por um, pelo limite de leituras das regras
+        for (const d of members.docs) {
+            const updatedAt = new Date().toISOString();
+            await updateDoc(d.ref, isOutsideCongregationScope(d.data())
+                ? { congregationId: null, updatedAt }
+                : { ...publisherPrivilege(d.data().role), congregationId: null, circuitCode: null, updatedAt });
         }
 
         const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', id)));
@@ -157,6 +216,9 @@ export async function migrateCongregation(oldId: string, newId: string) {
             });
         }
 
+        // O membro herda o circuito do destino, que pode já existir em outro circuito
+        const newCircuitCode = await getCongregationCircuit(newId);
+
         // 3. Update related collections
         const collections = ['cities', 'users', 'territories', 'addresses', 'witnessing_points', 'shared_lists', 'visits', 'invites'];
         for (const collName of collections) {
@@ -167,7 +229,10 @@ export async function migrateCongregation(oldId: string, newId: string) {
                 let batch = writeBatch(db);
                 let count = 0;
                 for (const d of snapshot.docs) {
-                    batch.update(d.ref, { congregationId: newId });
+                    const inherits = collName === 'users' && !isOutsideCongregationScope(d.data());
+                    batch.update(d.ref, inherits
+                        ? { congregationId: newId, circuitCode: newCircuitCode }
+                        : { congregationId: newId });
                     count++;
                     if (count === 400) {
                         await batch.commit();
@@ -180,10 +245,6 @@ export async function migrateCongregation(oldId: string, newId: string) {
                 }
             }
         }
-
-        // A congregação de destino pode já existir em outro circuito
-        const finalCongSnap = await getDoc(newCongRef);
-        await syncMembersCircuitCode(newId, finalCongSnap.data()?.circuitCode || null);
 
         // 4. Delete old congregation
         await deleteDoc(oldCongRef);
@@ -209,10 +270,6 @@ export async function migrateCongregation(oldId: string, newId: string) {
     }
 }
 
-export function resolveRoleAfterCircuitRemoval(congregationId?: string | null): 'ANCIAO' | 'PUBLICADOR' {
-    return congregationId ? 'ANCIAO' : 'PUBLICADOR';
-}
-
 /**
  * Atualiza um usuário (somente campos permitidos como name, role, congregationId)
  */
@@ -227,19 +284,31 @@ export async function updateUser(userId: string, data: any) {
         const now = new Date().toISOString();
 
         const oldRole = oldData?.role;
-        const nextRole = data.role ?? oldRole;
-        const involvesCircuit = data.circuitId !== undefined || oldRole === 'SC' || nextRole === 'SC';
+        const requestedRole: string = data.role ?? oldRole ?? 'PUBLICADOR';
+        const nextCongregationId = data.congregationId !== undefined ? data.congregationId : oldData?.congregationId;
+        const requestedCircuitId = data.circuitId !== undefined ? data.circuitId : oldData?.circuitId;
+        const nextRole = resolveRoleForScope(requestedRole, nextCongregationId, requestedCircuitId);
+        const involvesCircuit = data.circuitId !== undefined || oldRole === 'SC' || requestedRole === 'SC';
+
+        const lostScope = nextRole !== requestedRole || Boolean(oldData?.congregationId && !nextCongregationId);
+        const changesToSave = {
+            ...data,
+            ...(nextRole !== requestedRole ? { role: nextRole } : {}),
+            ...(oldData?.roles && nextRole !== oldRole ? { roles: [nextRole] } : {}),
+            ...(lostScope && resolveRole(nextRole, false) === 'PUBLICADOR' ? publisherPrivilege(nextRole) : {}),
+            ...(oldRole === 'SC' && nextRole !== 'SC' && nextCongregationId
+                ? { circuitCode: await getCongregationCircuit(nextCongregationId) }
+                : {})
+        };
 
         if (!involvesCircuit) {
             await setDoc(userRef, {
-                ...data,
+                ...changesToSave,
                 updatedAt: now
             }, { merge: true });
         } else {
             const batch = writeBatch(db);
-            const nextCircuitId = nextRole === 'SC'
-                ? (data.circuitId !== undefined ? (data.circuitId || null) : (oldData?.circuitId || null))
-                : null;
+            const nextCircuitId = nextRole === 'SC' ? requestedCircuitId : null;
 
             // Limpa circuitos anteriores onde este usuário era superintendente
             const prevCircuitsSnap = await getDocs(query(collection(db, 'circuits'), where('overseerId', '==', userId)));
@@ -265,12 +334,8 @@ export async function updateUser(userId: string, data: any) {
                 if (prevOverseerId && prevOverseerId !== userId) {
                     const prevUserRef = doc(db, 'users', prevOverseerId);
                     const prevUserSnap = await getDoc(prevUserRef);
-                    if (prevUserSnap.exists() && prevUserSnap.data()?.role !== 'ADMIN') {
-                        batch.set(prevUserRef, {
-                            role: resolveRoleAfterCircuitRemoval(prevUserSnap.data()?.congregationId),
-                            circuitId: null,
-                            updatedAt: now
-                        }, { merge: true });
+                    if (prevUserSnap.exists() && !isMasterEmail(prevUserSnap.data()?.email)) {
+                        batch.set(prevUserRef, await circuitRemovalFields(prevUserSnap.data(), now), { merge: true });
                     }
                 }
 
@@ -283,7 +348,7 @@ export async function updateUser(userId: string, data: any) {
             }
 
             batch.set(userRef, {
-                ...data,
+                ...changesToSave,
                 circuitId: nextCircuitId,
                 updatedAt: now
             }, { merge: true });
@@ -293,8 +358,8 @@ export async function updateUser(userId: string, data: any) {
 
         // Identifica alterações de privilégios/cargos e permissões
         const changes: string[] = [];
-        if (data.role && oldData?.role !== data.role) {
-            changes.push(`Cargo: "${oldData?.role || 'Sem Cargo'}" -> "${data.role}"`);
+        if (oldRole !== nextRole) {
+            changes.push(`Privilégio: "${oldRole || 'Nenhum'}" -> "${nextRole}"`);
         }
         if (data.congregationId !== undefined && oldData?.congregationId !== data.congregationId) {
             changes.push(`Congregação: "${oldData?.congregationId || 'Sem Congregação'}" -> "${data.congregationId || 'Sem Congregação'}"`);
@@ -317,7 +382,7 @@ export async function updateUser(userId: string, data: any) {
             details: `Alterações: [${changes.join(' | ') || 'Atualização de perfil'}] | TargetUID: ${userId}`
         });
 
-        return { success: true };
+        return { success: true, role: nextRole };
     } catch (error: any) {
         console.error("Error updating user:", error);
         return { success: false, error: error.message };
@@ -327,13 +392,18 @@ export async function updateUser(userId: string, data: any) {
 /**
  * Exclui um usuário e seus rastros de dados das coleções
  */
-export async function deleteUser(userId: string) {
+export async function deleteUser(userId: string, scopeCongregationId?: string | null) {
     try {
         if (!userId) throw new Error("ID do usuário inválido");
 
         // 1. Em listas compartilhadas ATIVAS atribuídas ao usuário, libera apenas assignedTo
         // para outro publicador poder assumir. Visitas e listas concluídas/arquivadas permanecem intactas.
-        const listsQuery = query(collection(db, 'shared_lists'), where('assignedTo', '==', userId));
+        // Quem não é ADMIN só lista (e libera) cartões da própria congregação
+        const listsQuery = query(
+            collection(db, 'shared_lists'),
+            where('assignedTo', '==', userId),
+            ...(scopeCongregationId ? [where('congregationId', '==', scopeCongregationId)] : [])
+        );
         const listsSnap = await getDocs(listsQuery);
         const releasePromises = listsSnap.docs
             .filter(d => {
@@ -508,12 +578,8 @@ export async function saveCircuit(data: { id?: string; code: string; region?: st
         if (previousOverseerId && previousOverseerId !== nextOverseerId) {
             const prevRef = doc(db, 'users', previousOverseerId);
             const prevSnap = await getDoc(prevRef);
-            if (prevSnap.exists() && prevSnap.data()?.role !== 'ADMIN') {
-                batch.set(prevRef, {
-                    role: resolveRoleAfterCircuitRemoval(prevSnap.data()?.congregationId),
-                    circuitId: null,
-                    updatedAt: now
-                }, { merge: true });
+            if (prevSnap.exists() && !isMasterEmail(prevSnap.data()?.email)) {
+                batch.set(prevRef, await circuitRemovalFields(prevSnap.data(), now), { merge: true });
             }
         }
 
@@ -557,7 +623,7 @@ export async function saveCircuit(data: { id?: string; code: string; region?: st
 }
 
 /**
- * Exclui um circuito e desvincula seu(s) Superintendente(s)
+ * Exclui um circuito sem congregações e remove o privilégio do(s) Superintendente(s)
  */
 export async function deleteCircuit(id: string) {
     try {
@@ -565,6 +631,12 @@ export async function deleteCircuit(id: string) {
         const snap = await getDoc(circuitRef);
         const circuitCode = snap.exists() ? (snap.data()?.code || id) : id;
         const overseerId: string | null = snap.exists() ? (snap.data()?.overseerId || null) : null;
+
+        // Toda congregação tem circuito: não se exclui um circuito em uso
+        const congsSnap = await getDocs(query(collection(db, 'congregations'), where('circuitCode', '==', circuitCode)));
+        if (!congsSnap.empty) {
+            return { success: false, error: `Não é possível excluir: há ${congsSnap.size} congregação(ões) neste circuito. Mude o circuito delas antes.` };
+        }
 
         const batch = writeBatch(db);
         const now = new Date().toISOString();
@@ -577,12 +649,8 @@ export async function deleteCircuit(id: string) {
         for (const uid of Array.from(uidsToUnlink)) {
             const uRef = doc(db, 'users', uid);
             const uSnap = await getDoc(uRef);
-            if (uSnap.exists() && uSnap.data()?.role !== 'ADMIN') {
-                batch.set(uRef, {
-                    role: resolveRoleAfterCircuitRemoval(uSnap.data()?.congregationId),
-                    circuitId: null,
-                    updatedAt: now
-                }, { merge: true });
+            if (uSnap.exists() && !isMasterEmail(uSnap.data()?.email)) {
+                batch.set(uRef, await circuitRemovalFields(uSnap.data()!, now), { merge: true });
             }
         }
 

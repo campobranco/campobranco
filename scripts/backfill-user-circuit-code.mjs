@@ -6,13 +6,14 @@
  *   node scripts/backfill-user-circuit-code.mjs --project=<id-do-projeto> --apply
  *
  * Credenciais: GOOGLE_APPLICATION_CREDENTIALS (ou FIRESTORE_EMULATOR_HOST para o emulador).
- * Não altera SC, ADMIN nem usuários sem congregação. A saída mostra apenas IDs.
+ * Não altera SC, o e-mail master (NEXT_PUBLIC_MASTER_EMAIL, no ambiente) nem usuários sem congregação. A saída mostra apenas IDs.
  */
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const projectId = process.argv.find(a => a.startsWith('--project='))?.split('=')[1];
 const apply = process.argv.includes('--apply');
+const masterEmail = process.env.NEXT_PUBLIC_MASTER_EMAIL?.trim().toLowerCase();
 
 if (!projectId) {
     console.error('Informe o projeto: --project=<id-do-projeto>');
@@ -31,7 +32,9 @@ const changes = [];
 const orphans = [];
 for (const d of usersSnap.docs) {
     const u = d.data();
-    if (!u.congregationId || ['SC', 'ADMIN'].includes(u.role)) continue;
+    // 'ADMIN' gravado vale publicador; só o master fica fora
+    const isMaster = !!masterEmail && u.email?.trim().toLowerCase() === masterEmail;
+    if (!u.congregationId || u.role === 'SC' || isMaster) continue;
     const cong = congs.get(u.congregationId);
     if (!cong) {
         orphans.push(d.id);

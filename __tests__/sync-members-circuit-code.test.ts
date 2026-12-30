@@ -23,20 +23,24 @@ const member = (ref: string, data: object) => ({ ref, data: () => data });
 describe('syncMembersCircuitCode', () => {
     beforeEach(() => jest.clearAllMocks());
 
-    it('grava só os membros divergentes e ignora SC e admin', async () => {
+    it('grava só os membros divergentes e ignora SC e o master', async () => {
+        process.env.NEXT_PUBLIC_MASTER_EMAIL = 'master@example.com';
         mockGetDocs.mockResolvedValue({
             docs: [
                 member('semCampo', { role: 'PUBLICADOR' }),
                 member('antigo', { role: 'ANCIAO', circuitCode: 'C1' }),
                 member('emDia', { role: 'SERVO', circuitCode: 'C2' }),
                 member('sc', { role: 'SC' }),
-                member('admin', { role: 'ADMIN' }),
+                member('master', { role: 'PUBLICADOR', email: 'master@example.com' }),
+                // 'ADMIN' gravado em outra conta vale publicador
+                member('adminAntigo', { role: 'ADMIN', email: 'outra@example.com' }),
             ],
         });
 
         await syncMembersCircuitCode('congA', 'C2');
 
-        expect(mockUpdateDoc.mock.calls.map(c => c[0])).toEqual(['semCampo', 'antigo']);
+        expect(mockUpdateDoc.mock.calls.map(c => c[0])).toEqual(['semCampo', 'antigo', 'adminAntigo']);
+        delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
         expect(mockUpdateDoc.mock.calls[0][1]).toMatchObject({ circuitCode: 'C2' });
     });
 
