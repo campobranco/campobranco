@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { db } from '@/lib/firebase';
-import { collection, query, where, orderBy, limit, getDocs, doc, getDoc, documentId } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, doc, getDoc, documentId } from 'firebase/firestore';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import {

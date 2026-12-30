@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
-
 import { useAuth } from '@/app/context/AuthContext';
 import { SettingsSkeleton } from '@/app/components/Skeleton';
 import { useRouter } from 'next/navigation';
@@ -41,7 +39,6 @@ import {
     Building2,
     Save,
     Loader2,
-    BarChart3,
     Map as MapIcon,
     FileText,
     ChevronDown,
@@ -49,7 +46,6 @@ import {
     X,
     Database,
     Eye,
-    Bell,
     Minus,
     Plus,
     Type,
@@ -73,7 +69,6 @@ import {
     Share2,
 } from 'lucide-react';
 import Link from 'next/link';
-// import NotificationToggle from '@/app/components/NotificationToggle'; // Removed
 import { useTheme, ThemeMode } from '@/app/context/ThemeContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { LOCALE_LABELS, Locale } from '@/lib/i18n';
@@ -94,13 +89,11 @@ export default function SettingsPage() {
         isAdmin, 
         isAdminRoleGlobal, 
         isCircuitOverseer,
-        isElder, 
-        isServant, 
-        congregationId, 
-        loading, 
-        profileName, 
-        role, 
-        notificationsEnabled, 
+        isElder,
+        congregationId,
+        loading,
+        profileName,
+        role,
         logout: authLogout, 
         canManageMembers, 
         canInviteMembers
@@ -132,7 +125,6 @@ export default function SettingsPage() {
 
     const [showEditModal, setShowEditModal] = useState(false);
     const [editName, setEditName] = useState('');
-    const [editEmail, setEditEmail] = useState('');
     const [saving, setSaving] = useState(false);
 
     // Member Management State
@@ -141,7 +133,6 @@ export default function SettingsPage() {
     const [membersError, setMembersError] = useState(false);
     const [membersReload, setMembersReload] = useState(0);
     const [inviteLink, setInviteLink] = useState('');
-    const [inviteToken, setInviteToken] = useState('');
     const [generatingToken, setGeneratingToken] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showDangerZone, setShowDangerZone] = useState(false);
@@ -610,7 +601,6 @@ const [uploading, setUploading] = useState(false);
                             }
 
                             if (token) {
-                                setInviteToken(token);
                                 const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                                 setInviteLink(`${baseUrl}/invite?token=${token}`);
                             } else if (canInviteMembers) {
@@ -679,7 +669,6 @@ const [uploading, setUploading] = useState(false);
                     batch.set(doc(db, 'invites', newToken), { congregationId, createdAt: serverTimestamp() });
                     await batch.commit();
 
-                    setInviteToken(newToken);
                     const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                     setInviteLink(`${baseUrl}/invite?token=${newToken}`);
                     toast.success(t('settings.messages.newLinkSuccess'));

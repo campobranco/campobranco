@@ -10,17 +10,12 @@ import {
     Share2,
     Download,
     FileSpreadsheet,
-    UserMinus,
-    History as HistoryIcon,
-    Trash2,
     Compass,
     Route
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/app/context/I18nContext';
 import { toast } from 'sonner';
-import { Capacitor } from '@capacitor/core';
-import { getAppBaseUrl } from '@/lib/config';
 import CSVImportModal from './CSVImportModal';
 import DropDownItem from './DropDownItem';
 import ActionSheetModal from './ActionSheetModal';
@@ -38,8 +33,6 @@ interface AddressActionsMenuProps {
     onImportSuccess: () => void;
     onCreateClick: () => void;
     canCreateMaps?: boolean;
-    canEditMaps?: boolean;
-    canDeleteMaps?: boolean;
     canGenerateLinks?: boolean;
     canExportData?: boolean;
     onReferencePointsClick?: () => void;
@@ -54,8 +47,6 @@ export default function AddressActionsMenu({
     onImportSuccess,
     onCreateClick,
     canCreateMaps = false,
-    canEditMaps = false,
-    canDeleteMaps = false,
     canGenerateLinks = false,
     canExportData = false,
     onReferencePointsClick,
@@ -84,39 +75,6 @@ export default function AddressActionsMenu({
     const handleOpenShareSetup = () => {
         const currentPath = window.location.pathname + window.location.search;
         router.push(`/share-setup?ids=${territoryId}&returnUrl=${encodeURIComponent(currentPath)}`);
-    };
-
-    const handleCopyLink = async () => {
-        try {
-            const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
-            const shareUrl = `${baseUrl}/s/${territoryId}`;
-            await navigator.clipboard.writeText(shareUrl);
-            toast.success("Link copiado para a área de transferência!");
-            setIsShareMenuOpen(false);
-        } catch (err) {
-            toast.error("Erro ao copiar link.");
-        }
-    };
-
-    const handleNativeShare = async () => {
-        try {
-            const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
-            const shareUrl = `${baseUrl}/s/${territoryId}`;
-            const shareData = {
-                title: 'Território Campo Branco',
-                text: 'Confira os mapas deste território:',
-                url: shareUrl,
-            };
-
-            if (navigator.share) {
-                await navigator.share(shareData);
-            } else {
-                handleCopyLink();
-            }
-        } catch (err) {
-            console.error('Erro ao compartilhar:', err);
-        }
-        setIsShareMenuOpen(false);
     };
 
     const handleOpenRoute = (url: string) => {

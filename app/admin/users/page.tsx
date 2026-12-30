@@ -24,7 +24,6 @@ import {
 import { useRouter } from 'next/navigation';
 import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
 import {
-    Shield,
     User,
     Loader2,
     Search,
@@ -32,14 +31,12 @@ import {
     Mail,
     MoreVertical,
     ChevronLeft,
-    Plus,
     Trash2,
     X,
     Pencil,
     Users,
     CheckCircle2,
     Globe,
-    ExternalLink,
     UserPlus2,
     AlertCircle
 } from 'lucide-react';

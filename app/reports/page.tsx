@@ -15,17 +15,14 @@ import {
     Clock,
     AlertTriangle,
     CheckCircle2,
-    Calendar,
     Map as MapIcon,
     MapPin,
     ArrowRight,
     ChevronLeft,
     ChevronRight,
-    Building2,
     AlertCircle,
     Lightbulb,
     X,
-    Plus,
     Loader2
 } from "lucide-react";
 import { getServiceYear, getServiceYearLabel, getServiceYearRange } from "@/lib/serviceYearUtils";

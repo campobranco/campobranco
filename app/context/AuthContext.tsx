@@ -39,7 +39,6 @@ interface AuthContextType {
     canGenerateLinks: boolean;
     // Lista de mapas: quem tem permissão de mapas ou de gerar link
     canOpenMaps: boolean;
-    permissions: UserPermissions | null;
     // Helper centralizado: 'domain.action' e.g. 'maps.view', 's13.create'
     can: (perm: string) => boolean;
     // Flags computadas (retrocompatibilidade)
@@ -48,7 +47,6 @@ interface AuthContextType {
     canCreateMaps: boolean;
     canEditMaps: boolean;
     canDeleteMaps: boolean;
-    canManageWitnessing: boolean;
     canCreateWitnessing: boolean;
     canEditWitnessing: boolean;
     canDeleteWitnessing: boolean;
@@ -57,7 +55,6 @@ interface AuthContextType {
     canEditS13: boolean;
     canDeleteS13: boolean;
     canManageS12: boolean;
-    canManageReferencePoints: boolean;
     // null = ainda não comprovado; false = modal de aceite; true = aceite comprovado no perfil
     termsAccepted: boolean | null;
 }
@@ -129,14 +126,12 @@ const AuthContext = createContext<AuthContextType>({
     canInviteMembers: false,
     canGenerateLinks: false,
     canOpenMaps: false,
-    permissions: null,
     can: () => false,
     canViewReports: false,
     canManageMaps: false,
     canCreateMaps: false,
     canEditMaps: false,
     canDeleteMaps: false,
-    canManageWitnessing: false,
     canCreateWitnessing: false,
     canEditWitnessing: false,
     canDeleteWitnessing: false,
@@ -145,7 +140,6 @@ const AuthContext = createContext<AuthContextType>({
     canEditS13: false,
     canDeleteS13: false,
     canManageS12: false,
-    canManageReferencePoints: false,
     termsAccepted: null,
 });
 
@@ -380,7 +374,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const canCreateMaps        = can('maps.create');
     const canEditMaps          = can('maps.edit');
     const canDeleteMaps        = can('maps.delete');
-    const canManageWitnessing  = can('witnessing.view') || can('witnessing.create') || can('witnessing.edit') || can('witnessing.delete');
     const canCreateWitnessing  = can('witnessing.create');
     const canEditWitnessing    = can('witnessing.edit');
     const canDeleteWitnessing  = can('witnessing.delete');
@@ -389,7 +382,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const canEditS13           = can('s13.edit');
     const canDeleteS13         = can('s13.delete');
     const canManageS12         = can('s12.manage');
-    const canManageReferencePoints = canCreateMaps || canEditMaps || canDeleteMaps || canCreateWitnessing || canEditWitnessing || canDeleteWitnessing;
     const canGenerateLinks     = can('links.create');
     const canOpenMaps          = canManageMaps || canGenerateLinks;
 
@@ -474,14 +466,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             canInviteMembers,
             canGenerateLinks,
             canOpenMaps,
-            permissions,
             can,
             canViewReports,
             canManageMaps,
             canCreateMaps,
             canEditMaps,
             canDeleteMaps,
-            canManageWitnessing,
             canCreateWitnessing,
             canEditWitnessing,
             canDeleteWitnessing,
@@ -490,7 +480,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             canEditS13,
             canDeleteS13,
             canManageS12,
-            canManageReferencePoints,
             termsAccepted,
         }}>
             {children}

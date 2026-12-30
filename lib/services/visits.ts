@@ -11,8 +11,7 @@ import {
     updateDoc, 
     deleteDoc, 
     query, 
-    where, 
-    orderBy,
+    where,
     serverTimestamp,
     writeBatch
 } from 'firebase/firestore';
@@ -186,24 +185,6 @@ export async function reportVisit(shareId: string, visitData: any) {
         return { success: true, id: docId };
     } catch (error: any) {
         console.error('Error reporting visit:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-export async function getVisits(shareId: string) {
-    try {
-        const q = query(
-            collection(db, TABLE),
-            where('sharedListId', '==', shareId),
-            orderBy('createdAt', 'desc')
-        );
-        const snapshot = await getDocs(q);
-        return { 
-            success: true, 
-            visits: snapshot.docs.map(d => ({ id: d.id, ...d.data() })) 
-        };
-    } catch (error: any) {
-        console.error('Error fetching visits:', error);
         return { success: false, error: error.message };
     }
 }

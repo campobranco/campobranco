@@ -39,8 +39,6 @@ import BottomNav from "@/app/components/BottomNav";
 import { ListPageSkeleton, Skeleton } from "@/app/components/Skeleton";
 import {
     ArrowLeft,
-    Loader2,
-    History,
     Map as MapIcon,
     User,
     Calendar,
@@ -75,7 +73,7 @@ function CardsContent() {
     const router = useRouter();
     const scope = (searchParams.get('scope') as 'mine' | 'managed') || 'mine';
 
-    const { user, role, isElder, isServant, congregationId, profileName, isAdminRoleGlobal, loading: authLoading } = useAuth();
+    const { user, role, isElder, isServant, congregationId, isAdminRoleGlobal, loading: authLoading } = useAuth();
     const [lists, setLists] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);

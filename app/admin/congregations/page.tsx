@@ -5,17 +5,13 @@ import {
     Plus,
     Search,
     Building2,
-    Loader2,
     Trash2,
-    ArrowRight,
-    MapPin,
     Users,
     MoreVertical,
     Pencil,
     X,
     Database,
     ChevronLeft,
-    AlertCircle,
     LogIn,
     LogOut
 } from 'lucide-react';
@@ -78,7 +74,6 @@ export default function CongregationsPage() {
         onConfirm: () => void;
         variant: 'danger' | 'info';
     } | null>(null);
-    const [isDeleting, setIsDeleting] = useState(false);
     const router = useRouter();
     const [congregations, setCongregations] = useState<Congregation[]>([]);
     const [circuits, setCircuits] = useState<CircuitOption[]>([]);

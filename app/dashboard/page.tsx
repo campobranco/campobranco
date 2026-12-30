@@ -14,16 +14,12 @@ import {
     collection,
     query,
     where,
-    or,
     and,
     limit,
     getCountFromServer,
     getAggregateFromServer,
     sum,
     serverTimestamp,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    deleteDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
     updateDoc
@@ -35,13 +31,9 @@ import { sharePath } from "@/lib/utils/shareLink";
 import { useAppIcon } from "@/app/context/AppIconContext";
 import {
     User,
-    Shield,
-    AlertCircle,
     Copy,
     Trash2,
-    Loader2,
     Calendar,
-    Share2,
     Clock,
     ExternalLink,
     MoreVertical,

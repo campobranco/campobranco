@@ -7,7 +7,7 @@ import { db } from '@/lib/firebase';
 // eslint-disable-next-line no-restricted-imports
 import { addDoc, collection, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { deleteSharedListMutation as deleteSharedList } from '@/lib/contracts/mutations/territoryMutations';
-import { ChevronLeft, ChevronRight, Plus, Save, X, Edit2, Trash2, Calendar, User, FileText, Download, Printer, Building2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Save, X, Edit2, Trash2, User, FileText, Download, Printer, Building2 } from "lucide-react";
 import ConfirmationModal from '@/app/components/ConfirmationModal';
 import { RegistryTableSkeleton } from '@/app/components/Skeleton';
 import Link from 'next/link';
@@ -51,7 +51,7 @@ const NO_CITY_KEY = '__NO_CITY__';
 
 export default function RegistryPage() {
     const { t } = useTranslation();
-    const { user, congregationId, isElder, isServant, isAdminRoleGlobal, loading, canViewReports, canViewS13, canCreateS13, canEditS13, canDeleteS13 } = useAuth();
+    const { user, congregationId, loading, canViewS13, canCreateS13, canEditS13, canDeleteS13 } = useAuth();
     const router = useRouter();
 
     const [currentServiceYear, setCurrentServiceYear] = useState<number>(getServiceYear());

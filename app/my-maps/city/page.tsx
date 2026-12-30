@@ -7,15 +7,12 @@ import RoleBasedSwitcher from '@/app/components/RoleBasedSwitcher';
 import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
 import {
     Plus,
-    Link as LinkIcon,
     Map as MapIcon,
     Search,
     MapPin,
     ArrowRight,
     Loader2,
     Trash2,
-    LogOut,
-    Link2,
     X,
     List,
     MoreVertical,
@@ -44,24 +41,12 @@ import {
     onSnapshot,
     orderBy,
     doc,
-    getDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    setDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    addDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    updateDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    deleteDoc
+    getDoc
 } from 'firebase/firestore';
 import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getServiceYear, getServiceYearLabel, getServiceYearRange } from '@/lib/serviceYearUtils';
+import { getServiceYear, getServiceYearRange } from '@/lib/serviceYearUtils';
 import CSVActionButtons from '@/app/components/CSVActionButtons';
 import DropDownItem from '@/app/components/DropDownItem';
 import ActionSheetModal from '@/app/components/ActionSheetModal';
@@ -82,7 +67,7 @@ function CityListContent() {
     const searchParams = useSearchParams();
     const congregationId = searchParams.get('congregationId');
     const currentView = searchParams.get('view') || 'grid';
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, logout, canOpenMaps, canCreateMaps, canEditMaps, canDeleteMaps } = useAuth();
+    const { user, loading: authLoading, canOpenMaps, canCreateMaps, canEditMaps, canDeleteMaps } = useAuth();
     const router = useRouter();
     const [cities, setCities] = useState<City[]>([]);
     const [loading, setLoading] = useState(true);
@@ -392,16 +377,6 @@ function CityListContent() {
             toast.error(`Erro ao excluir ${localTermType === 'neighborhood' ? 'bairro' : 'cidade'}.`);
         } finally {
             setIsDeleting(false);
-        }
-    };
-
-    const handleSignOut = async () => {
-        try {
-            await logout();
-            window.location.href = '/login';
-        } catch (error) {
-            console.error("Logout error:", error);
-            window.location.href = '/login';
         }
     };
 

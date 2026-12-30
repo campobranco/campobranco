@@ -2,7 +2,6 @@ import {
     getSharedListWithData,
     getLatestTerritoryCycleVisits,
     purgeExpiredSharedListSnapshots,
-    isClosedSharedListStatus,
 } from '../lib/services/shared_lists';
 import { getDoc, getDocs, updateDoc, writeBatch } from 'firebase/firestore';
 
@@ -42,13 +41,6 @@ jest.mock('../lib/services/audit_logs', () => ({
 describe('Unit: Shared List Hygiene, Token & Cycle Resolution', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-    });
-
-    it('isClosedSharedListStatus deve reconhecer completed e archived', () => {
-        expect(isClosedSharedListStatus('completed')).toBe(true);
-        expect(isClosedSharedListStatus('archived')).toBe(true);
-        expect(isClosedSharedListStatus('active')).toBe(false);
-        expect(isClosedSharedListStatus(null)).toBe(false);
     });
 
     it('getSharedListWithData deve retornar 410 imediatamente para status archived sem ler snapshots nem visits', async () => {

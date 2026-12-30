@@ -5,14 +5,12 @@
 import { 
     collection, 
     doc, 
-    addDoc, 
-    getDoc, 
+    getDoc,
     getDocs, 
     updateDoc, 
     deleteDoc, 
     query, 
     where, 
-    orderBy,
     limit,
     serverTimestamp,
     writeBatch,
@@ -35,10 +33,6 @@ const AUTO_RETURN_BATCH_SIZE = 5;
 const PURGE_FETCH_LIMIT = 30;
 const PURGE_BATCH_CONCURRENCY = 5;
 const FIRESTORE_BATCH_LIMIT = 400;
-
-export function isClosedSharedListStatus(status?: string | null): boolean {
-    return status === 'completed' || status === 'archived';
-}
 
 function generateShareToken(): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -103,43 +97,6 @@ function coerceToArrays(territory: any): {
         assignedToUsers: territory.assignedToUsers || 
                         (territory.assignedTo ? [territory.assignedTo] : [])
     };
-}
-
-export async function findActiveSharedList(
-    territoryIds: string[],
-    congregationId: string
-): Promise<{ id: string; shareData: any } | null> {
-    try {
-        if (!territoryIds.length) return null;
-        // Busca listas ativas da congregação que contenham ao menos um dos territórios
-        const q = query(
-            collection(db, LISTS_TABLE),
-            where('congregationId', '==', congregationId),
-            where('status', '==', 'active'),
-            where('items', 'array-contains', territoryIds[0])
-        );
-        const snap = await getDocs(q);
-        if (snap.empty) return null;
-
-        // Compara localmente conjuntos ordenados para suportar múltiplos territórios exatos
-        const targetSorted = [...territoryIds].sort();
-
-        for (const docObj of snap.docs) {
-            const data = docObj.data();
-            const items = data.items || [];
-            if (items.length === targetSorted.length) {
-                const itemsSorted = [...items].sort();
-                const isExactMatch = itemsSorted.every((id, idx) => id === targetSorted[idx]);
-                if (isExactMatch) {
-                    return { id: docObj.id, shareData: { id: docObj.id, ...data } };
-                }
-            }
-        }
-        return null;
-    } catch (error) {
-        console.error('[findActiveSharedList] Falha ao consultar link ativo no Firestore:', error);
-        return null;
-    }
 }
 
 export const VALID_SHARED_LIST_TYPES = ['territory', 'LIST_CARDS'] as const;
@@ -405,42 +362,6 @@ export async function createSharedList(data: {
             };
         }
 
-        return { success: false, error: error.message };
-    }
-}
-
-export async function getSharedList(id: string) {
-    try {
-        const docSnap = await getDoc(doc(db, LISTS_TABLE, id));
-        if (!docSnap.exists()) throw new Error('Link não encontrado');
-
-        const list = { id: docSnap.id, ...docSnap.data() } as any;
-
-        // Check expiration
-        if (list.expiresAt) {
-            const expires = list.expiresAt.toDate();
-            if (new Date() > expires) {
-                return { success: false, error: 'Link expirado', code: 'EXPIRED' };
-            }
-        }
-
-        return { success: true, data: list };
-    } catch (error: any) {
-        console.error('Error getting shared list:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-export async function updateSharedListStatus(id: string, status: 'active' | 'completed' | 'archived') {
-    try {
-        await updateDoc(doc(db, LISTS_TABLE, id), {
-            status,
-            updatedAt: serverTimestamp(),
-            ...(status === 'completed' ? { returnedAt: serverTimestamp() } : {})
-        });
-        return { success: true };
-    } catch (error: any) {
-        console.error('Error updating shared list status:', error);
         return { success: false, error: error.message };
     }
 }

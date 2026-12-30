@@ -3,19 +3,13 @@
 import { useState, useEffect, Suspense, Fragment, useCallback } from 'react';
 import {
     Plus,
-    LayoutGrid,
-    Table2,
     Link as LinkIcon,
-    Link2,
-    X,
     Map as MapIcon,
     Search,
     MapPin,
     ArrowRight,
     Loader2,
     Trash2,
-    LogOut,
-    Building2,
     List,
     History,
     MoreVertical,
@@ -44,23 +38,12 @@ import {
     collection,
     query,
     where,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    addDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    updateDoc,
-// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
-// eslint-disable-next-line no-restricted-imports
-    deleteDoc,
-    serverTimestamp,
     onSnapshot
 } from "firebase/firestore";
 import { db } from '@/lib/firebase';
 import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { formatRelativeDate } from '@/lib/dateUtils';
 import { useTranslation } from '@/app/context/I18nContext';
 import { getServiceYearRange, getServiceYear } from '@/lib/serviceYearUtils';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
@@ -88,7 +71,7 @@ function TerritoryListContent() {
     const searchParams = useSearchParams();
     const congregationId = searchParams.get('congregationId');
     const cityId = searchParams.get('cityId');
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, canManageMaps, canOpenMaps, canGenerateLinks, canCreateMaps, canEditMaps, canDeleteMaps, congregationType } = useAuth();
+    const { user, loading: authLoading, canManageMaps, canOpenMaps, canGenerateLinks, canCreateMaps, canEditMaps, canDeleteMaps } = useAuth();
     const router = useRouter();
     const [currentView, setCurrentView] = useState(searchParams.get('view') || 'grid');
     const [error, setError] = useState<string | null>(null);
