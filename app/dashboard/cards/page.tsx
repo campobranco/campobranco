@@ -33,6 +33,7 @@ import { useTranslation } from "@/app/context/I18nContext";
 import { db } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { getAppBaseUrl } from "@/lib/config";
+import { sharePath } from "@/lib/utils/shareLink";
 import Link from 'next/link';
 import BottomNav from "@/app/components/BottomNav";
 import { ListPageSkeleton, Skeleton } from "@/app/components/Skeleton";
@@ -225,9 +226,9 @@ function CardsContent() {
 
 
     // Handlers
-    const handleCopyLink = async (id: string) => {
+    const handleCopyLink = async (id: string, shareToken?: string | null) => {
         try {
-            const shareUrl = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}`;
+            const shareUrl = `${getAppBaseUrl(Capacitor.isNativePlatform())}${sharePath(id, shareToken)}`;
             await navigator.clipboard.writeText(shareUrl);
             toast.success("Link copiado com sucesso!");
         } catch (err) {
@@ -236,10 +237,10 @@ function CardsContent() {
         }
     };
 
-    const handleShareLink = async (id: string, title?: string) => {
+    const handleShareLink = async (id: string, title?: string, shareToken?: string | null) => {
         let shareUrl: string;
         try {
-            shareUrl = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}`;
+            shareUrl = `${getAppBaseUrl(Capacitor.isNativePlatform())}${sharePath(id, shareToken)}`;
         } catch (err) {
             console.error("Error building share link:", err);
             toast.error("Erro ao gerar link de compartilhamento.");
@@ -256,12 +257,12 @@ function CardsContent() {
                 console.error("Error sharing:", err);
             }
         } else {
-            handleCopyLink(id);
+            handleCopyLink(id, shareToken);
         }
     };
 
-    const handleOpenLink = (id: string) => {
-        router.push(`/share?id=${id}`);
+    const handleOpenLink = (id: string, shareToken?: string | null) => {
+        router.push(sharePath(id, shareToken));
     };
 
     const handleDeleteShare = async (id: string) => {
@@ -596,21 +597,21 @@ function CardsContent() {
                                                         icon={ExternalLink}
                                                         label="Abrir Link"
                                                         variant="primary"
-                                                        onClick={() => { handleOpenLink(list.id); setOpenMenuId(null); }}
+                                                        onClick={() => { handleOpenLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
                                                     <DropDownItem
                                                         size="lg"
                                                         icon={Copy}
                                                         label="Copiar Link"
                                                         variant="neutral"
-                                                        onClick={() => { handleCopyLink(list.id); setOpenMenuId(null); }}
+                                                        onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
                                                     <DropDownItem
                                                         size="lg"
                                                         icon={Share2}
                                                         label="Enviar Link"
                                                         variant="neutral"
-                                                        onClick={() => { handleShareLink(list.id, list.title); setOpenMenuId(null); }}
+                                                        onClick={() => { handleShareLink(list.id, list.title, list.shareToken); setOpenMenuId(null); }}
                                                     />
                                                 </>
                                             )}

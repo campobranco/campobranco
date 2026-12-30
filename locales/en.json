@@ -954,7 +954,6 @@
     "deleteConfirmMessage": "Do you want to delete the card?",
     "linkCopied": "Link copied!",
     "copyError": "Error copying.",
-    "linkGenerateError": "Error generating link.",
     "deleteError": "Error deleting.",
     "cardRemoved": "Card removed.",
     "responsibleRemoved": "Assignee removed.",

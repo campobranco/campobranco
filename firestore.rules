@@ -660,6 +660,40 @@ service cloud.firestore {
           canGenerateLink(request.resource.data.get('congregationId', null))
         )
       );
+      function changesOnlyReturnFields() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'returnedAt', 'expiresAt', 'expiresAtBeforeReturn', 'updatedAt', 'progress']);
+      }
+
+      // Devolução: só de cartão ativo e no prazo; o link vale no máximo mais 24h (1h de folga
+      // para o relógio do aparelho) e guarda a validade que foi escolhida
+      function returnsCard() {
+        let expiresAt = resource.data.get('expiresAt', null);
+        return changesOnlyReturnFields() &&
+          resource.data.get('status', '') == 'active' &&
+          request.resource.data.get('status', '') == 'completed' &&
+          (expiresAt == null || expiresAt > request.time) &&
+          request.resource.data.get('expiresAt', null) is timestamp &&
+          request.resource.data.expiresAt <= request.time + duration.value(25, 'h') &&
+          (!('expiresAtBeforeReturn' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            request.resource.data.get('expiresAtBeforeReturn', null) == expiresAt);
+      }
+
+      // Pegar de volta: só dentro das 24h, voltando à validade escolhida (ou, se ela já
+      // passou, até o fim das 24h)
+      function takesCardBack() {
+        let until = resource.data.get('expiresAt', null);
+        let original = resource.data.get('expiresAtBeforeReturn', null);
+        return changesOnlyReturnFields() &&
+          !('expiresAtBeforeReturn' in request.resource.data.diff(resource.data).affectedKeys()) &&
+          resource.data.get('status', '') == 'completed' &&
+          request.resource.data.get('status', '') == 'active' &&
+          until is timestamp && until > request.time &&
+          (request.resource.data.get('expiresAt', null) == original ||
+            (original is timestamp && original <= request.time &&
+              request.resource.data.get('expiresAt', null) == until));
+      }
+
       // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
       allow update: if isAuthenticated() &&
         (isAdmin() || (
@@ -702,11 +736,15 @@ service cloud.firestore {
           request.resource.data.get('status', '') == 'active' &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt'])
         ) ||
-        // 3. Ações do responsável atual (devolver, desfazer devolução ou atualizar progresso) — mesma ou outra congregação
+        // 3. Ações do responsável atual (devolver, pegar de volta ou atualizar progresso) — mesma ou outra congregação
         (
           resource.data.get('title', '') != 'Registro Manual' &&
           resource.data.get('assignedTo', null) == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'returnedAt', 'expiresAt', 'updatedAt', 'progress'])
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress', 'updatedAt']) ||
+            returnsCard() ||
+            takesCardBack()
+          )
         ) ||
         // 4. Sincronização de progresso por qualquer usuário autenticado (modo "Apenas Visualizar" ou visita registrada)
         (
@@ -721,23 +759,6 @@ service cloud.firestore {
         isServant() ||
         (resource.data.get('title', '') == 'Registro Manual' && hasPermission('s13', 'delete'))
       );
-
-      // Subcoleções de Listas: escrevem quem trabalha no link ou quem cuida
-      function canWriteList() {
-        return isAuthenticated() && (isValidLink(id) || caresFor(getList(id).congregationId));
-      }
-      match /items/{item_id} {
-        allow read: if true;
-        allow write: if canWriteList();
-      }
-      match /territory_addresses/{addrId} {
-        allow read: if true;
-        allow write: if canWriteList();
-      }
-      match /results/{resultId} {
-        allow read: if true;
-        allow write: if canWriteList();
-      }
     }
 
 
@@ -748,9 +769,8 @@ service cloud.firestore {
                request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(keys);
       }
 
-      allow get: if true;
-      // Consulta só de link válido; com vínculo, como os endereços
-      allow list: if (isAuthenticated() && (
+      // Leitura só de link válido; com vínculo, como os endereços
+      allow read: if (isAuthenticated() && (
           getUserData().get('congregationId', null) != null || getUserData().get('role', '') == 'ADMIN'
         )) || isValidLink(resource.data.sharedListId);
       allow create: if isAuthenticated() &&
@@ -767,14 +787,6 @@ service cloud.firestore {
         (isSameCongregation(resource.data) && changesData(['isRevisiting']))
       );
       allow delete: if (isAdmin() || isServant()) && isSameCongregation(resource.data);
-
-      match /visits/{id} {
-        allow read: if true;
-        allow write: if isAuthenticated() && (
-          isValidLink(get(/databases/$(database)/documents/shared_list_snapshots/$(snapId)).data.sharedListId) ||
-          caresFor(get(/databases/$(database)/documents/shared_list_snapshots/$(snapId)).data.congregationId)
-        );
-      }
     }
 
     // 9. Pontos de Testemunho
