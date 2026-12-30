@@ -108,8 +108,9 @@ service cloud.firestore {
 
     // --- LEITURA, LINK E RESPONSABILIDADE PELOS TERRITÓRIOS ---
 
-    // Território só é lido com vínculo (inclusive de outra congregação, para ajudar),
-    // pelo ADMIN, ou pelo SC sem congregação dentro do próprio circuito.
+    // Leitura ampla (mapa de qualquer congregação) só com vínculo, inclusive para ajudar outra,
+    // pelo ADMIN, ou pelo SC sem congregação dentro do próprio circuito. Logado sem nada disso
+    // lê só os territórios e endereços que um link válido abre (linkOpensTerritory).
     // Recebe o mapa do documento: quem tem vínculo não depende dos campos dele nas consultas.
     function canReadField(data) {
       let me = getUserData();
@@ -159,6 +160,35 @@ service cloud.firestore {
              getList(listId).get('status', '') != 'archived' &&
              getList(listId).get('title', '') != 'Registro Manual' &&
              (getList(listId).get('expiresAt', null) == null || getList(listId).expiresAt > request.time);
+    }
+
+    function linkCovers(listId, territoryId, congId) {
+      return isValidLink(listId) &&
+             getList(listId).get('congregationId', null) == congId &&
+             territoryId in getList(listId).get('items', []);
+    }
+
+    // Logado sem vínculo trabalhando num link: leitura não carrega prova, então o cartão é
+    // achado pelo próprio território e tem de ser válido, da mesma congregação e contê-lo.
+    // Candidatos: os links ativos mais recentes e o cartão de um território só (ID igual ao
+    // do território), que segue valendo nas 24h após a devolução, quando o link sai daqui.
+    function linkOpensTerritory(territoryId, territory) {
+      let congId = territory.get('congregationId', null);
+      let links = territory.get('activeLinkIds', []);
+      return isAuthenticated() && congId != null && (
+        linkCovers(territory.get('activeLinkId', null), territoryId, congId) ||
+        linkCovers(territoryId, territoryId, congId) ||
+        (links.size() > 0 && linkCovers(links[links.size() - 1], territoryId, congId)) ||
+        (links.size() > 1 && linkCovers(links[links.size() - 2], territoryId, congId))
+      );
+    }
+
+    // Endereço abre junto com o território dele. A congregação conferida é a do território:
+    // a consulta da tela filtra só por territoryId.
+    function linkOpensAddress(address) {
+      let territoryId = address.get('territoryId', null);
+      return isAuthenticated() && territoryId is string && territoryId != '' &&
+             linkOpensTerritory(territoryId, get(/databases/$(database)/documents/territories/$(territoryId)).data);
     }
 
     // Entrada numa congregação: exige, gravado nesta requisição, o token de convite dela
@@ -540,7 +570,8 @@ service cloud.firestore {
         return assigneesOf(request.resource.data).hasAll(assigneesOf(resource.data));
       }
 
-      allow read, list: if canReadField(resource.data);
+      allow get: if canReadField(resource.data) || linkOpensTerritory(id, resource.data);
+      allow list: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow update: if isAuthenticated() && (
         caresFor(resource.data.get('congregationId', null)) ||
@@ -573,7 +604,7 @@ service cloud.firestore {
           (before == request.auth.uid || worksOnLink());
       }
 
-      allow read: if canReadField(resource.data);
+      allow read: if canReadField(resource.data) || linkOpensAddress(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
       allow update: if isAuthenticated() && (
@@ -820,7 +851,7 @@ service cloud.firestore {
                request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(keys);
       }
 
-      // Leitura só de link válido; com vínculo, como os endereços
+      // Leitura de link válido (inclusive anônima) ou com vínculo
       allow read: if (isAuthenticated() && (
           getUserData().get('congregationId', null) != null || getUserData().get('role', '') == 'ADMIN'
         )) || isValidLink(resource.data.sharedListId);

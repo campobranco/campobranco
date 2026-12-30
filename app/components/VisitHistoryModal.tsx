@@ -122,8 +122,8 @@ export default function VisitHistoryModal({
                     }
                 } catch (e: any) {
                     console.warn("[VISIT_HISTORY] Could not fetch address document status:", e);
-                    if (e?.code === 'permission-denied') hadPermissionDenied = true;
-                    else hadUnexpectedError = true;
+                    // Só complementa o histórico: sem acesso a ele, valem as visitas
+                    if (e?.code !== 'permission-denied') hadUnexpectedError = true;
                 }
 
                 // 3. Deduplicar visitas por ID único do documento
@@ -148,7 +148,8 @@ export default function VisitHistoryModal({
                 const userIds = Array.from(new Set(rawVisits.map((v: any) => v.userId).filter(Boolean)));
                 const userNamesMap = new Map<string, string>();
 
-                if (userIds.length > 0) {
+                // Sem vínculo não se lê perfil alheio: valem os nomes gravados nas visitas
+                if (userIds.length > 0 && congregationId) {
                     try {
                         const usersRef = collection(db, 'users');
                         const userQuery = query(usersRef, where(documentId(), 'in', userIds.slice(0, 30)));
