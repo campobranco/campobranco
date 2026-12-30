@@ -1,4 +1,4 @@
-import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting, assertVisitNotReturned } from '@/lib/services/visits';
 import { MutationResult } from './types';
 
 export interface ReportVisitInput {
@@ -81,6 +81,7 @@ export async function updateVisitHistoryMutation(input: UpdateVisitHistoryInput)
 
     try {
         const visitRef = doc(db, 'visits', input.visitId);
+        await assertVisitNotReturned(input.visitId);
         const payload: Record<string, any> = {
             notes: input.notes,
             status: input.status,
@@ -109,6 +110,7 @@ export async function deleteVisitHistoryMutation(input: DeleteVisitHistoryInput)
 
     try {
         const visitRef = doc(db, 'visits', input.visitId);
+        await assertVisitNotReturned(input.visitId);
         await deleteDoc(visitRef);
         return { success: true };
     } catch (error: any) {

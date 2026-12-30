@@ -1498,6 +1498,7 @@
     "undoReturnConfirm": "Desfazer devolução do território {name}?",
     "undoError": "Erro ao desfazer",
     "mapReactivated": "Mapa reativado!",
+    "cardReturnedTakeBack": "Este território foi devolvido. Para registrar ou mudar visitas, é preciso pegá-lo de volta antes.",
     "undoSuccess": "Retorno do território {name} desfeito.",
     "undoActionError": "Erro ao desfazer ação.",
     "acceptResponsibilityError": "Erro ao aceitar responsabilidade.",

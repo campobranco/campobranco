@@ -19,6 +19,7 @@ import {
 import { db } from "@/lib/firebase";
 import { visitHistoryFilters } from "@/lib/utils/visitHistory";
 import { deleteVisitHistoryMutation, updateVisitHistoryMutation } from "@/lib/contracts/mutations/visitMutations";
+import { RETURNED_CARD_MESSAGE } from "@/lib/utils/returnedCard";
 import {
     History,
     User,
@@ -255,7 +256,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
                     toast.success(t('dashboard.visitsHistory.deleteSuccess'));
                 } catch (error) {
                     console.error("Error deleting visit:", error);
-                    toast.error(t('dashboard.visitsHistory.deleteError'));
+                    toast.error((error as Error).message === RETURNED_CARD_MESSAGE ? RETURNED_CARD_MESSAGE : t('dashboard.visitsHistory.deleteError'));
                 }
             }
         });
@@ -310,7 +311,7 @@ export default function VisitsHistory({ scope = 'all', showViewAll = true, servi
             setEditingId(null);
         } catch (error) {
             console.error("Error updating visit:", error);
-            toast.error(t('dashboard.visitsHistory.updateError'));
+            toast.error((error as Error).message === RETURNED_CARD_MESSAGE ? RETURNED_CARD_MESSAGE : t('dashboard.visitsHistory.updateError'));
         }
     };
 

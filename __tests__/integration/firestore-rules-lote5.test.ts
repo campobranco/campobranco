@@ -153,6 +153,19 @@ describe('2. devolução e pegar de volta', () => {
         again.update(doc(db, 'shared_lists/week'), { status: 'active', returnedAt: null, expiresAt: WEEK });
         again.update(doc(db, 'shared_list_snapshots/week_terrA'), { 'data.visitStatus': 'active' });
         await assertSucceeds(again.commit());
+
+        // Devolve de novo: a janela de 24h recomeça e a validade escolhida continua guardada
+        const renewed = hours(24);
+        const last = writeBatch(db);
+        last.update(doc(db, 'territories/terrA'), {
+            status: 'Disponível', assignedToUsers: [], activeLinkIds: [], activeLinkId: null, assignedTo: null,
+        });
+        last.update(doc(db, 'shared_lists/week'), {
+            status: 'completed', returnedAt: serverTimestamp(), expiresAt: renewed, expiresAtBeforeReturn: WEEK,
+        });
+        last.update(doc(db, 'shared_list_snapshots/week_terrA'), { 'data.visitStatus': 'completed' });
+        await assertSucceeds(last.commit());
+        expect((await getDoc(doc(db, 'shared_lists/week'))).data()!.expiresAt).toEqual(renewed);
     });
 
     it('dentro da janela volta à validade escolhida', async () => {
@@ -211,5 +224,49 @@ describe('4. logado com o link, sem ser o responsável', () => {
         await assertSucceeds(getDocs(query(collection(as(uid), 'visits'), where('sharedListId', '==', 'week'))));
         await assertSucceeds(updateDoc(at(uid, 'visits/vOther'), { status: 'moved' }));
         await assertSucceeds(deleteDoc(at(uid, 'visits/vOther')));
+    });
+});
+
+describe('5. cartão devolvido: o SC cuida das congregações do circuito', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            const docs: Record<string, object> = {
+                'congregations/congB': { name: 'B', circuitCode: 'C1' },
+                'users/sc': { role: 'SC', circuitId: 'C1', congregationId: null },
+                'users/scInB': { role: 'SC', circuitId: 'C1', congregationId: 'congB' },
+                'users/scOther': { role: 'SC', circuitId: 'C2', congregationId: null },
+                'users/scOtherInA': { role: 'SC', circuitId: 'C2', congregationId: 'congA' },
+                'users/servantA': { role: 'SERVO', congregationId: 'congA' },
+                'users/servantB': { role: 'SERVO', congregationId: 'congB' },
+                'visits/vReturned': visit('pubA', 'returned'),
+            };
+            for (const [path, data] of Object.entries(docs)) {
+                await setDoc(doc(db, path), data);
+            }
+        });
+    });
+
+    const edit = (uid: string) => updateDoc(at(uid, 'visits/vReturned'), { status: 'moved' });
+    const remove = (uid: string) => deleteDoc(at(uid, 'visits/vReturned'));
+
+    it.each(['sc', 'scInB', 'servantA'])('%s edita e exclui', async (uid) => {
+        await assertSucceeds(edit(uid));
+        await assertSucceeds(remove(uid));
+    });
+
+    it.each(['scOther', 'scOtherInA', 'servantB', 'pubB'])('%s não edita nem exclui', async (uid) => {
+        await assertFails(edit(uid));
+        await assertFails(remove(uid));
+    });
+
+    it('SC do circuito sem entrar cuida também do território e do endereço', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'territories/terrA'), { congregationId: 'congA', name: 'A' });
+        });
+        for (const path of ['territories/terrA', 'addresses/addrA', 'addresses/addrA/history/h1']) {
+            await assertFails(updateDoc(at('scOther', path), { notes: 'y' }));
+            await assertSucceeds(updateDoc(at('sc', path), { notes: 'y' }));
+        }
     });
 });

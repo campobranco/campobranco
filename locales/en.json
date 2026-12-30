@@ -1498,6 +1498,7 @@
     "undoReturnConfirm": "Undo return of territory {name}?",
     "undoError": "Error undoing",
     "mapReactivated": "Map reactivated!",
+    "cardReturnedTakeBack": "This territory was returned. To record or change visits, it has to be taken back first.",
     "undoSuccess": "Return of territory {name} undone.",
     "undoActionError": "Error undoing action.",
     "acceptResponsibilityError": "Error accepting responsibility.",

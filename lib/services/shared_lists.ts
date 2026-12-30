@@ -624,6 +624,7 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
 
         let congregationType: 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null = null;
         let congregationCity: string | null = null;
+        let congregationCircuit: string | null = null;
 
         const congregationId = list.congregationId;
         if (congregationId) {
@@ -642,6 +643,7 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
                         congregationType = null;
                     }
                     congregationCity = congData.city || null;
+                    congregationCircuit = congData.circuitCode || null;
                 }
             } catch (err: any) {
                 console.warn('Could not read congregation for shared list (might be public access):', err.message);
@@ -658,7 +660,8 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
             items,
             visits,
             congregationType, // Retorna o tipo normalizado
-            congregationCity
+            congregationCity,
+            congregationCircuit
         };
 
     } catch (error: any) {

@@ -136,15 +136,20 @@ service cloud.firestore {
       );
     }
 
-    // Quem cuida dos territórios da congregação: ADMIN, servo ou acima com vínculo nela,
-    // ou a permissão granular de mapas.
+    // Quem cuida dos territórios da congregação: ADMIN; servo, ancião ou a permissão granular
+    // de mapas com vínculo nela; o SC nas congregações do próprio circuito, tenha entrado ou não.
+    // O SC vem por último: só ele, e só se nada antes valeu, paga a leitura da congregação.
     function caresFor(congId) {
       let me = getUserData();
       return isAuthenticated() && (
         isMaster() ||
         (
           congId != null && me.get('congregationId', null) == congId &&
-          (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('maps', 'edit'))
+          (me.get('role', '') in ['SERVO', 'ANCIAO'] || hasPermission('maps', 'edit'))
+        ) ||
+        (
+          me.get('role', '') == 'SC' && congId != null &&
+          isOwnCircuit(get(/databases/$(database)/documents/congregations/$(congId)).data)
         )
       );
     }

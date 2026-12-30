@@ -19,6 +19,8 @@ import { auth, db } from '@/lib/firebase';
 import { linkToCardCongregation } from './membership';
 import { getVisitTimestampMs } from './shared_lists';
 import { formatAddressText } from '@/lib/domain/addressText';
+import { isMasterEmail, resolveRole } from '../rbac';
+import { caresForCongregation, RETURNED_CARD_MESSAGE } from '../utils/returnedCard';
 
 const TABLE = 'visits';
 
@@ -33,6 +35,36 @@ function currentCycle<T extends { data: () => any }>(visitDocs: T[], list: any):
         const time = getVisitTimestampMs({ createdAt: d.data().createdAt });
         return !start || !time || time >= start - 5000;
     });
+}
+
+async function assertCardNotReturned(list: any) {
+    if (list.status !== 'completed') return;
+    const uid = auth.currentUser?.uid;
+    const user = uid ? (await getDoc(doc(db, 'users', uid))).data() : undefined;
+    const role = resolveRole(user?.role, isMasterEmail(auth.currentUser?.email));
+    // Formato agrupado ou o antigo, plano
+    const canEditMaps = !!(user?.permissions?.maps?.edit ?? user?.permissions?.mapsEdit);
+    // O circuito do cartão só interessa ao SC
+    const circuitCode = role === 'SC' && list.congregationId
+        ? (await getDoc(doc(db, 'congregations', list.congregationId))).data()?.circuitCode
+        : null;
+    const viewer = { role, congregationId: user?.congregationId, circuitId: user?.circuitId, canEditMaps };
+    if (!caresForCongregation(viewer, list.congregationId, circuitCode)) {
+        throw new Error(RETURNED_CARD_MESSAGE);
+    }
+}
+
+/**
+ * Edição e exclusão pelo histórico: barra a visita do ciclo atual de um cartão devolvido
+ * enquanto correm as 24h. Depois delas, ou em ciclo anterior, nada muda.
+ */
+export async function assertVisitNotReturned(visitId: string) {
+    const visit = await getDoc(doc(db, TABLE, visitId));
+    const listId = visit.data()?.sharedListId;
+    if (!listId) return;
+    const list = (await getDoc(doc(db, 'shared_lists', listId))).data();
+    if (!list?.expiresAt || getVisitTimestampMs({ createdAt: list.expiresAt }) <= Date.now()) return;
+    if (currentCycle([visit as { data: () => any }], list).length) await assertCardNotReturned(list);
 }
 
 // Endereço escrito na visita: apagar o cadastro depois não pode quebrar relatório nem histórico
@@ -128,6 +160,7 @@ export async function reportVisit(shareId: string, visitData: any) {
                 throw new Error('Link expirado');
             }
         }
+        await assertCardNotReturned(list);
 
         // 2. Insere a visita vinculada à congregação da lista
         // Extrai tagsSnapshot para não persistir dados sensíveis e sanitiza valores undefined
@@ -223,6 +256,7 @@ export async function deleteVisitByAddressAndShare(addressId: string, shareId: s
             where('sharedListId', '==', shareId)
         );
         const list = (await getDoc(doc(db, 'shared_lists', shareId))).data() || {};
+        await assertCardNotReturned(list);
         const [visitDoc] = currentCycle((await getDocs(q)).docs, list);
         if (!visitDoc) return { success: true }; // Already deleted or not found
 
@@ -273,6 +307,7 @@ export async function markAllAddressesAsWorked(params: {
         const listSnap = await getDoc(doc(db, 'shared_lists', shareId));
         if (!listSnap.exists()) throw new Error('Lista não encontrada');
         const listData = listSnap.data()!;
+        await assertCardNotReturned(listData);
 
         // 2. Busca snapshots de endereço do shared list
         const snapshotsSnap = await getDocs(
