@@ -847,7 +847,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                             status: 'Emprestado',
                             activeLinkIds: newActiveLinkIds,
                             assignedToUsers: newAssignedToUsers,
-                            activeLinkId: null,
+                            activeLinkId: id,
                             assignedTo: null,
                             updatedAt: serverTimestamp()
                         });
@@ -918,7 +918,8 @@ export async function processSharedListAction(id: string, action: string, payloa
                         const congSnap = await getDoc(doc(db, 'congregations', userCongregationId));
                         await updateDoc(userRef, {
                             congregationId: userCongregationId,
-                            circuitCode: congSnap.data()?.circuitCode || null
+                            circuitCode: congSnap.data()?.circuitCode || null,
+                            joinProof: { sharedListId: id, at: serverTimestamp() }
                         });
                         reloadRequired = true;
                         // O Firestore client lida com caching, mas um pequeno log ajuda a rastrear a ordem
@@ -974,6 +975,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                     transaction.update(terrRef, {
                         status: 'Emprestado',
                         assignedToUsers: newAssignedToUsers,
+                        activeLinkId: id,
                         assignedTo: null,
                         updatedAt: serverTimestamp()
                     });

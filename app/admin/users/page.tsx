@@ -240,14 +240,18 @@ export default function AdminUsersPage() {
         // Busca congregações e circuitos (circuitos apenas para Admin global)
         const fetchCongs = async () => {
             try {
-                const congsSnap = await getDocs(query(collection(db, 'congregations'), orderBy('name')));
+                // SC sem congregação só lista as do próprio circuito (ordena aqui para não exigir índice composto)
+                const congsRef = collection(db, 'congregations');
+                const congsSnap = await getDocs(isCircuitOverseer && !congregationId && userCircuitId
+                    ? query(congsRef, where('circuitCode', '==', userCircuitId))
+                    : query(congsRef, orderBy('name')));
                 const congs = congsSnap.docs.map(doc => ({
                     id: doc.id,
                     name: doc.data().name,
                     circuitId: doc.data().circuitId || null,
                     circuitCode: doc.data().circuitCode || null,
                     circuit: doc.data().circuit || null
-                }));
+                })).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
                 setCongregations(congs);
                 setCongsReady(true);
 

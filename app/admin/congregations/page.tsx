@@ -117,7 +117,7 @@ export default function CongregationsPage() {
         if (!user) return;
         try {
             setLoading(true);
-            const res = await getCongregations();
+            const res = await getCongregations(isCircuitOverseer && !userCongId ? userCircuitId : null);
             if (!res.success) throw new Error(res.error || 'Erro ao carregar');
             setCongregations(res.congregations || []);
         } catch (error) {
@@ -126,7 +126,7 @@ export default function CongregationsPage() {
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, isCircuitOverseer, userCongId, userCircuitId]);
 
     useEffect(() => {
         if (authLoading) return;

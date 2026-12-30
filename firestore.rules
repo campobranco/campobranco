@@ -53,18 +53,19 @@ service cloud.firestore {
              : {};
     }
 
+    // Aceita o formato do app ({ maps: { edit: true } }) e o plano ({ mapsEdit: true })
     function hasPermission(domain, action) {
       return isAuthenticated() &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             getUserData().keys().hasAll(['permissions']) &&
-             ((getUserData().permissions[domain] && getUserData().permissions[domain][action] == true) ||
-              (getUserData().permissions[domain + (
+             getUserData().get('permissions', null) is map &&
+             (getUserData().permissions.get([domain, action], false) == true ||
+              getUserData().permissions.get(domain + (
                 action == 'view' ? 'View' :
                 action == 'create' ? 'Create' :
                 action == 'edit' ? 'Edit' :
                 action == 'delete' ? 'Delete' :
                 action == 'manage' ? 'Manage' : ''
-              )] == true));
+              ), false) == true);
     }
 
     // --- HELPERS DE CONGREGAÇÃO (ROBUSTOS) ---
@@ -93,6 +94,81 @@ service cloud.firestore {
              getUserData().get('circuitId', null) != null &&
              exists(/databases/$(database)/documents/congregations/$(congId)) &&
              get(/databases/$(database)/documents/congregations/$(congId)).data.get('circuitCode', null) == getUserData().get('circuitId', null);
+    }
+
+    // --- LEITURA, LINK E RESPONSABILIDADE PELOS TERRITÓRIOS ---
+
+    // Território só é lido com vínculo (inclusive de outra congregação, para ajudar),
+    // pelo ADMIN, ou pelo SC sem congregação dentro do próprio circuito.
+    // Recebe o mapa do documento: quem tem vínculo não depende dos campos dele nas consultas.
+    function canReadField(data) {
+      let me = getUserData();
+      return isAuthenticated() && (
+        me.get('congregationId', null) != null ||
+        me.get('role', '') == 'ADMIN' ||
+        (
+          me.get('role', '') == 'SC' && me.get('circuitId', null) != null &&
+          get(/databases/$(database)/documents/congregations/$(data.congregationId)).data.get('circuitCode', null) == me.get('circuitId', null)
+        )
+      );
+    }
+
+    // Quem cuida dos territórios da congregação: ADMIN, servo ou acima com vínculo nela,
+    // ou a permissão granular de mapas.
+    function caresFor(congId) {
+      let me = getUserData();
+      return isAuthenticated() && (
+        me.get('role', '') == 'ADMIN' ||
+        (
+          congId != null && me.get('congregationId', null) == congId &&
+          (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('maps', 'edit'))
+        )
+      );
+    }
+
+    // Gerar link é permissão própria, separada da de mapas
+    function canGenerateLink(congId) {
+      let me = getUserData();
+      return isAuthenticated() && (
+        me.get('role', '') == 'ADMIN' ||
+        (
+          congId != null && me.get('congregationId', null) == congId &&
+          (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('links', 'create'))
+        )
+      );
+    }
+
+    function getList(listId) {
+      return get(/databases/$(database)/documents/shared_lists/$(listId)).data;
+    }
+
+    // Link válido: cartão existente, não arquivado nem vencido (registro manual não é link)
+    function isValidLink(listId) {
+      return listId is string &&
+             exists(/databases/$(database)/documents/shared_lists/$(listId)) &&
+             getList(listId).get('status', '') != 'archived' &&
+             getList(listId).get('title', '') != 'Registro Manual' &&
+             (getList(listId).get('expiresAt', null) == null || getList(listId).expiresAt > request.time);
+    }
+
+    // Entrada numa congregação: exige, gravado nesta requisição, o token de convite dela
+    // ou um cartão dela ainda sem outro responsável.
+    function hasJoinProof(data) {
+      let proof = data.get('joinProof', {});
+      let token = proof.get('inviteToken', null);
+      let listId = proof.get('sharedListId', null);
+      return proof.get('at', null) == request.time && (
+        (
+          token is string &&
+          exists(/databases/$(database)/documents/invites/$(token)) &&
+          get(/databases/$(database)/documents/invites/$(token)).data.congregationId == data.congregationId
+        ) || (
+          isValidLink(listId) &&
+          getList(listId).congregationId == data.congregationId &&
+          getList(listId).get('status', '') == 'active' &&
+          getList(listId).get('assignedTo', null) in [null, '', request.auth.uid]
+        )
+      );
     }
 
     // --- HELPERS DE PERFIL DE USUÁRIO ---
@@ -187,7 +263,8 @@ service cloud.firestore {
             // os poderes para a congregação escolhida, então o vínculo é feito pelo admin.
             resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
             resource.data.get('congregationId', null) == null &&
-            request.resource.data.get('congregationId', null) != null
+            request.resource.data.get('congregationId', null) != null &&
+            hasJoinProof(request.resource.data)
           )
         )
       ) || (
@@ -258,15 +335,42 @@ service cloud.firestore {
 
     // 1. Congregações
     match /circuits/{circuitId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (
+        getUserData().get('congregationId', null) != null ||
+        getUserData().get('role', '') == 'ADMIN' ||
+        (getUserData().get('role', '') == 'SC' && resource.data.get('code', null) == getUserData().get('circuitId', ''))
+      );
       allow write: if isGlobalAdmin();
     }
 
     match /congregations/{congregation_id} {
-      // Leitura para usuários logados ou convidados acessando congregações com token de convite ativo (uso seguro de .get)
-      allow read: if isAuthenticated() || (resource != null && resource.data.get('inviteToken', null) != null);
+      // get por ID é público: o link compartilhado e o convite mostram nome e tipo.
+      allow get: if true;
+      allow list: if isAuthenticated() && (
+        getUserData().get('congregationId', null) != null ||
+        getUserData().get('role', '') == 'ADMIN' ||
+        (getUserData().get('role', '') == 'SC' && resource.data.get('circuitCode', null) == getUserData().get('circuitId', ''))
+      );
       allow create, delete: if isGlobalAdmin();
-      allow update: if isAuthenticated() && (isGlobalAdmin() || (isElder() && (congregation_id == getCongId(getUserData()))));
+      // O token de convite mora em invites/{token}, nunca no documento da congregação
+      allow update: if isAuthenticated() && (isGlobalAdmin() || (
+        isElder() && congregation_id == getCongId(getUserData()) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteToken'])
+      ));
+    }
+
+    // Convites: quem tem o token consulta; só a própria congregação lista.
+    match /invites/{token} {
+      allow get: if true;
+      allow list: if isAuthenticated() && (
+        isAdmin() ||
+        (isOwnCongregation(resource.data) &&
+          (isServant() || hasPermission('members', 'invite') || hasPermission('members', 'manage')))
+      );
+      allow create: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(request.resource.data)));
+      // Só na migração de ID de congregação (ADMIN)
+      allow update: if isAdmin();
+      allow delete: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(resource.data)));
     }
 
     // 2. Coleção de Usuários
@@ -285,7 +389,8 @@ service cloud.firestore {
         (
           request.auth.uid == userId &&
           request.resource.data.get('role', 'PUBLICADOR') == 'PUBLICADOR' &&
-          isPlainNewProfile(request.resource.data)
+          isPlainNewProfile(request.resource.data) &&
+          (getCongId(request.resource.data) == null || hasJoinProof(request.resource.data))
         ) ||
         (request.auth.uid != userId && (
           canCreateMember(request.resource.data) ||
@@ -316,7 +421,7 @@ service cloud.firestore {
     // 3. Cidades
     // Isolamento: Escritas restritas à mesma congregação do usuário.
     match /cities/{id} {
-      allow read: if isAuthenticated();
+      allow read: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit')) && isSameCongregation(resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
@@ -325,17 +430,47 @@ service cloud.firestore {
     // 4. Territórios
     // Isolamento: Escritas restritas à mesma congregação do usuário.
     match /territories/{id} {
-      allow read, list: if isAuthenticated();
+      // Campos de designação
+      function changesOnlyAssignment() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'activeLinkIds', 'assignedToUsers', 'activeLinkId', 'assignedTo', 'updatedAt']);
+      }
+
+      function assigneesOf(data) {
+        return data.get('assignedToUsers', data.get('assignedTo', null) == null ? [] : [data.assignedTo]).toSet();
+      }
+
+      // Cartão (já no estado final da requisição) em que este usuário é o responsável por este território
+      function cardMakesMeResponsible() {
+        let listId = request.resource.data.get('activeLinkId', null);
+        let list = getAfter(/databases/$(database)/documents/shared_lists/$(listId)).data;
+        return list.get('assignedTo', null) == request.auth.uid &&
+               list.get('status', '') == 'active' &&
+               list.congregationId == resource.data.congregationId &&
+               id in list.items;
+      }
+
+      // Sem cuidar dos territórios: só entra ou sai a si mesmo; entrar exige o cartão
+      function changesOwnAssignment() {
+        let before = assigneesOf(resource.data);
+        let after = assigneesOf(request.resource.data);
+        let added = after.difference(before);
+        return changesOnlyAssignment() &&
+          before.difference(after).hasOnly([request.auth.uid]) &&
+          request.resource.data.get('assignedTo', null) in [null, resource.data.get('assignedTo', null), request.auth.uid] &&
+          (
+            (added.size() == 0 &&
+              (request.auth.uid in before || getCongId(getUserData()) == getCongId(resource.data))) ||
+            (added.hasOnly([request.auth.uid]) && cardMakesMeResponsible())
+          );
+      }
+
+      allow read, list: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow update: if isAuthenticated() && (
-        (isSameCongregation(resource.data) && (isAdmin() || isServant() || hasPermission('maps', 'edit'))) ||
-        (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeLinkIds', 'assignedToUsers', 'activeLinkId', 'assignedTo', 'updatedAt']) &&
-          (
-            isSameCongregation(resource.data) ||
-            (request.auth.uid in request.resource.data.get('assignedToUsers', []) || request.auth.uid in resource.data.get('assignedToUsers', []))
-          )
-        )
+        caresFor(resource.data.get('congregationId', null)) ||
+        (changesOnlyAssignment() && canGenerateLink(resource.data.get('congregationId', null))) ||
+        changesOwnAssignment()
       );
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
     }
@@ -343,13 +478,32 @@ service cloud.firestore {
     // 5. Endereços
     // Isolamento: Escritas restritas à mesma congregação do usuário.
     match /addresses/{id} {
-      allow read: if isAuthenticated();
+      // Quem trabalha num link prova qual é, gravando linkProof nesta mesma requisição
+      function worksOnLink() {
+        let proof = request.resource.data.get('linkProof', {});
+        let listId = proof.get('listId', null);
+        return proof.get('at', null) == request.time &&
+               isValidLink(listId) &&
+               getList(listId).congregationId == resource.data.congregationId &&
+               resource.data.get('territoryId', null) in getList(listId).items;
+      }
+
+      // Campos de visita: último visitante ou quem trabalha no link (quem cuida tem a edição inteira)
+      function changesVisitFields() {
+        let before = resource.data.get('lastVisitedBy', null);
+        let after = request.resource.data.get('lastVisitedBy', null);
+        return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot', 'linkProof']) &&
+          after in [before, null, request.auth.uid] &&
+          (before == request.auth.uid || worksOnLink());
+      }
+
+      allow read: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
       allow update: if isAuthenticated() && (
-        (isSameCongregation(resource.data) && (isAdmin() || isServant() || hasPermission('maps', 'edit'))) ||
-        request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot']) ||
+        caresFor(resource.data.get('congregationId', null)) ||
+        changesVisitFields() ||
         // Marcação "revisitando": qualquer membro, só na própria congregação
         (isSameCongregation(resource.data) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRevisiting', 'revisitingBy']))
@@ -357,8 +511,8 @@ service cloud.firestore {
       
       // Subcoleção de Histórico de Endereço
       match /history/{histId} {
-        allow read: if isAuthenticated();
-        allow write: if isAuthenticated();
+        allow read: if canReadField(get(/databases/$(database)/documents/addresses/$(id)).data);
+        allow write: if caresFor(get(/databases/$(database)/documents/addresses/$(id)).data.congregationId);
       }
     }
 
@@ -366,9 +520,42 @@ service cloud.firestore {
     // Segurança: Leitura restrita a usuários autenticados (LGPD).
     // Links públicos exibem mapa e endereços, mas NÃO o histórico de visitas.
     match /visits/{id} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update, delete: if isAuthenticated();
+      // Autor (painel), quem trabalha no link da visita ou quem cuida dos territórios
+      function canChangeVisit() {
+        return resource.data.get('userId', null) == request.auth.uid ||
+               isValidLink(resource.data.get('sharedListId', null)) ||
+               caresFor(resource.data.get('congregationId', null));
+      }
+
+      function keepsVisitOwnership() {
+        return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['userId', 'congregationId', 'sharedListId']);
+      }
+
+      allow read: if isAuthenticated() && (
+        canReadField(resource.data) ||
+        resource.data.userId == request.auth.uid ||
+        isValidLink(resource.data.sharedListId)
+      );
+      // Visita que cita um cartão existente é sempre da congregação do cartão
+      function matchesCardCongregation(data) {
+        let listId = data.get('sharedListId', null);
+        return (listId is string && listId != '' && exists(/databases/$(database)/documents/shared_lists/$(listId)))
+          ? getList(listId).get('congregationId', null) == data.get('congregationId', null)
+          : true;
+      }
+
+      // Criar: em nome próprio, com link válido do cartão ou vínculo com a congregação
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('userId', null) == request.auth.uid &&
+        matchesCardCongregation(request.resource.data) &&
+        (isValidLink(request.resource.data.get('sharedListId', null)) ||
+          isSameCongregation(request.resource.data));
+      allow update: if isAuthenticated() && keepsVisitOwnership() && canChangeVisit();
+      allow delete: if isAuthenticated() && (
+        canChangeVisit() ||
+        (hasPermission('maps', 'delete') && isSameCongregation(resource.data))
+      );
     }
 
     // 7. Listas Compartilhadas (Cartões)
@@ -393,10 +580,19 @@ service cloud.firestore {
         request.resource.data.get('title', '') == 'Registro Manual' ? (
           (isAdmin() || isServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data)
         ) : (
-          isSameCongregation(request.resource.data)
+          canGenerateLink(request.resource.data.get('congregationId', null))
         )
       );
-      allow update: if isAuthenticated() && (
+      // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
+      allow update: if isAuthenticated() &&
+        (isAdmin() || (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['congregationId']) &&
+          (request.resource.data.get('title', '') == 'Registro Manual') == (resource.data.get('title', '') == 'Registro Manual')
+        )) && (
+        // Gerar de novo o link de um cartão encerrado
+        (resource.data.get('status', '') != 'active' &&
+          resource.data.get('title', '') != 'Registro Manual' &&
+          canGenerateLink(resource.data.get('congregationId', null))) ||
         // 1. Regras administrativas / mesma congregação
         (isSameCongregation(resource.data) && (
           resource.data.get('title', '') == 'Registro Manual' ? (
@@ -406,8 +602,9 @@ service cloud.firestore {
             isAdmin() || isServant() || resource.data.get('createdBy', null) == request.auth.uid
           )
         )) ||
-        // 2. Aceite de responsabilidade por qualquer usuário autenticado (mesma ou outra congregação)
+        // 2. Aceite de responsabilidade por quem tem vínculo com a congregação do cartão
         (
+          getCongId(getUserData()) == resource.data.get('congregationId', '') &&
           resource.data.get('title', '') != 'Registro Manual' &&
           resource.data.get('status', '') != 'completed' &&
           resource.data.get('status', '') != 'archived' &&
@@ -439,56 +636,88 @@ service cloud.firestore {
         )
       );
 
-      // Subcoleções de Listas
+      // Subcoleções de Listas: escrevem quem trabalha no link ou quem cuida
+      function canWriteList() {
+        return isAuthenticated() && (isValidLink(id) || caresFor(getList(id).congregationId));
+      }
       match /items/{item_id} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow write: if canWriteList();
       }
       match /territory_addresses/{addrId} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow write: if canWriteList();
       }
       match /results/{resultId} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow write: if canWriteList();
       }
     }
 
 
-    // 8. Snapshots de Listas (Públicos)
-    // Isolamento: Escritas restritas à mesma congregação.
+    // 8. Snapshots de Listas
     match /shared_list_snapshots/{snapId} {
+      function changesData(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']) &&
+               request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(keys);
+      }
+
       allow get: if true;
-      allow list: if true;
-      allow create: if isAuthenticated() && (isAdmin() || isServant() || getAuthRole() == 'PUBLICADOR') && isSameCongregation(request.resource.data);
+      // Consulta só de link válido; com vínculo, como os endereços
+      allow list: if (isAuthenticated() && (
+          getUserData().get('congregationId', null) != null || getUserData().get('role', '') == 'ADMIN'
+        )) || isValidLink(resource.data.sharedListId);
+      allow create: if isAuthenticated() &&
+        canGenerateLink(request.resource.data.get('congregationId', null)) &&
+        getAfter(/databases/$(database)/documents/shared_lists/$(request.resource.data.sharedListId)).data.congregationId == request.resource.data.congregationId;
       allow update: if isAuthenticated() && (
-        ((isAdmin() || isServant() || getAuthRole() == 'PUBLICADOR') && isSameCongregation(resource.data)) ||
-        (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']) &&
-          request.resource.data.data is map &&
-          resource.data.data is map &&
-          request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['visitStatus', 'lat', 'lng', 'googleMapsLink', 'wazeLink'])
-        ) ||
-        (
-          isSameCongregation(resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']) &&
-          request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['isRevisiting'])
-        )
+        canGenerateLink(resource.data.get('congregationId', null)) ||
+        // Quem trabalha no link
+        (changesData(['visitStatus', 'lat', 'lng', 'googleMapsLink', 'wazeLink']) &&
+          isValidLink(resource.data.sharedListId)) ||
+        // Responsável ajusta o prazo ao devolver ou desfazer a devolução
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ttlExpiresAt']) &&
+          getList(resource.data.sharedListId).get('assignedTo', null) == request.auth.uid) ||
+        (isSameCongregation(resource.data) && changesData(['isRevisiting']))
       );
       allow delete: if (isAdmin() || isServant()) && isSameCongregation(resource.data);
-      
+
       match /visits/{id} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow write: if isAuthenticated() && (
+          isValidLink(get(/databases/$(database)/documents/shared_list_snapshots/$(snapId)).data.sharedListId) ||
+          caresFor(get(/databases/$(database)/documents/shared_list_snapshots/$(snapId)).data.congregationId)
+        );
       }
     }
 
     // 9. Pontos de Testemunho
     // Isolamento: Escritas restritas à mesma congregação.
     match /witnessing_points/{pointId} {
-      allow read: if isAuthenticated();
+      // Só o próprio usuário, ou um check-in vencido (mais de 5 horas), pode sair da lista
+      function mayLeave(gone, i) {
+        // Ternário: o índice só é lido quando existe (|| não garante isso na avaliação)
+        return gone.size() > i
+          ? (gone[i].get('uid', null) == request.auth.uid ||
+             gone[i].get('timestamp', request.time.toMillis()) < request.time.toMillis() - 18000000)
+          : true;
+      }
+
+      // Check-in/check-out de quem não gerencia o ponto
+      function onlyOwnCheckIn() {
+        let before = resource.data.get('activeUsers', []);
+        let after = request.resource.data.get('activeUsers', []);
+        let gone = before.removeAll(after);
+        let added = after.removeAll(before);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeUsers', 'status', 'updatedAt']) &&
+          after.size() - before.size() == added.size() - gone.size() &&
+          (added.size() == 1 ? added[0].get('uid', null) == request.auth.uid : added.size() == 0) &&
+          gone.size() <= 4 && mayLeave(gone, 0) && mayLeave(gone, 1) && mayLeave(gone, 2) && mayLeave(gone, 3);
+      }
+
+      allow read: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data);
-      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (isModerator() || hasPermission('witnessing', 'edit') || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeUsers', 'status', 'updatedAt', 'currentPublishers']));
+      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (isModerator() || hasPermission('witnessing', 'edit') || onlyOwnCheckIn());
       allow delete: if (isModerator() || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data);
     }
 
@@ -508,8 +737,7 @@ service cloud.firestore {
     }
 
     match /reports/{id} {
-      allow get: if true;
-      allow list: if isAdmin() || isServant() || hasPermission('reports', 'view');
+      allow get, list: if isAdmin() || isServant() || hasPermission('reports', 'view');
       allow write: if isAdmin() || isCircuitOverseer();
     }
 
@@ -550,8 +778,8 @@ service cloud.firestore {
     }
 
     match /system_logs/{id} {
-      allow create, read: if isAuthenticated();
-      allow update, delete: if isGlobalAdmin();
+      allow create: if isAuthenticated();
+      allow read, update, delete: if isGlobalAdmin();
     }
 
     // Fallback: Bloqueia tudo que não foi explicitamente permitido

@@ -63,7 +63,11 @@ export default function ReportsPage() {
         let cancelled = false;
         (async () => {
             try {
-                const snap = await getDocs(collection(db, 'congregations'));
+                // SC sem congregação só lista as do próprio circuito (firestore.rules)
+                const congsRef = collection(db, 'congregations');
+                const snap = await getDocs(isCircuitOverseer && !userCongregationId && userCircuitId
+                    ? query(congsRef, where('circuitCode', '==', userCircuitId))
+                    : congsRef);
                 if (cancelled) return;
                 const list = snap.docs
                     .map(d => ({ id: d.id, ...(d.data() as any) }))
@@ -85,7 +89,7 @@ export default function ReportsPage() {
             }
         })();
         return () => { cancelled = true; };
-    }, [canSelectCongregation, isAdminRoleGlobal, userCircuitId, userCongregationId]);
+    }, [canSelectCongregation, isAdminRoleGlobal, isCircuitOverseer, userCircuitId, userCongregationId]);
 
     // Redirect if not Elder/Servant or if user has no congregation (except Admin/SC)
     useEffect(() => {

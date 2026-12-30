@@ -10,10 +10,6 @@ import { getInviteBlockReason } from '@/lib/utils/inviteBlock';
 import { db } from '@/lib/firebase';
 import { logActivityMutation as logActivity } from '@/lib/contracts/mutations/auditMutations';
 import {
-    collection,
-    query,
-    where,
-    getDocs,
     doc,
     getDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
@@ -52,21 +48,19 @@ function InviteContent() {
 
             try {
                 // 1. Validate Token & Get Congregation
-                const congRef = collection(db, "congregations");
+                const inviteSnap = await getDoc(doc(db, 'invites', token));
+                const congId = inviteSnap.data()?.congregationId;
+                const congSnap = congId ? await getDoc(doc(db, 'congregations', congId)) : null;
 
-                // Busca por inviteToken (padrão atual)
-                const q = query(congRef, where("inviteToken", "==", token));
-                const querySnapshot = await getDocs(q);
-
-                if (querySnapshot.empty) {
+                if (!congSnap?.exists()) {
                     setError("Link de convite inválido ou expirado.");
                     setCongregationName("Convite Inválido");
                     setLoading(false);
                     return;
                 }
 
-                const congData = querySnapshot.docs[0].data();
-                setCongregationId(querySnapshot.docs[0].id);
+                const congData = congSnap.data();
+                setCongregationId(congSnap.id);
                 setCongregationName(congData.name || "Congregação sem nome");
                 setLoading(false);
 
@@ -102,6 +96,7 @@ function InviteContent() {
                 congregationId: congregationId,
                 circuitCode: congSnap.data()?.circuitCode || null,
                 role: 'PUBLICADOR',
+                joinProof: { inviteToken: token, at: serverTimestamp() },
                 updatedAt: serverTimestamp(),
                 email: user.email,
                 name: profileName || user.email?.split('@')[0]

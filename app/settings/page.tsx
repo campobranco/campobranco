@@ -23,7 +23,12 @@ import {
     deleteDoc,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-    addDoc
+    addDoc,
+// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
+// eslint-disable-next-line no-restricted-imports
+    setDoc,
+// TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
+    writeBatch
 } from 'firebase/firestore';
 import { db, auth, storage } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
@@ -578,14 +583,15 @@ const [uploading, setUploading] = useState(false);
 
                         if (congSnap.exists()) {
                             const congData = congSnap.data();
-                            let token = congData.inviteToken;
+                            const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', congregationId)));
+                            let token = invites.docs[0]?.id;
 
                             // Se não existe token, gera um automaticamente (apenas Ancião pode regenerar na UI)
                             if (!token && canManageMembers) {
                                 const generatedToken = crypto.randomUUID();
-                                await updateDoc(congRef, {
-                                    inviteToken: generatedToken,
-                                    updatedAt: serverTimestamp()
+                                await setDoc(doc(db, 'invites', generatedToken), {
+                                    congregationId,
+                                    createdAt: serverTimestamp()
                                 });
                                 token = generatedToken;
                             }
@@ -653,11 +659,12 @@ const [uploading, setUploading] = useState(false);
                 setGeneratingToken(true);
                 try {
                     const newToken = crypto.randomUUID();
-                    const congRef = doc(db, "congregations", congregationId!);
-                    await updateDoc(congRef, {
-                        inviteToken: newToken,
-                        updatedAt: serverTimestamp()
-                    });
+                    // Troca o convite numa só escrita: os anteriores deixam de valer
+                    const previous = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', congregationId!)));
+                    const batch = writeBatch(db);
+                    previous.docs.forEach(d => batch.delete(d.ref));
+                    batch.set(doc(db, 'invites', newToken), { congregationId, createdAt: serverTimestamp() });
+                    await batch.commit();
 
                     setInviteToken(newToken);
                     const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());

@@ -323,10 +323,10 @@ export default function DashboardPage() {
                     const syStartMs = syStart.getTime();
                     const syEndMs = syEnd.getTime();
 
-                    // Lotes de 15: a consulta de histórico combina `in` de congregações com `in` de 2 status,
-                    // e o Firestore aceita no máximo 30 combinações por consulta.
-                    for (let i = 0; i < congIds.length; i += 15) {
-                        const chunk = congIds.slice(i, i + 15);
+                    // Lotes de 8: para o SC sem congregação as regras leem cada congregação do `in`,
+                    // e uma consulta permite no máximo 10 leituras nas regras.
+                    for (let i = 0; i < congIds.length; i += 8) {
+                        const chunk = congIds.slice(i, i + 8);
                         const activeAddrQ = query(collection(db, 'addresses'), where('congregationId', 'in', chunk), where('isActive', '==', true));
                         const [cCount, tCount, aCount, vCount, historySnap, resAgg] = await Promise.all([
                             getCountFromServer(query(collection(db, 'cities'), where('congregationId', 'in', chunk))),

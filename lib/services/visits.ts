@@ -17,9 +17,12 @@ import {
     limit,
     writeBatch
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 
 const TABLE = 'visits';
+
+// Prova, para as regras, de qual link a escrita no endereço está vindo
+const linkProof = (listId: string) => ({ listId, at: serverTimestamp() });
 
 async function syncSnapshotVisitStatus(shareId: string, addressId: string, status: string) {
     try {
@@ -113,6 +116,10 @@ export async function reportVisit(shareId: string, visitData: any) {
             }
         });
 
+        // Autor: quem criou. A edição por outra pessoa do mesmo link não o substitui.
+        const uid = auth.currentUser?.uid ?? null;
+        delete finalVisitData.userId;
+
         let docId: string;
         if (visitData.addressId) {
             const existingQ = query(
@@ -130,11 +137,11 @@ export async function reportVisit(shareId: string, visitData: any) {
                 });
                 docId = existingDoc.id;
             } else {
-                const docRef = await addDoc(collection(db, TABLE), finalVisitData);
+                const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, userId: uid });
                 docId = docRef.id;
             }
         } else {
-            const docRef = await addDoc(collection(db, TABLE), finalVisitData);
+            const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, userId: uid });
             docId = docRef.id;
         }
 
@@ -144,8 +151,9 @@ export async function reportVisit(shareId: string, visitData: any) {
                 await updateDoc(doc(db, 'addresses', visitData.addressId), {
                     visitStatus: visitData.status,
                     lastVisitedAt: new Date().toISOString(),
-                    lastVisitedBy: visitData.userId || null,
-                    notes: visitData.notes || ''
+                    lastVisitedBy: uid,
+                    notes: visitData.notes || '',
+                    linkProof: linkProof(shareId)
                 });
             } catch (err) {
                 console.warn('Silent skip address update (permissions caching or timeout)', err);
@@ -207,7 +215,8 @@ export async function deleteVisitByAddressAndShare(addressId: string, shareId: s
             batch.update(doc(db, 'addresses', addressId), {
                 visitStatus: null,
                 lastVisitedAt: null,
-                lastVisitedBy: null
+                lastVisitedBy: null,
+                linkProof: linkProof(shareId)
             });
         } catch (err) {
             console.warn('Silent skip address reset', err);

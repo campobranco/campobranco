@@ -11,7 +11,7 @@ import {
     initializeTestEnvironment,
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -50,11 +50,13 @@ beforeEach(async () => {
             await setDoc(doc(db, 'users', id), data);
         }
         await setDoc(doc(db, 'cities/cityB'), { name: 'Cidade B', congregationId: 'congB' });
+        await setDoc(doc(db, 'invites/tokA'), { congregationId: 'congA' });
     });
 });
 
 const as = (uid: string, email = `${uid}@teste.com`) => env.authenticatedContext(uid, { email }).firestore();
 const user = (uid: string, id = uid) => doc(as(uid), 'users', id);
+const joinProof = () => ({ inviteToken: 'tokA', at: serverTimestamp() });
 
 describe('criação do próprio perfil', () => {
     const base = { email: 'x@teste.com', congregationId: null, permissions: null };
@@ -76,7 +78,7 @@ describe('criação do próprio perfil', () => {
 
     it('permite o primeiro login e o convite', async () => {
         await assertSucceeds(setDoc(user('novo'), { ...base, role: 'PUBLICADOR' }));
-        await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA' }, { merge: true }));
+        await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA', joinProof: joinProof() }, { merge: true }));
     });
 
     it('nenhum e-mail dá direito a criar o próprio perfil ADMIN', async () => {
@@ -187,7 +189,7 @@ describe('vínculo do próprio usuário a uma congregação', () => {
     });
 
     it('publicador sem congregação se vincula (convite)', async () => {
-        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA' }));
+        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', joinProof: joinProof() }));
     });
 
     it('SC entra e sai de congregação do próprio circuito', async () => {
@@ -231,8 +233,8 @@ describe('circuito', () => {
     });
 
     it('convite grava o vínculo junto com o circuito', async () => {
-        await assertFails(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C2' }));
-        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C1' }));
+        await assertFails(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C2', joinProof: joinProof() }));
+        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C1', joinProof: joinProof() }));
     });
 
     it('SC lê apenas usuários do próprio circuito', async () => {

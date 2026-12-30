@@ -55,6 +55,7 @@
 *.keystore
 !android/app/debug.keystore
 release-keystore-pass.txt
+credenciais.txt
 *.zip
 *.rar
 *.7z

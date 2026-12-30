@@ -892,12 +892,14 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     <VisitHistoryModal
                         onClose={() => setViewingHistoryItem(null)}
                         addressId={viewingHistoryItem.id}
+                        shareId={id as string}
                         address={viewingHistoryItem.street || viewingHistoryItem.name}
                         congregationType={congregationType}
                     />
                 )
             )}
-            {isResponsibilityModalOpen && (
+            {/* Aceitar o cartão é só para quem é da congregação dele, ou ainda sem vínculo */}
+            {isResponsibilityModalOpen && (!userCongregationId || userCongregationId === listData?.congregationId) && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
                     <div className="bg-surface border border-surface-border w-full max-w-sm rounded-[2rem] p-6 space-y-6 shadow-2xl animate-in zoom-in-95 duration-200">
                         <h2 className="text-xl font-black text-center text-main">{t('sharedList.acceptResponsibilityTitle')}</h2>

@@ -80,7 +80,10 @@ export default function VisitHistoryModal({
                 } else {
                     try {
                         const visitsRef = collection(db, 'visits');
-                        const q = query(visitsRef, where('addressId', '==', addressId));
+                        // Sem vínculo, as regras liberam só as visitas do link em uso
+                        const q = !congregationId && shareId
+                            ? query(visitsRef, where('sharedListId', '==', shareId), where('addressId', '==', addressId))
+                            : query(visitsRef, where('addressId', '==', addressId));
                         const snapshot = await getDocs(q);
                         const vList = snapshot.docs.map(d => ({
                             id: d.id,
@@ -183,7 +186,7 @@ export default function VisitHistoryModal({
         };
 
         fetchHistory();
-    }, [addressId, isSharedView, user, congregationId, sharedVisits]);
+    }, [addressId, isSharedView, shareId, user, congregationId, sharedVisits]);
 
     const getStatusIcon = (status: string) => {
         switch (status) {

@@ -5,9 +5,11 @@ import { logActivity } from './audit_logs';
 /**
  * Busca todas as congregações
  */
-export async function getCongregations() {
+export async function getCongregations(circuitCode?: string | null) {
     try {
-        const snapshot = await getDocs(collection(db, 'congregations'));
+        // SC sem congregação só lista as do próprio circuito (firestore.rules)
+        const ref = collection(db, 'congregations');
+        const snapshot = await getDocs(circuitCode ? query(ref, where('circuitCode', '==', circuitCode)) : ref);
         const congregations = snapshot.docs.map(doc => ({
             id: doc.id,
             ...(doc.data() as any)
@@ -109,6 +111,9 @@ export async function deleteCongregation(id: string, force: boolean = false) {
             }
         }
 
+        const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', id)));
+        await Promise.all(invites.docs.map(d => deleteDoc(d.ref)));
+
         await deleteDoc(doc(db, 'congregations', id));
 
         logActivity({
@@ -152,7 +157,7 @@ export async function migrateCongregation(oldId: string, newId: string) {
         }
 
         // 3. Update related collections
-        const collections = ['cities', 'users', 'territories', 'addresses', 'witnessing_points', 'shared_lists', 'visits'];
+        const collections = ['cities', 'users', 'territories', 'addresses', 'witnessing_points', 'shared_lists', 'visits', 'invites'];
         for (const collName of collections) {
             const q = query(collection(db, collName), where('congregationId', '==', oldId));
             const snapshot = await getDocs(q);
@@ -192,7 +197,7 @@ export async function migrateCongregation(oldId: string, newId: string) {
             metadata: {
                 oldId,
                 newId,
-                collectionsAffected: ['cities', 'users', 'territories', 'addresses', 'witnessing_points', 'shared_lists', 'visits']
+                collectionsAffected: ['cities', 'users', 'territories', 'addresses', 'witnessing_points', 'shared_lists', 'visits', 'invites']
             }
         });
 
