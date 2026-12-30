@@ -340,7 +340,7 @@ export default function AdminUsersPage() {
                 return;
             }
             if (editRoles.includes('ADMIN') || editRoles.includes('SC')) {
-                toast.error("Você não tem permissão para atribuir este nível de acesso.");
+                toast.error("Você não tem permissão para designar este privilégio.");
                 return;
             }
         }

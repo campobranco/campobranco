@@ -1,3 +1,7 @@
+## 1.1.34 - 2026-12-30
+
+- **Correções lote 12 — linguagem de privilégio**: texto "nível de acesso" trocado por "designar este privilégio" na tela de usuários.
+
 ## 1.1.33 - 2026-12-30
 
 - **Correções lote 11 — código morto de LGPD**: removido lib/lgpd-registry.ts, sem uso. Referências históricas às coleções lgpd_logs/lgpd_requests mantidas para compatibilidade de migração. lib/rate-limit.ts mantido para depois.
