@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { auth, db } from "@/lib/firebase";
-import { UserPermissions, getRoleFlags, checkPermission } from "@/lib/rbac";
+import { UserPermissions, getRoleFlags, checkPermission, isMasterEmail, resolveRole } from "@/lib/rbac";
 import { ensureUserProfileMutation, updateUserNotificationsMutation } from "@/lib/contracts/mutations/authMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 
@@ -233,6 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         console.log(`[AUTH] Iniciando listener de perfil: users/${user.uid}`);
         const userRef = doc(db, 'users', user.uid);
+        const isMaster = user.emailVerified && isMasterEmail(user.email);
 
         // Sem comprovação (erro ou demora): cai no modal, sem revogar um aceite já comprovado
         const markUnproven = () => setTermsCheck(prev => prev?.uid === user.uid ? prev : { uid: user.uid, accepted: false });
@@ -247,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 if (userSnap.exists() && data) {
                     setTermsCheck({ uid: user.uid, accepted: Boolean(data.termsAcceptedAt) });
                     setCircuitId(data.circuitId || null);
-                    const assignedRole = data.role || 'PUBLICADOR';
+                    const assignedRole = resolveRole(data.role, isMaster);
                     console.log(`[AUTH] Perfil carregado -> User: ${user.email} | Role: ${assignedRole} | CongregationId: ${data.congregationId || 'NULL'}`);
                     setRole(assignedRole);
                     setPermissions(normalizePermissions(data.permissions ?? null));
@@ -296,7 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         });
                     }
 
-                    setRole('PUBLICADOR');
+                    setRole(resolveRole(null, isMaster));
                     setCongregationId(null);
                     if (typeof window !== 'undefined') {
                         localStorage.removeItem('selectedCongregationId');

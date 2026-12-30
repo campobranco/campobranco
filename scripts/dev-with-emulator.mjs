@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
 
 const emulatorEnv = {
@@ -33,6 +33,11 @@ function waitForPort(port, host = '127.0.0.1', timeoutMs = 60000) {
 // Com um emulador já rodando (ex.: `firebase emulators:exec` no CI), reutiliza-o sem rodar o seed.
 // Subir um segundo falharia por porta ocupada e derrubaria este processo.
 const reuseEmulator = await waitForPort(8080, '127.0.0.1', 0).then(() => true, () => false);
+
+// O emulador lê firestore.generated.rules (firebase.json)
+if (!reuseEmulator && spawnSync(process.execPath, ['scripts/build-firestore-rules.mjs', '--emulator'], { stdio: 'inherit' }).status !== 0) {
+    process.exit(1);
+}
 
 const emulator = reuseEmulator ? null : spawn('npx', [
     'firebase',

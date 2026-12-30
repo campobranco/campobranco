@@ -73,6 +73,16 @@ describe('AuthMutations - ensureUserProfileMutation', () => {
         expect(roles).toEqual(['PUBLICADOR']);
     });
 
+    it('não copia o ADMIN de um pré-cadastro antigo', async () => {
+        const { getDocs } = jest.requireMock('firebase/firestore');
+        getDocs.mockResolvedValueOnce({ empty: false, docs: [{ id: 'pre', data: () => ({ role: 'ADMIN' }) }] });
+        (setDoc as jest.Mock).mockClear();
+
+        await ensureUserProfileMutation({ uid: 'u-pre', email: 'pre@exemplo.com', displayName: 'P' });
+
+        expect((setDoc as jest.Mock).mock.calls[0][1].role).toBe('PUBLICADOR');
+    });
+
     it('os papéis válidos são os reais do sistema (SC incluso)', async () => {
         expect([...VALID_USER_ROLES].sort()).toEqual(['ADMIN', 'ANCIAO', 'PUBLICADOR', 'SC', 'SERVO']);
         const result = await ensureUserProfileMutation({

@@ -7,6 +7,7 @@ import { Users, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { InviteCardSkeleton } from '@/app/components/Skeleton';
 import { toast } from 'sonner';
 import { getInviteBlockReason } from '@/lib/utils/inviteBlock';
+import { isMasterEmail } from '@/lib/rbac';
 import { db } from '@/lib/firebase';
 import { logActivityMutation as logActivity } from '@/lib/contracts/mutations/auditMutations';
 import {
@@ -155,7 +156,11 @@ function InviteContent() {
                 return;
             }
 
-            const blockReason = getInviteBlockReason(userData, congregationId, congregationName);
+            const blockReason = getInviteBlockReason(
+                userData && isMasterEmail(user.email) ? { ...userData, role: 'ADMIN' } : userData,
+                congregationId,
+                congregationName
+            );
             if (blockReason) {
                 setNotice({ message: blockReason, canRetry: false });
                 setAccepting(false);

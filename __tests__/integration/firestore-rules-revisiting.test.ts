@@ -4,7 +4,6 @@
  * Executar com:
  *   npx firebase emulators:exec --only firestore --project demo-rules "npx jest __tests__/integration/firestore-rules"
  */
-import { readFileSync } from 'fs';
 import {
     assertFails,
     assertSucceeds,
@@ -12,13 +11,16 @@ import {
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { buildRules, claims } from './helpers/rules';
+
+jest.setTimeout(30000);
 
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {
     env = await initializeTestEnvironment({
         projectId: 'demo-rules-revisit',
-        firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+        firestore: { rules: buildRules(), host: '127.0.0.1', port: 8080 },
     });
 });
 
@@ -37,7 +39,7 @@ beforeEach(async () => {
     });
 });
 
-const as = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@teste.com` }).firestore();
+const as = (uid: string) => env.authenticatedContext(uid, claims(uid)).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 const mark = { isRevisiting: true, revisitingBy: 'Pub A' };
 

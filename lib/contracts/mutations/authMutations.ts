@@ -24,7 +24,7 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
     
     const userName = (input.displayName && input.displayName.trim()) ? input.displayName.trim() : userEmail.split('@')[0];
     
-    // O cliente nunca grava ADMIN: o master é definido fora do app (ver README)
+    // O cliente nunca grava ADMIN: o master é reconhecido pelo e-mail (ver README)
     const assignedRole = 'PUBLICADOR';
 
     const userRef = doc(db, 'users', input.uid);
@@ -57,7 +57,8 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
             }
 
             const finalName = preCreatedData?.name || userName;
-            const finalRole = preCreatedData?.role || assignedRole;
+            // Pré-cadastro antigo com ADMIN gravado não vale e as regras recusariam a cópia
+            const finalRole = preCreatedData?.role && preCreatedData.role !== 'ADMIN' ? preCreatedData.role : assignedRole;
             const finalCongId = preCreatedData?.congregationId || null;
             const finalPermissions = preCreatedData?.permissions || null;
 

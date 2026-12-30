@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isMasterEmail } from '@/lib/rbac';
 import { saveCircuitMutation, deleteCircuitMutation } from '@/lib/contracts/mutations/circuitMutations';
 import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
@@ -99,7 +100,7 @@ export default function AdminCircuitsPage() {
                     id: doc.id,
                     ...(doc.data() as any)
                 }))
-                .filter((u: UserOption) => u.role !== 'ADMIN')
+                .filter((u: UserOption) => u.role !== 'ADMIN' && !isMasterEmail(u.email))
                 .sort((a: UserOption, b: UserOption) =>
                     (a.name || a.email || '').localeCompare(b.name || b.email || '')
                 ) as UserOption[];

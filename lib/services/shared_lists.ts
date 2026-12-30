@@ -23,6 +23,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules';
 import { logActivity } from './audit_logs';
+import { isMasterEmail, resolveRole } from '../rbac';
 
 const LISTS_TABLE = 'shared_lists';
 const SNAPSHOTS_TABLE = 'shared_list_snapshots';
@@ -913,7 +914,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                 if (userDoc.exists()) {
                     const userData = userDoc.data() as any;
                     // Só publicador é vinculado automaticamente (firestore.rules); quem tem cargo aceita o cartão sem vínculo
-                    const isPublisher = !userData?.role || userData.role === 'PUBLICADOR';
+                    const isPublisher = resolveRole(userData?.role, isMasterEmail(auth.currentUser?.email)) === 'PUBLICADOR';
                     if (userData && !userData.congregationId && isPublisher) {
                         const congSnap = await getDoc(doc(db, 'congregations', userCongregationId));
                         await updateDoc(userRef, {

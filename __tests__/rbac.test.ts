@@ -1,4 +1,4 @@
-import { checkPermission, getRoleFlags, RBACContext } from '../lib/rbac';
+import { checkPermission, getRoleFlags, RBACContext, isMasterEmail, resolveRole } from '../lib/rbac';
 
 describe('RBAC - Role Based Access Control', () => {
 
@@ -163,5 +163,28 @@ describe('RBAC - Role Based Access Control', () => {
             expect(checkPermission(pub, 'management.remove')).toBe(false);
         });
     });
-});
 
+    describe('master e papel efetivo', () => {
+        afterEach(() => { delete process.env.NEXT_PUBLIC_MASTER_EMAIL; });
+
+        it('reconhece só o e-mail configurado, sem diferenciar maiúsculas', () => {
+            process.env.NEXT_PUBLIC_MASTER_EMAIL = ' Master@Example.com ';
+            expect(isMasterEmail('master@example.com')).toBe(true);
+            expect(isMasterEmail('outra@example.com')).toBe(false);
+        });
+
+        it('sem configuração não existe master', () => {
+            expect(isMasterEmail('master@example.com')).toBe(false);
+            expect(isMasterEmail('')).toBe(false);
+            expect(isMasterEmail(undefined)).toBe(false);
+        });
+
+        it('ADMIN vem só do master', () => {
+            expect(resolveRole(undefined, true)).toBe('ADMIN');
+            expect(resolveRole('PUBLICADOR', true)).toBe('ADMIN');
+            expect(resolveRole('ADMIN', false)).toBe('PUBLICADOR');
+            expect(resolveRole('ANCIAO', false)).toBe('ANCIAO');
+            expect(resolveRole(null, false)).toBe('PUBLICADOR');
+        });
+    });
+});

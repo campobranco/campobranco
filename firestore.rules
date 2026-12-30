@@ -11,13 +11,24 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Busca o papel do usuário (padrão: PUBLICADOR) de forma robusta.
-    // users/{uid}.role é a única fonte de ADMIN, aqui e no cliente. O ADMIN (master) de cada
-    // instalação é gravado fora do app (Console do Firebase ou scripts/set-master-admin.mjs).
+    // E-mail master desta instalação. O marcador é substituído no deploy por
+    // scripts/build-firestore-rules.mjs; sem a substituição, ninguém é ADMIN.
+    function masterEmail() {
+      return '__MASTER_EMAIL__';
+    }
+
+    // Único ADMIN. Exige e-mail verificado: sem isso, quem registrasse o endereço primeiro viraria ADMIN.
+    function isMaster() {
+      return isAuthenticated() &&
+             request.auth.token.get('email_verified', false) == true &&
+             request.auth.token.get('email', '').lower() == masterEmail();
+    }
+
+    // Papel efetivo (padrão: PUBLICADOR). ADMIN vem só do e-mail master: 'ADMIN' gravado
+    // no documento de qualquer outra conta não vale nada.
     function getAuthRole() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
-             ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'PUBLICADOR')
-             : 'PUBLICADOR';
+      let stored = getUserData().get('role', 'PUBLICADOR');
+      return isMaster() ? 'ADMIN' : (stored == 'ADMIN' ? 'PUBLICADOR' : stored);
     }
 
     // getAuthRole() lê o banco: chame uma única vez por função (limite de 1000 expressões por requisição)
@@ -104,8 +115,8 @@ service cloud.firestore {
     function canReadField(data) {
       let me = getUserData();
       return isAuthenticated() && (
+        isMaster() ||
         me.get('congregationId', null) != null ||
-        me.get('role', '') == 'ADMIN' ||
         (
           me.get('role', '') == 'SC' && me.get('circuitId', null) != null &&
           get(/databases/$(database)/documents/congregations/$(data.congregationId)).data.get('circuitCode', null) == me.get('circuitId', null)
@@ -118,7 +129,7 @@ service cloud.firestore {
     function caresFor(congId) {
       let me = getUserData();
       return isAuthenticated() && (
-        me.get('role', '') == 'ADMIN' ||
+        isMaster() ||
         (
           congId != null && me.get('congregationId', null) == congId &&
           (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('maps', 'edit'))
@@ -130,7 +141,7 @@ service cloud.firestore {
     function canGenerateLink(congId) {
       let me = getUserData();
       return isAuthenticated() && (
-        me.get('role', '') == 'ADMIN' ||
+        isMaster() ||
         (
           congId != null && me.get('congregationId', null) == congId &&
           (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('links', 'create'))
@@ -226,7 +237,13 @@ service cloud.firestore {
     }
 
     // --- ADMIN MASTER ---
-    // Nenhum cliente, nem o próprio ADMIN, cria, promove ou rebaixa um ADMIN.
+    // Nenhum cliente, nem o próprio master, grava, designa ou remove ADMIN em documentos.
+
+    // A tela reconhece o master na lista de membros pelo e-mail do perfil: só o próprio grava esse valor
+    function claimsMasterEmail(data) {
+      let email = data.get('email', '');
+      return email is string && email.lower() == masterEmail() && !isMaster();
+    }
 
     function createsNoAdmin(data) {
       return data.get('role', 'PUBLICADOR') != 'ADMIN' &&
@@ -336,8 +353,8 @@ service cloud.firestore {
     // 1. Congregações
     match /circuits/{circuitId} {
       allow read: if isAuthenticated() && (
+        isMaster() ||
         getUserData().get('congregationId', null) != null ||
-        getUserData().get('role', '') == 'ADMIN' ||
         (getUserData().get('role', '') == 'SC' && resource.data.get('code', null) == getUserData().get('circuitId', ''))
       );
       allow write: if isGlobalAdmin();
@@ -347,8 +364,8 @@ service cloud.firestore {
       // get por ID é público: o link compartilhado e o convite mostram nome e tipo.
       allow get: if true;
       allow list: if isAuthenticated() && (
+        isMaster() ||
         getUserData().get('congregationId', null) != null ||
-        getUserData().get('role', '') == 'ADMIN' ||
         (getUserData().get('role', '') == 'SC' && resource.data.get('circuitCode', null) == getUserData().get('circuitId', ''))
       );
       allow create, delete: if isGlobalAdmin();
@@ -383,7 +400,8 @@ service cloud.firestore {
         (isCircuitOverseer() && getUserData().get('circuitId', null) != null && resource.data.get('circuitCode', null) == getUserData().get('circuitId', null)) ||
         ((isServant() || isElder() || hasPermission('members', 'manage')) && isOwnCongregation(resource.data))
       );
-      allow create: if isAuthenticated() && createsNoAdmin(request.resource.data) && (
+      allow create: if isAuthenticated() && createsNoAdmin(request.resource.data) &&
+        !claimsMasterEmail(request.resource.data) && (
         isAdmin() ||
         // Próprio perfil (primeiro login ou convite): sempre como PUBLICADOR
         (
@@ -397,7 +415,8 @@ service cloud.firestore {
           canCreateCircuitMember(request.resource.data)
         ))
       );
-      allow update: if isAuthenticated() && keepsAdminUntouched() && (
+      allow update: if isAuthenticated() && keepsAdminUntouched() &&
+        (!('email' in request.resource.data.diff(resource.data).affectedKeys()) || !claimsMasterEmail(request.resource.data)) && (
         isAdmin() ||
         (request.auth.uid == userId ? canUpdateSelf() : canUpdateOther())
       );
@@ -665,7 +684,7 @@ service cloud.firestore {
       allow get: if true;
       // Consulta só de link válido; com vínculo, como os endereços
       allow list: if (isAuthenticated() && (
-          getUserData().get('congregationId', null) != null || getUserData().get('role', '') == 'ADMIN'
+          isMaster() || getUserData().get('congregationId', null) != null
         )) || isValidLink(resource.data.sharedListId);
       allow create: if isAuthenticated() &&
         canGenerateLink(request.resource.data.get('congregationId', null)) &&

@@ -21,6 +21,19 @@ export interface RBACContext {
     permissions?: UserPermissions | null;
 }
 
+// E-mail master da instalação, o mesmo que o deploy grava nas regras. A referência literal
+// permite que o Next a embuta no bundle.
+export const isMasterEmail = (email: string | null | undefined): boolean => {
+    const master = process.env.NEXT_PUBLIC_MASTER_EMAIL?.trim().toLowerCase();
+    return !!master && email?.trim().toLowerCase() === master;
+};
+
+// Papel efetivo, como no firestore.rules: ADMIN vem só do master; 'ADMIN' gravado não vale
+export const resolveRole = (storedRole: string | null | undefined, isMaster: boolean): string => {
+    if (isMaster) return 'ADMIN';
+    return !storedRole || storedRole === 'ADMIN' ? 'PUBLICADOR' : storedRole;
+};
+
 export const getRoleFlags = (role: string | null) => {
     const isAdminRoleGlobal = role === 'ADMIN';
     const isCircuitOverseer = role === 'SC';

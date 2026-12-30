@@ -57,7 +57,8 @@
   ],
   "firestore": {
     "database": "default",
-    "rules": "firestore.rules",
+    "rules": "firestore.generated.rules",
+    "predeploy": "node scripts/build-firestore-rules.mjs",
     "indexes": "firestore.indexes.json"
   },
   "emulators": {

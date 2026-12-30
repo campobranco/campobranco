@@ -52,6 +52,7 @@ import { toast } from 'sonner';
 import { updateUser, deleteUser } from '@/lib/services/admin';
 import DropDownItem from '@/app/components/DropDownItem';
 import ActionSheetModal from '@/app/components/ActionSheetModal';
+import { isMasterEmail, resolveRole } from '@/lib/rbac';
 
 
 
@@ -91,6 +92,11 @@ const getUserCircuit = (u: UserProfile, congs: Congregation[]) => {
     if (!u.congregationId) return u.circuitCode || '';
     return getCongCircuit(congs.find(c => c.id === u.congregationId));
 };
+
+// Papéis exibidos: ADMIN é só o master; o gravado segue intacto em `u` para as regras
+const shownRoles = (u: UserProfile) => isMasterEmail(u.email)
+    ? ['ADMIN']
+    : (u.roles || [u.role]).map(role => resolveRole(role, false));
 
 const ADMIN_PAGE_SIZE = 200;
 
@@ -328,7 +334,7 @@ export default function AdminUsersPage() {
         }
 
         if (!isAdminRoleGlobal) {
-            if (editingUser.role === 'ADMIN' || (editingUser.roles && editingUser.roles.includes('ADMIN'))) {
+            if (isMasterEmail(editingUser.email) || editingUser.role === 'ADMIN' || (editingUser.roles && editingUser.roles.includes('ADMIN'))) {
                 toast.error("Você não pode editar um Admin.");
                 return;
             }
@@ -463,7 +469,7 @@ export default function AdminUsersPage() {
             return;
         }
 
-        if (targetUser.role === 'ADMIN' && !isAdminRoleGlobal) {
+        if ((isMasterEmail(targetUser.email) || targetUser.role === 'ADMIN') && !isAdminRoleGlobal) {
             toast.error("Apenas Admins podem excluir outros Admins.");
             return;
         }
@@ -505,7 +511,7 @@ export default function AdminUsersPage() {
     };
 
     const filteredUsers = users.filter(u => {
-        const isTargetAdmin = u.role === 'ADMIN' || (Array.isArray(u.roles) && u.roles.includes('ADMIN'));
+        const isTargetAdmin = isMasterEmail(u.email) || u.role === 'ADMIN' || (Array.isArray(u.roles) && u.roles.includes('ADMIN'));
         if (!isAdminRoleGlobal && isTargetAdmin) return false;
         if (isCircuitOverseer && !isAdminRoleGlobal && userCircuitId) {
             const circuitCongIds = new Set(
@@ -650,7 +656,7 @@ export default function AdminUsersPage() {
 
                                     <div className="mt-4 pt-4 border-t border-surface-border flex items-center justify-between">
                                         <div className="flex gap-2">
-                                            {(u.roles || [u.role]).map(role => {
+                                            {shownRoles(u).map(role => {
                                                 const def = ROLE_DEFINITIONS.find(r => r.value === role);
                                                 return (
                                                     <span key={role} className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${def?.color || 'bg-background text-muted border-surface-border'}`}>

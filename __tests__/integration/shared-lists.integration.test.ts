@@ -21,6 +21,8 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
+jest.setTimeout(30000);
+
 describe('Integration: Shared Links — Firestore Emulator', () => {
 
     beforeEach(async () => {
@@ -63,7 +65,7 @@ describe('Integration: Shared Links — Firestore Emulator', () => {
         // Usuário autenticado para passar pelas firestore.rules
         batch.set(db.collection('users').doc('user-123'), {
             name: 'User Test',
-            role: 'ADMIN',
+            role: 'ANCIAO',
             congregationId: 'CONG-XYZ'
         });
 
@@ -78,8 +80,8 @@ describe('Integration: Shared Links — Firestore Emulator', () => {
         // Garante que o UID criado é mapeado para o admin user no DB
         if (auth.currentUser) {
             await db.collection('users').doc(auth.currentUser.uid).set({
-                name: 'Admin Tester',
-                role: 'ADMIN',
+                name: 'Elder Tester',
+                role: 'ANCIAO',
                 congregationId: 'CONG-XYZ'
             });
         }

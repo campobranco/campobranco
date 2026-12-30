@@ -3,6 +3,7 @@
  * Sentry e devolvidas como resultado tipado, sem rejeitar a promise.
  */
 import * as Sentry from '@sentry/nextjs';
+import { auth } from '@/lib/firebase';
 import { addDoc, getDoc } from 'firebase/firestore';
 import { logActivity, logPermissionDenied } from '../lib/services/audit_logs';
 import { logActivityMutation } from '../lib/contracts/mutations/auditMutations';
@@ -39,12 +40,21 @@ describe('auditoria: falhas não são silenciosas', () => {
 
     afterEach(() => consoleSpy.mockRestore());
 
-    it('o papel registrado vem do perfil, não de um e-mail configurado', async () => {
+    it('registra o master verificado como ADMIN', async () => {
         process.env.NEXT_PUBLIC_MASTER_EMAIL = 'pessoa@example.com';
+        (auth.currentUser as { emailVerified?: boolean }).emailVerified = true;
         await logActivity(entry);
         delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+        delete (auth.currentUser as { emailVerified?: boolean }).emailVerified;
 
-        expect(addDocMock.mock.calls[0][1].role).toBe('SERVO');
+        expect(addDocMock.mock.calls[0][1].role).toBe('ADMIN');
+    });
+
+    it('não registra ADMIN pelo role gravado de quem não é o master', async () => {
+        getDocMock.mockResolvedValue({ exists: () => true, data: () => ({ role: 'ADMIN' }) });
+        await logActivity(entry);
+
+        expect(addDocMock.mock.calls[0][1].role).toBe('PUBLICADOR');
     });
 
     it('devolve falha tipada e reporta ao Sentry quando a gravação falha', async () => {

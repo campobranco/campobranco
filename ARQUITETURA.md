@@ -106,8 +106,8 @@ Os contadores são armazenados em um objeto aninhado `stats` no documento de cad
 
 ## 8. Instalação e Primeiro Acesso (Zero Configuration Admin)
 
-*   **Master Admin**: Um único ADMIN por instalação. `users/{uid}.role` é a única fonte, no app e no `firestore.rules`.
-*   **Bootstrap**: Gravado fora do app, pelo Console do Firebase ou por `scripts/set-master-admin.mjs` (passo a passo no README). O cliente nunca grava `ADMIN`.
+*   **Master Admin**: Um único ADMIN por instalação: o e-mail de `NEXT_PUBLIC_MASTER_EMAIL`, verificado, no app e nas regras. `role: "ADMIN"` gravado não concede nada.
+*   **Regras no deploy**: `scripts/build-firestore-rules.mjs` grava o e-mail no marcador do `firestore.rules` e gera `firestore.generated.rules` (passo a passo no README). O cliente nunca grava `ADMIN`.
 
 ---
 ### 📈 Registro de Melhorias Recentes:

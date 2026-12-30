@@ -1,6 +1,5 @@
 /**
- * O cargo exibido pela tela vem só de users/{uid}.role, a mesma fonte das regras.
- * Nenhum e-mail configurado transforma alguém em ADMIN no cliente.
+ * A tela e as regras concordam: ADMIN é só o e-mail master configurado, verificado.
  */
 import { AuthProvider } from '../app/context/AuthContext';
 import { onIdTokenChanged } from 'firebase/auth';
@@ -28,7 +27,7 @@ jest.mock('react', () => {
 });
 
 const EMAIL = 'master@example.com';
-const firebaseUser = { uid: 'u1', email: EMAIL, getIdToken: async () => 'token' };
+const firebaseUser = { uid: 'u1', email: EMAIL, emailVerified: true, getIdToken: async () => 'token' };
 
 // Monta o provider real e devolve o valor atual do contexto
 const mountProvider = () => {
@@ -72,9 +71,9 @@ describe('AuthProvider: cargo de ADMIN', () => {
     let emitAuth: (user: object) => Promise<void>;
     let emitProfile: (snap: object) => Promise<void>;
 
-    const login = async (profile: object | null) => {
+    const login = async (profile: object | null, identity: Partial<typeof firebaseUser> = {}) => {
         const auth = mountProvider();
-        await emitAuth(firebaseUser);
+        await emitAuth({ ...firebaseUser, ...identity });
         await emitProfile({ exists: () => profile !== null, data: () => profile, metadata: { fromCache: false } });
         return auth();
     };
@@ -96,22 +95,28 @@ describe('AuthProvider: cargo de ADMIN', () => {
         jest.restoreAllMocks();
     });
 
-    it('não mostra ADMIN para quem o documento trata como publicador', async () => {
-        const auth = await login({ role: 'PUBLICADOR' });
-        expect(auth.role).toBe('PUBLICADOR');
-        expect(auth.isAdminRoleGlobal).toBe(false);
-    });
-
-    it('perfil ainda inexistente nasce como publicador', async () => {
-        const auth = await login(null);
-        expect(auth.role).toBe('PUBLICADOR');
-        expect(auth.isAdminRoleGlobal).toBe(false);
-    });
-
-    it('mostra ADMIN para quem o documento diz que é ADMIN, sem e-mail configurado', async () => {
-        delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
-        const auth = await login({ role: 'ADMIN' });
+    it.each([
+        ['sem role', {}],
+        ['como publicador', { role: 'PUBLICADOR' }],
+        ['inexistente', null],
+    ])('mostra ADMIN para o master com perfil %s', async (_label, profile) => {
+        const auth = await login(profile);
         expect(auth.role).toBe('ADMIN');
         expect(auth.isAdminRoleGlobal).toBe(true);
+    });
+
+    it.each([
+        ['outra conta com role ADMIN gravado', { email: 'outra@example.com' }],
+        ['o e-mail master não verificado', { emailVerified: false }],
+    ])('não mostra ADMIN para %s', async (_label, identity) => {
+        const auth = await login({ role: 'ADMIN' }, identity);
+        expect(auth.role).toBe('PUBLICADOR');
+        expect(auth.isAdminRoleGlobal).toBe(false);
+    });
+
+    it('sem master configurado ninguém é ADMIN', async () => {
+        delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+        const auth = await login({ role: 'ADMIN' });
+        expect(auth.role).toBe('PUBLICADOR');
     });
 });

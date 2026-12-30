@@ -1,6 +1,7 @@
 import { collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './audit_logs';
+import { isMasterEmail } from '../rbac';
 
 /**
  * Busca todas as congregações
@@ -477,7 +478,7 @@ export async function saveCircuit(data: { id?: string; code: string; region?: st
                 return { success: false, error: 'Usuário selecionado não encontrado.' };
             }
             const nextUserData = nextUserSnap.data();
-            if (nextUserData?.role === 'ADMIN') {
+            if (nextUserData?.role === 'ADMIN' || isMasterEmail(nextUserData?.email)) {
                 return { success: false, error: 'Não é possível associar um Administrador global como Superintendente de Circuito.' };
             }
 

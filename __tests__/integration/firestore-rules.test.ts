@@ -4,7 +4,6 @@
  * Executar com:
  *   npx firebase emulators:exec --only firestore --project demo-rules "npx jest __tests__/integration/firestore-rules"
  */
-import { readFileSync } from 'fs';
 import {
     assertFails,
     assertSucceeds,
@@ -12,13 +11,16 @@ import {
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { buildRules, claims } from './helpers/rules';
+
+jest.setTimeout(30000);
 
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {
     env = await initializeTestEnvironment({
         projectId: 'demo-rules',
-        firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+        firestore: { rules: buildRules(), host: '127.0.0.1', port: 8080 },
     });
 });
 
@@ -54,7 +56,7 @@ beforeEach(async () => {
     });
 });
 
-const as = (uid: string, email = `${uid}@teste.com`) => env.authenticatedContext(uid, { email }).firestore();
+const as = (uid: string, token = claims(uid)) => env.authenticatedContext(uid, token).firestore();
 const user = (uid: string, id = uid) => doc(as(uid), 'users', id);
 const joinProof = () => ({ inviteToken: 'tokA', at: serverTimestamp() });
 
@@ -82,7 +84,7 @@ describe('criação do próprio perfil', () => {
     });
 
     it('nenhum e-mail dá direito a criar o próprio perfil ADMIN', async () => {
-        await assertFails(setDoc(doc(as('mestre', 'admin@example.com'), 'users/mestre'), { ...base, role: 'ADMIN' }));
+        await assertFails(setDoc(doc(as('mestre', { email: 'admin@example.com', email_verified: true }), 'users/mestre'), { ...base, role: 'ADMIN' }));
     });
 });
 
@@ -251,7 +253,7 @@ describe('circuito', () => {
 
 describe('pré-cadastro (limitação conhecida)', () => {
     it('usuário sem perfil não consegue buscar o pré-cadastro pelo e-mail', async () => {
-        const db = as('novo', 'novo@teste.com');
+        const db = as('novo');
         await assertFails(getDocs(query(collection(db, 'users'), where('email', '==', 'novo@teste.com'))));
     });
 });
@@ -263,13 +265,7 @@ describe('ADMIN master único', () => {
             await setDoc(doc(ctx.firestore(), 'users', id), data);
         });
 
-    it('as regras não reconhecem ninguém pelo e-mail', () => {
-        const rules = readFileSync('firestore.rules', 'utf8');
-        expect(rules).not.toMatch(/token\.email/);
-        expect(rules).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
-    });
-
-    it('quem já tem role ADMIN no documento continua com acesso total', async () => {
+    it('o master com role ADMIN antigo no documento continua com acesso total', async () => {
         await assertSucceeds(getDoc(user('admin', 'pubB')));
         await assertSucceeds(setDoc(doc(as('admin'), 'circuits/C9'), { code: 'C9' }));
         await assertSucceeds(updateDoc(user('admin'), { name: 'Outro', termsAcceptedAt: new Date() }));

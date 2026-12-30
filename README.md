@@ -116,35 +116,31 @@ npm run dev
 
 Toda a infraestrutura do projeto foi desenhada sob uma política **Zero Trust** utilizando regras de segurança rígidas no Firestore:
 - **Zero Trust Rules:** Validações finas baseadas no papel do usuário logado diretamente no `firestore.rules`.
-- **Master Admin:** Cada instalação tem um único ADMIN, definido no Firestore por quem instala (veja [Primeiro acesso: virar o ADMIN](#primeiro-acesso-virar-o-admin)). Nenhuma tela do app cria, promove ou rebaixa um ADMIN.
+- **Master Admin:** Cada instalação tem um único ADMIN: o e-mail master configurado por quem instala (veja [Primeiro acesso: o e-mail master](#primeiro-acesso-o-e-mail-master)). Nenhuma tela do app cria, designa ou remove um ADMIN.
 
-### Primeiro acesso: virar o ADMIN
+### Primeiro acesso: o e-mail master
 
-O ADMIN é o usuário cujo documento `users/{uid}` tem `role: "ADMIN"`. Faça isso uma vez, na sua própria instalação.
+O **único ADMIN** é a conta cujo e-mail está em `NEXT_PUBLIC_MASTER_EMAIL`. Não há o que gravar no banco: um `role: "ADMIN"` em `users/{uid}` de qualquer outra conta não vale nada.
 
-**Antes do primeiro login**
+A conta precisa ter o **e-mail verificado** (o login com Google já atende). O valor fica visível no bundle publicado do app, como toda variável `NEXT_PUBLIC_*`.
+
+**Instalação**
 1. Crie o projeto no Firebase, ative o **Authentication** (provedor Google) e crie o banco **Firestore** com o ID `default`.
-2. Copie `.env.example` para `.env` e preencha a configuração do seu projeto (`NEXT_PUBLIC_FIREBASE_*`) e, se quiser, `NEXT_PUBLIC_SUPPORT_EMAIL`. Não há e-mail de administrador para configurar.
+2. Copie `.env.example` para `.env`, preencha a configuração do seu projeto (`NEXT_PUBLIC_FIREBASE_*`) e coloque o seu e-mail em `NEXT_PUBLIC_MASTER_EMAIL`.
 3. Publique as regras: `npx firebase-tools deploy --only firestore:rules --project <seu-projeto>`.
-4. Publique ou rode o app e **entre uma vez** com a conta que será o ADMIN. Ela nasce como PUBLICADOR.
+4. Publique ou rode o app e entre com a conta master.
 
-**Promova a sua conta (escolha um caminho)**
+**Como o e-mail chega às regras**
 
-- **Console do Firebase (sem instalar nada):** Firestore Database → banco `default` → coleção `users` → documento com o seu UID (o mesmo da aba Authentication) → altere o campo `role` para `ADMIN` (texto, em maiúsculas).
-- **Script:** com credencial de administrador do projeto (`gcloud auth application-default login`, ou `GOOGLE_APPLICATION_CREDENTIALS` apontando para uma chave de conta de serviço que fique fora do repositório). Com `gcloud`, se o script pedir um *quota project*, rode `gcloud auth application-default set-quota-project <seu-projeto>`:
+As regras do Firestore não leem variáveis de ambiente. O `firestore.rules` versionado tem só um marcador; `scripts/build-firestore-rules.mjs` gera `firestore.generated.rules` (fora do git) com o seu e-mail, e é esse arquivo que o `firebase.json` publica. O `firebase deploy` roda o script sozinho e **falha** se a variável estiver ausente ou inválida. Para só gerar e conferir: `npm run rules:build`. Não publique o `firestore.rules` pelo Console: com o marcador, ninguém é ADMIN.
 
-```bash
-# Simula e mostra o que seria feito
-node scripts/set-master-admin.mjs --project=<seu-projeto> --email=voce@example.com
-# Grava
-node scripts/set-master-admin.mjs --project=<seu-projeto> --email=voce@example.com --apply
-```
+**Deploy pelo GitHub Actions**
 
-O app aberto passa a mostrar o perfil de ADMIN sem novo login.
+Crie o **secret** `MASTER_EMAIL` (Settings → Secrets and variables → Actions → *Secrets*). Precisa ser secret, não variável, para o valor não aparecer nos logs. Sem ele, os workflows de deploy param antes de publicar qualquer coisa. Os workflows Android usam o mesmo secret. No Firebase App Hosting (`apphosting.yaml`), o secret também se chama `MASTER_EMAIL`.
 
-Para **trocar o ADMIN**, rode o script com a nova conta e `--replace --apply`: o anterior vira PUBLICADOR. Se o ADMIN excluir a própria conta, repita este passo com a nova.
+**Trocar o master:** altere a variável (ou o secret) e publique de novo as **regras e o app**. O e-mail anterior perde o privilégio; no app Android, é preciso gerar e instalar um novo APK.
 
-> **Instalações que usavam `NEXT_PUBLIC_MASTER_EMAIL`:** a variável não é mais lida. Antes de publicar esta versão, confira no Console que o seu `users/{uid}` tem `role: "ADMIN"`. Se a variável também servia de e-mail de contato, defina `NEXT_PUBLIC_SUPPORT_EMAIL`.
+> **Instalações que designavam o ADMIN pelo campo `role`:** configure o e-mail master antes de publicar esta versão. Perfis com `role: "ADMIN"` de outras contas passam a valer como PUBLICADOR; o app não altera esse campo, então corrija-o no Console do Firebase.
 
 ### Comandos de Deploy
 - Fazer deploy de regras e hospedagem: `firebase deploy`

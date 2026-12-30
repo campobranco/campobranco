@@ -41,7 +41,13 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  # E-mail de contato exibido no app (não concede acesso). O nome do secret é legado.
+  # E-mail master: o único ADMIN. O mesmo valor vai para as regras (scripts/build-firestore-rules.mjs).
+  - variable: NEXT_PUBLIC_MASTER_EMAIL
+    secret: MASTER_EMAIL
+    availability:
+      - BUILD
+      - RUNTIME
+  # E-mail de contato exibido no app (não concede acesso). Reaproveita o mesmo secret.
   - variable: NEXT_PUBLIC_SUPPORT_EMAIL
     secret: MASTER_EMAIL
     availability:

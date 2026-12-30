@@ -51,7 +51,7 @@ export async function repairUserProfile(uid: string, email: string, displayName?
     }
 
     const userName = (displayName && displayName.trim()) ? displayName.trim() : email.split('@')[0];
-    // Admin não é recriado por aqui: use scripts/set-master-admin.mjs
+    // Admin não é recriado por aqui: o master é reconhecido pelo e-mail configurado (ver README)
     const role = 'PUBLICADOR';
 
     console.log(`[REPAIR] Criando perfil órfão para ${email} (${uid})...`);

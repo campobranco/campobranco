@@ -16,6 +16,7 @@ import {
     Timestamp
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import { isMasterEmail, resolveRole } from '../rbac';
 
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS';
 export type LogCategory = 'TERRITORY' | 'CONGREGATION' | 'MEMBERS' | 'ASSIGNMENTS' | 'WITNESSING' | 'REPORTS' | 'AUTH' | 'ADMIN';
@@ -100,11 +101,14 @@ export async function logActivity(params: {
         const actorUid = params.userId || currentUser?.uid || '';
         
         let actorRole = params.role || '';
+        if (!actorRole && currentUser?.emailVerified && isMasterEmail(currentUser.email)) {
+            actorRole = 'ADMIN';
+        }
         if (!actorRole && currentUser?.uid) {
             try {
                 const userDocSnap = await getDoc(doc(db, 'users', currentUser.uid));
                 if (userDocSnap.exists() && userDocSnap.data().role) {
-                    actorRole = userDocSnap.data().role;
+                    actorRole = resolveRole(userDocSnap.data().role, false);
                 } else {
                     actorRole = 'PUBLICADOR';
                 }

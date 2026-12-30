@@ -32,6 +32,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth, storage } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
+import { isMasterEmail, resolveRole } from '@/lib/rbac';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
     LogOut,
@@ -571,7 +572,7 @@ const [uploading, setUploading] = useState(false);
                         docs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
                         if (!isAdminRoleGlobal) {
-                            docs = docs.filter((d: any) => d.role !== 'ADMIN');
+                            docs = docs.filter((d: any) => d.role !== 'ADMIN' && !isMasterEmail(d.email));
                         }
                     }
                     setMembers(docs);
@@ -1291,7 +1292,7 @@ const [uploading, setUploading] = useState(false);
                                                         <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>
                                                         <div className="flex flex-col items-start gap-1 mt-0.5 min-w-0">
                                                             <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate bg-surface-border text-muted dark:bg-surface-border">
-                                                                {t(`settings.admin.roleBadges.${member.role || 'PUBLICADOR'}`)}
+                                                                {t(`settings.admin.roleBadges.${resolveRole(member.role, isMasterEmail(member.email))}`)}
                                                             </span>
                                                             <span className="text-[11px] text-muted truncate w-full" title={member.email || ''}>{member.email}</span>
                                                         </div>
