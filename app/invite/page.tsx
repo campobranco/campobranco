@@ -15,7 +15,8 @@ import {
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
     setDoc,
-    serverTimestamp
+    serverTimestamp,
+    deleteField
 } from 'firebase/firestore';
 
 function InviteContent() {
@@ -96,6 +97,8 @@ function InviteContent() {
                 congregationId: congregationId,
                 circuitCode: congSnap.data()?.circuitCode || null,
                 role: 'PUBLICADOR',
+                // Privilégio antigo não volta: entra sem permissões
+                permissions: deleteField(),
                 joinProof: { inviteToken: token, at: serverTimestamp() },
                 updatedAt: serverTimestamp(),
                 email: user.email,

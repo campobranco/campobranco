@@ -23,6 +23,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules';
 import { logActivity } from './audit_logs';
+import { linkToCardCongregation } from './membership';
 
 const LISTS_TABLE = 'shared_lists';
 const SNAPSHOTS_TABLE = 'shared_list_snapshots';
@@ -906,26 +907,13 @@ export async function processSharedListAction(id: string, action: string, payloa
 
             let reloadRequired = false;
 
-            // 0. Atualiza a congregação do usuário ANTES da transação para que as regras de segurança (isSameCongregation) não bloqueiem as próximas escritas
+            // 0. Vincula ANTES da transação para que as regras não bloqueiem as próximas escritas.
+            // Só quando o aceite é possível: aceite recusado não vincula.
             if (userCongregationId) {
-                const userRef = doc(db, 'users', userId);
-                const userDoc = await getDoc(userRef);
-                if (userDoc.exists()) {
-                    const userData = userDoc.data() as any;
-                    // Só publicador é vinculado automaticamente (firestore.rules); quem tem cargo aceita o cartão sem vínculo
-                    const isPublisher = !userData?.role || userData.role === 'PUBLICADOR';
-                    if (userData && !userData.congregationId && isPublisher) {
-                        const congSnap = await getDoc(doc(db, 'congregations', userCongregationId));
-                        await updateDoc(userRef, {
-                            congregationId: userCongregationId,
-                            circuitCode: congSnap.data()?.circuitCode || null,
-                            joinProof: { sharedListId: id, at: serverTimestamp() }
-                        });
-                        reloadRequired = true;
-                        // O Firestore client lida com caching, mas um pequeno log ajuda a rastrear a ordem
-                        console.log('[processSharedListAction] User congregation updated PRE-transaction.');
-                    }
-                }
+                const card = (await getDoc(listRef)).data();
+                const open = card && card.status !== 'completed' && card.status !== 'archived' &&
+                    (!card.assignedTo || card.assignedTo === userId);
+                if (open) reloadRequired = await linkToCardCongregation(userId, id, userCongregationId);
             }
 
             let returnGraceExpiresAt: Date | null = null;

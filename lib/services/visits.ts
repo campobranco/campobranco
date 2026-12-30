@@ -14,15 +14,36 @@ import {
     where, 
     orderBy,
     serverTimestamp,
-    limit,
     writeBatch
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import { linkToCardCongregation } from './membership';
+import { getVisitTimestampMs } from './shared_lists';
 
 const TABLE = 'visits';
 
 // Prova, para as regras, de qual link a escrita no endereço está vindo
 const linkProof = (listId: string) => ({ listId, at: serverTimestamp() });
+
+// O cartão é reaproveitado (mesmo ID) a cada designação: só a visita do ciclo atual é
+// alterada; a de ciclo anterior continua no histórico de quem a fez.
+function currentCycle<T extends { data: () => any }>(visitDocs: T[], list: any): T[] {
+    const start = getVisitTimestampMs({ createdAt: list.assignedAt || list.createdAt });
+    return visitDocs.filter(d => {
+        const time = getVisitTimestampMs({ createdAt: d.data().createdAt });
+        return !start || !time || time >= start - 5000;
+    });
+}
+
+// Registrar visita pelo link vincula quem está sem congregação. A visita já foi salva:
+// falha no vínculo não a desfaz, e a próxima visita tenta de novo.
+async function linkVisitor(userId: string, shareId: string, congregationId: string) {
+    try {
+        await linkToCardCongregation(userId, shareId, congregationId);
+    } catch (err) {
+        console.warn('[linkVisitor] Falha ao vincular à congregação do cartão:', err);
+    }
+}
 
 async function syncSnapshotVisitStatus(shareId: string, addressId: string, status: string) {
     try {
@@ -127,9 +148,8 @@ export async function reportVisit(shareId: string, visitData: any) {
                 where('sharedListId', '==', shareId),
                 where('addressId', '==', visitData.addressId)
             );
-            const existingSnap = await getDocs(existingQ);
-            if (!existingSnap.empty) {
-                const existingDoc = existingSnap.docs[0];
+            const [existingDoc] = currentCycle((await getDocs(existingQ)).docs, list);
+            if (existingDoc) {
                 const { createdAt: _ignoredCreatedAt, ...updateFields } = finalVisitData;
                 await updateDoc(existingDoc.ref, {
                     ...updateFields,
@@ -144,6 +164,8 @@ export async function reportVisit(shareId: string, visitData: any) {
             const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, userId: uid });
             docId = docRef.id;
         }
+
+        if (uid) await linkVisitor(uid, shareId, list.congregationId);
 
         // Atualiza ativamente o documento do endereço correspondente com o status
         if (visitData.addressId) {
@@ -201,14 +223,14 @@ export async function deleteVisitByAddressAndShare(addressId: string, shareId: s
         const q = query(
             collection(db, TABLE),
             where('addressId', '==', addressId),
-            where('sharedListId', '==', shareId),
-            limit(1)
+            where('sharedListId', '==', shareId)
         );
-        const snapshot = await getDocs(q);
-        if (snapshot.empty) return { success: true }; // Already deleted or not found
+        const list = (await getDoc(doc(db, 'shared_lists', shareId))).data() || {};
+        const [visitDoc] = currentCycle((await getDocs(q)).docs, list);
+        if (!visitDoc) return { success: true }; // Already deleted or not found
 
         const batch = writeBatch(db);
-        snapshot.docs.forEach(d => batch.delete(d.ref));
+        batch.delete(visitDoc.ref);
 
         // Também reverte o status de visita do endereço
         try {
@@ -282,7 +304,7 @@ export async function markAllAddressesAsWorked(params: {
             query(collection(db, TABLE), where('sharedListId', '==', shareId))
         );
         const visitsByAddress = new Map<string, { ref: any; status: string }>();
-        visitsSnap.docs.forEach(d => {
+        currentCycle(visitsSnap.docs, listData).forEach(d => {
             const data = d.data();
             visitsByAddress.set(data.addressId, { ref: d.ref, status: data.status });
         });
@@ -339,6 +361,8 @@ export async function markAllAddressesAsWorked(params: {
 
             await batchOp.commit();
         }
+
+        await linkVisitor(userId, shareId, listData.congregationId);
 
         return { success: true, count: toMark.length };
     } catch (error: any) {
