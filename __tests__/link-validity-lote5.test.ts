@@ -153,12 +153,60 @@ describe('gerar de novo substitui o link do cartão ativo', () => {
         expect(mockDocs.get('territories/terrA').assignedToUsers).toEqual(['pubA']);
     });
 
-    it('não troca quem já é responsável, e avisa', async () => {
+    it('a mesma pessoa, ou ninguém escolhido, continua no mesmo ciclo', async () => {
         await generate();
+        list().assignedAt = 'ANTES';
 
-        const result = await generate({ assignedTo: 'pubB', assignedName: 'Bia' });
+        await generate({ assignedTo: '', assignedName: '' });
 
-        expect(list()).toMatchObject({ assignedTo: 'pubA', assignedName: 'Ana' });
-        expect(result.assigneeKept).toBe('Ana');
+        expect(list()).toMatchObject({ assignedTo: 'pubA', assignedName: 'Ana', assignedAt: 'ANTES' });
+        expect(mockDocs.has('shared_lists/terrA__h_v1')).toBe(false);
+    });
+});
+
+describe('gerar para outra pessoa encerra o cartão e começa outro', () => {
+    beforeEach(async () => {
+        await generate();
+        Object.assign(list(), { assignedAt: 'ANTES', createdAt: 'ANTES', updatedAt: 'ONTEM', progress: 40 });
+        addressSnapshot().data.visitStatus = 'contacted';
+    });
+
+    const swap = () => generate({ assignedTo: 'pubB', assignedName: 'Bia' });
+
+    it('o anterior fica registrado para o S-13, encerrado no dia da troca', async () => {
+        await swap();
+
+        expect(mockDocs.get('shared_lists/terrA__h_v1')).toMatchObject({
+            status: 'archived', assignedTo: 'pubA', assignedName: 'Ana',
+            assignedAt: 'ANTES', createdAt: 'ANTES', returnedAt: 'NOW', progress: 40,
+        });
+    });
+
+    it('o novo começa na troca, só para frente, com outro link', async () => {
+        const old = list().shareToken;
+
+        const result = await swap();
+
+        expect(list()).toMatchObject({
+            status: 'active', assignedTo: 'pubB', assignedName: 'Bia',
+            assignedAt: 'NOW', createdAt: 'NOW', progress: 0, returnedAt: null,
+        });
+        expect(addressSnapshot().data.visitStatus).toBe('none');
+        expect(result.shareData.shareToken).not.toBe(old);
+        expect(await getSharedListWithData('terrA', old)).toMatchObject({ success: false });
+    });
+
+    it('o território passa para a pessoa escolhida', async () => {
+        await swap();
+        expect(mockDocs.get('territories/terrA')).toMatchObject({ assignedTo: 'pubB', assignedToUsers: ['pubB'] });
+    });
+
+    it('quem tem outro cartão ativo do mesmo território continua nele', async () => {
+        mockDocs.set('shared_lists/terrA_terrB', { status: 'active', assignedTo: 'pubA', items: ['terrA', 'terrB'] });
+        mockDocs.get('territories/terrA').activeLinkIds.push('terrA_terrB');
+
+        await swap();
+
+        expect(mockDocs.get('territories/terrA').assignedToUsers).toEqual(['pubA', 'pubB']);
     });
 });

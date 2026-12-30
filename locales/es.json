@@ -1652,7 +1652,6 @@
     "exp14d": "14 Días",
     "exp30d": "30 Días (Predeterminado)",
     "expNever": "Nunca Expira",
-    "assigneeKept": "El enlace fue reemplazado, pero {name} sigue como responsable de esta tarjeta.",
     "assignToOptional": "Asignar A (Opcional)",
     "assignToDesc": "Seleccione un miembro de la congregación para vincular a este enlace.",
     "noMemberSelected": "Ningún miembro seleccionado",

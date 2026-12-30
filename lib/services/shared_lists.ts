@@ -190,24 +190,27 @@ export async function createSharedList(data: {
         let resultLink: any = null;
         const recoveryLogs: any[] = [];
         let existingActiveLink = false;
-        // Nome de quem continuou responsável quando outra pessoa foi escolhida
-        let assigneeKept: string | null = null;
+        let swaps = false;
 
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURA ATÔMICA DO DOCUMENTO DE NEGÓCIO DETERMINÍSTICO (V18)
             const listSnap = await transaction.get(listRef);
 
+            swaps = false;
+
             // Document Existence is the Lock: se o documento físico já existe no Firestore
             if (listSnap.exists()) {
                 const listVal = listSnap.data() as any;
-                if (listVal.status === 'active') {
+                existingActiveLink = listVal.status === 'active';
+                const hasResponsible = !!(listVal.assignedTo || listVal.assignedName);
+                // Outra pessoa escolhida para cartão com responsável: o ciclo atual se encerra
+                swaps = existingActiveLink && hasResponsible && !!data.assignedTo &&
+                    listVal.assignedTo !== data.assignedTo;
+
+                if (existingActiveLink && !swaps) {
                     // Gerar de novo substitui o link: novo token e a validade escolhida. O trabalho
                     // (responsável, visitas, progresso) continua o mesmo.
-                    existingActiveLink = true;
-                    const assigns = !!data.assignedTo && !listVal.assignedTo && !listVal.assignedName;
-                    if (data.assignedTo && !assigns && listVal.assignedTo !== data.assignedTo) {
-                        assigneeKept = listVal.assignedName || null;
-                    }
+                    const assigns = !!data.assignedTo && !hasResponsible;
 
                     const territoryRefs: any[] = [];
                     if (assigns && data.type === 'territory') {
@@ -248,7 +251,6 @@ export async function createSharedList(data: {
                         success: true,
                         id: businessKey,
                         shareData: { id: businessKey, ...listVal, ...replacement },
-                        assigneeKept,
                     };
                     return;
                 }
@@ -265,6 +267,21 @@ export async function createSharedList(data: {
                         throw new Error(`Território ${t.id} inexistente.`);
                     }
                     territoryDocs.push({ t, terrRef, terrDoc });
+                }
+            }
+
+            // Quem sai na troca deixa o território, salvo se tiver nele outro cartão ativo
+            const leaving = new Map<string, string>();
+            const previousAssignee = swaps ? (listSnap.data() as any).assignedTo : null;
+            if (previousAssignee) {
+                for (const { terrDoc } of territoryDocs) {
+                    let stays = false;
+                    for (const linkId of coerceToArrays(terrDoc.data()).activeLinkIds) {
+                        if (linkId === businessKey) continue;
+                        const other = (await transaction.get(doc(db, LISTS_TABLE, linkId as string))).data() as any;
+                        stays ||= other?.status === 'active' && other.assignedTo === previousAssignee;
+                    }
+                    if (!stays) leaving.set(terrDoc.id, previousAssignee);
                 }
             }
 
@@ -307,8 +324,8 @@ export async function createSharedList(data: {
             // Preserva o ciclo anterior em documento histórico determinístico antes de sobrescrever o businessKey
             if (
                 existingData &&
-                existingData.status !== 'active' &&
-                (existingData.assignedTo || existingData.assignedName || existingData.returnedAt)
+                (swaps || (existingData.status !== 'active' &&
+                    (existingData.assignedTo || existingData.assignedName || existingData.returnedAt)))
             ) {
                 const archiveDocId = `${businessKey}__h_v${currentVersion}`;
                 const archiveRef = doc(db, LISTS_TABLE, archiveDocId);
@@ -323,8 +340,9 @@ export async function createSharedList(data: {
                     createdBy: existingData.createdBy,
                     createdAt: existingData.createdAt || existingData.assignedAt || serverTimestamp(),
                     assignedAt: existingData.assignedAt || existingData.createdAt || serverTimestamp(),
-                    returnedAt: existingData.returnedAt || existingData.updatedAt || serverTimestamp(),
-                    progress: existingData.progress ?? 100,
+                    // Na troca, o encerramento é o dia da troca e o andamento é o que havia
+                    returnedAt: swaps ? serverTimestamp() : existingData.returnedAt || existingData.updatedAt || serverTimestamp(),
+                    progress: existingData.progress ?? (swaps ? 0 : 100),
                     context: existingData.context,
                     version: currentVersion,
                     status: 'archived',
@@ -367,9 +385,10 @@ export async function createSharedList(data: {
                     const { activeLinkIds, assignedToUsers } = coerceToArrays(tData);
 
                     const newActiveLinkIds = Array.from(new Set([...activeLinkIds, businessKey]));
+                    const remaining = assignedToUsers.filter((uid: string) => uid !== leaving.get(terrDoc.id));
                     const newAssignedToUsers = data.assignedTo 
-                        ? Array.from(new Set([...assignedToUsers, data.assignedTo]))
-                        : assignedToUsers;
+                        ? Array.from(new Set([...remaining, data.assignedTo]))
+                        : remaining;
 
                     transaction.update(terrRef, {
                         activeLinkIds: newActiveLinkIds,

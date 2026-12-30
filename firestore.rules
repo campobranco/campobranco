@@ -662,6 +662,21 @@ service cloud.firestore {
         return assigneesOf(request.resource.data).hasAll(assigneesOf(resource.data));
       }
 
+      // Troca de responsável pelo link: sai só quem era do cartão que recomeça nesta requisição
+      function swapsCardResponsible() {
+        let listId = request.resource.data.get('activeLinkId', null);
+        let path = /databases/$(database)/documents/shared_lists/$(listId);
+        return listId is string &&
+          changesOnlyAssignment() &&
+          canGenerateLink(resource.data.get('congregationId', null)) &&
+          get(path).data.get('status', '') == 'active' &&
+          get(path).data.get('congregationId', null) == resource.data.get('congregationId', null) &&
+          id in get(path).data.get('items', []) &&
+          getAfter(path).data.get('createdAt', null) == request.time &&
+          assigneesOf(resource.data).difference(assigneesOf(request.resource.data))
+            .hasOnly([get(path).data.get('assignedTo', null)]);
+      }
+
       // Excluir um cartão desfaz a designação dele: só tira links e responsáveis
       function releasesLinks() {
         let before = resource.data.get('activeLinkIds', [resource.data.get('activeLinkId', null)]);
@@ -677,7 +692,8 @@ service cloud.firestore {
         caresFor(resource.data.get('congregationId', null)) ||
         (changesOnlyAssignment() && keepsAssignees() && canGenerateLink(resource.data.get('congregationId', null))) ||
         changesOwnAssignment() ||
-        (hasPermission('maps', 'delete') && isSameCongregation(resource.data) && releasesLinks())
+        (hasPermission('maps', 'delete') && isSameCongregation(resource.data) && releasesLinks()) ||
+        swapsCardResponsible()
       );
       // Com cartão ativo não se exclui; endereços dentro a regra não tem como consultar
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data) &&
@@ -933,6 +949,18 @@ service cloud.firestore {
           manualKeepsName;
       }
 
+      // Registro do ciclo que se encerra, cópia do responsável e do início, encerrado agora
+      function archivesCurrentCycle() {
+        let path = /databases/$(database)/documents/shared_lists/$(id + '__h_v' + string(resource.data.get('version', 0)));
+        let archive = getAfter(path).data;
+        return !exists(path) &&
+          archive.get('status', '') == 'archived' &&
+          archive.get('assignedTo', null) == resource.data.get('assignedTo', null) &&
+          archive.get('assignedName', null) == resource.data.get('assignedName', null) &&
+          archive.get('assignedAt', null) == resource.data.get('assignedAt', resource.data.get('createdAt', null)) &&
+          archive.get('returnedAt', null) == request.time;
+      }
+
       // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
       allow update:if isAuthenticated() &&
         (isAdmin() || (
@@ -961,6 +989,14 @@ service cloud.firestore {
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedTo', 'assignedName']) ||
             (resource.data.get('assignedTo', null) in [null, ''] && resource.data.get('assignedName', null) in [null, ''])) &&
           canGenerateLink(resource.data.get('congregationId', null))) ||
+        // Gerar para outra pessoa: o ciclo atual fica arquivado na mesma requisição e o cartão recomeça
+        (resource.data.get('status', '') == 'active' &&
+          resource.data.get('title', '') != 'Registro Manual' &&
+          request.resource.data.get('status', '') == 'active' &&
+          request.resource.data.get('createdAt', null) == request.time &&
+          request.resource.data.get('assignedAt', null) == request.time &&
+          canGenerateLink(resource.data.get('congregationId', null)) &&
+          archivesCurrentCycle()) ||
         // 1. Regras administrativas / mesma congregação
         (isSameCongregation(resource.data) && (
           resource.data.get('title', '') == 'Registro Manual' ? (

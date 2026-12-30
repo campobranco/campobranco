@@ -1,3 +1,7 @@
+## 1.1.38 - 2026-12-30
+
+- **Correção do lote 5 — gerar link para outra pessoa**: com cartão ativo, o ciclo atual encerra no dia da troca e fica registrado para o S-13; o cartão novo começa nesse dia para a pessoa escolhida, valendo só para frente.
+
 ## 1.1.37 - 2026-12-30
 
 - **Correções lote 8 — servo gera o próprio convite**: servo da congregação cria e lista convite sem depender de ancião ou ADMIN, na tela e nas regras.

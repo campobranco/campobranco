@@ -227,10 +227,6 @@ function ShareSetupContent() {
                 return null;
             }
 
-            if (resData.data?.assigneeKept) {
-                toast.warning(t('shareSetup.assigneeKept', { name: resData.data.assigneeKept }));
-            }
-
             const shareToken = resData.data?.shareData?.shareToken;
             const link = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${resData.data?.id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
             setGeneratedLink(link);

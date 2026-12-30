@@ -35,7 +35,7 @@ export interface ReturnMapInput {
  * Contrato de Mutações de Território.
  * assignedTo é OPCIONAL — Links Abertos são suportados.
  */
-export async function assignTerritoryMutation(input: AssignTerritoryInput): Promise<MutationResult<{ id: string, shareData: any, assigneeKept?: string }>> {
+export async function assignTerritoryMutation(input: AssignTerritoryInput): Promise<MutationResult<{ id: string, shareData: any }>> {
     // 1. Schema check (presença de dados - Edge Input Guard)
     // assignedTo é OPCIONAL pois suportamos Links Abertos.
     if (!input.congregationId) {
@@ -66,7 +66,7 @@ export async function assignTerritoryMutation(input: AssignTerritoryInput): Prom
 
     return { 
         success: true, 
-        data: { id: result.id!, shareData: result.shareData, ...(result.assigneeKept ? { assigneeKept: result.assigneeKept } : {}) } 
+        data: { id: result.id!, shareData: result.shareData } 
     };
 }
 
