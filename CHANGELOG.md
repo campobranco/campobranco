@@ -1,3 +1,7 @@
+## 1.1.40 - 2026-12-30
+
+- **Correções lote 9 — apagar cartão**: conferido e provado por teste de integração que apagar cartão limpa designação e snapshot do link, preserva visitas e quem tem permissão de mapas apaga. Sem mudança de código, já estava conforme desde o lote 1.
+
 ## 1.1.39 - 2026-12-30
 
 - **Correções lote 10 — aceitar cartão de outra congregação**: quem já tem vínculo ajuda como responsável em cartão aberto de outra congregação sem trocar o próprio vínculo, na tela e nas regras.
