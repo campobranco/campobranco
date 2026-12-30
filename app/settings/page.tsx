@@ -28,6 +28,7 @@ import {
 import { db, auth, storage } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
 import { isMasterEmail, resolveRole } from '@/lib/rbac';
+import { ensureCongregationInviteToken } from '@/lib/utils/inviteToken';
 import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
@@ -587,25 +588,25 @@ const [uploading, setUploading] = useState(false);
                         const congSnap = await getDoc(congRef);
 
                         if (congSnap.exists()) {
-                            const congData = congSnap.data();
-                            const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', congregationId)));
-                            let token = invites.docs[0]?.id;
-
-                            // Se não existe token, gera um automaticamente (apenas Ancião pode regenerar na UI)
-                            if (!token && canManageMembers) {
-                                const generatedToken = crypto.randomUUID();
-                                await setDoc(doc(db, 'invites', generatedToken), {
-                                    congregationId,
-                                    createdAt: serverTimestamp()
-                                });
-                                token = generatedToken;
-                            }
+                            const token = await ensureCongregationInviteToken({
+                                canInvite: canInviteMembers,
+                                findExistingToken: async () => {
+                                    const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', congregationId)));
+                                    return invites.docs[0]?.id;
+                                },
+                                createToken: async (generatedToken) => {
+                                    await setDoc(doc(db, 'invites', generatedToken), {
+                                        congregationId,
+                                        createdAt: serverTimestamp()
+                                    });
+                                },
+                            });
 
                             if (token) {
                                 const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
                                 setInviteLink(`${baseUrl}/invite?token=${token}`);
                             } else if (canInviteMembers) {
-                                 setInviteLink(`Erro ao carregar link. Contate o suporte: ${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`);
+                                setInviteLink(`Erro ao carregar link. Contate o suporte: ${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`);
                             }
                         }
                     }

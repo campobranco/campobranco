@@ -76,6 +76,7 @@ service cloud.firestore {
                 action == 'create' ? 'Create' :
                 action == 'edit' ? 'Edit' :
                 action == 'delete' ? 'Delete' :
+                action == 'invite' ? 'Invite' :
                 action == 'manage' ? 'Manage' : ''
               ), false) == true);
     }
@@ -528,21 +529,29 @@ service cloud.firestore {
         );
     }
 
-    // Convites: quem tem o token consulta; só a própria congregação lista.
+    // Convites: quem tem o token consulta; só a própria congregação lista e gera.
     match /invites/{token} {
+      function canInvite(data) {
+        return isAdmin() || (
+          isOwnCongregation(data) &&
+          (isServant() || hasPermission('members', 'invite') || hasPermission('members', 'manage'))
+        );
+      }
+
       allow get: if true;
       allow list: if isAuthenticated() && (
-        isAdmin() ||
-        (isOwnCongregation(resource.data) &&
-          (isServant() || hasPermission('members', 'invite') || hasPermission('members', 'manage'))) ||
+        canInvite(resource.data) ||
         // SC limpa os convites ao excluir uma congregação do circuito
         isSameCircuit(resource.data.get('congregationId', null))
       );
-      allow create: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(request.resource.data)));
+      allow create: if isAuthenticated() && canInvite(request.resource.data);
       // Só na migração de ID de congregação (ADMIN)
       allow update: if isAdmin();
-      allow delete: if isAuthenticated() && (isAdmin() || (isElder() && isOwnCongregation(resource.data)) ||
-        isSameCircuit(resource.data.get('congregationId', null)));
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        ((isElder() || hasPermission('members', 'manage')) && isOwnCongregation(resource.data)) ||
+        isSameCircuit(resource.data.get('congregationId', null))
+      );
     }
 
     // 2. Coleção de Usuários

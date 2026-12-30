@@ -1,3 +1,7 @@
+## 1.1.37 - 2026-12-30
+
+- **Correções lote 8 — servo gera o próprio convite**: servo da congregação cria e lista convite sem depender de ancião ou ADMIN, na tela e nas regras.
+
 ## 1.1.36 - 2026-12-30
 
 - **Correções lote 7 — remover responsável em cartão fechado**: cartão fechado (completed, archived, expired) e Registro Manual não perdem o nome gravado do S-13, na tela, na remoção em massa, no serviço e nas regras. Cartão aberto segue designado para ninguém ao remover o responsável.
