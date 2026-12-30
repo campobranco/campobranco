@@ -82,7 +82,7 @@ function CityListContent() {
     const searchParams = useSearchParams();
     const congregationId = searchParams.get('congregationId');
     const currentView = searchParams.get('view') || 'grid';
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, logout, canManageMaps, canCreateMaps, canEditMaps, canDeleteMaps } = useAuth();
+    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, logout, canOpenMaps, canCreateMaps, canEditMaps, canDeleteMaps } = useAuth();
     const router = useRouter();
     const [cities, setCities] = useState<City[]>([]);
     const [loading, setLoading] = useState(true);
@@ -414,7 +414,7 @@ function CityListContent() {
     }
 
     // Role Guard: Only authorized users can see this page
-    if (user && !canManageMaps) {
+    if (user && !canOpenMaps) {
         router.replace('/dashboard');
         return null;
     }

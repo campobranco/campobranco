@@ -88,7 +88,7 @@ function TerritoryListContent() {
     const searchParams = useSearchParams();
     const congregationId = searchParams.get('congregationId');
     const cityId = searchParams.get('cityId');
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, canManageMaps, canCreateMaps, canEditMaps, canDeleteMaps, congregationType } = useAuth();
+    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, canManageMaps, canOpenMaps, canGenerateLinks, canCreateMaps, canEditMaps, canDeleteMaps, congregationType } = useAuth();
     const router = useRouter();
     const [currentView, setCurrentView] = useState(searchParams.get('view') || 'grid');
     const [error, setError] = useState<string | null>(null);
@@ -525,7 +525,7 @@ function TerritoryListContent() {
     }
 
     // Role Guard: Only authorized users can see this page
-    if (user && !canManageMaps) {
+    if (user && !canOpenMaps) {
         router.replace('/dashboard');
         return null;
     }
@@ -692,7 +692,7 @@ function TerritoryListContent() {
                                                 <tr className="hover:bg-surface-highlight/50 transition-colors group bg-surface">
                                                     <td className="px-6 py-4">
                                                         <div className="flex items-center justify-start gap-2">
-                                                            {canEditMaps && (
+                                                            {canGenerateLinks && (
                                                                 <input
                                                                     type="checkbox"
                                                                     checked={selectedIds.has(t.id)}
@@ -759,12 +759,14 @@ function TerritoryListContent() {
                                                                         {territory_addresses.map(addr => (
                                                                             <tr key={addr.id} className="hover:bg-surface-highlight/30 transition-colors group/addr">
                                                                                 <td className="px-6 py-3 w-[50px]">
-                                                                                    <input
-                                                                                        type="checkbox"
-                                                                                        checked={selectedIds.has(addr.id)}
-                                                                                        onChange={() => toggleSelection(addr.id)}
-                                                                                        className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 bg-surface dark:bg-surface text-primary focus:ring-primary transition-all cursor-pointer"
-                                                                                    />
+                                                                                    {canGenerateLinks && (
+                                                                                        <input
+                                                                                            type="checkbox"
+                                                                                            checked={selectedIds.has(addr.id)}
+                                                                                            onChange={() => toggleSelection(addr.id)}
+                                                                                            className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 bg-surface dark:bg-surface text-primary focus:ring-primary transition-all cursor-pointer"
+                                                                                        />
+                                                                                    )}
                                                                                 </td>
                                                                                 <td className="px-6 py-3 relative">
                                                                                     <div className="flex items-center justify-between gap-4">
@@ -922,7 +924,7 @@ function TerritoryListContent() {
                                     className={`group bg-surface rounded-lg p-3 border border-surface-border shadow-sm hover:shadow-md transition-all relative ${isSelected ? 'ring-2 ring-primary bg-primary-light/10' : ''}`}
                                 >
                                     <div className="flex items-start gap-3">
-                                        {canEditMaps && (
+                                        {canGenerateLinks && (
                                             <div onClick={(e) => e.stopPropagation()} className="pt-1">
                                                 <input
                                                     type="checkbox"
@@ -1107,7 +1109,7 @@ function TerritoryListContent() {
                 )}
 
                 {/* Floating Action Bar (Admin/Leaders) - for sharing multiple maps selection */}
-                {canEditMaps && selectedIds.size > 0 && (
+                {canGenerateLinks && selectedIds.size > 0 && (
                     <div className="fixed bottom-24 left-6 right-6 z-40 bg-gray-900 text-white rounded-lg p-4 flex items-center justify-between shadow-lg">
                         <div className="flex items-center gap-3">
                             <span className="bg-primary px-3 py-1 rounded-lg text-xs font-bold">{selectedIds.size}</span>

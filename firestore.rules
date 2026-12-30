@@ -527,11 +527,16 @@ service cloud.firestore {
           );
       }
 
+      // Gerar link só acrescenta responsável: não tira ninguém
+      function keepsAssignees() {
+        return assigneesOf(request.resource.data).hasAll(assigneesOf(resource.data));
+      }
+
       allow read, list: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow update: if isAuthenticated() && (
         caresFor(resource.data.get('congregationId', null)) ||
-        (changesOnlyAssignment() && canGenerateLink(resource.data.get('congregationId', null))) ||
+        (changesOnlyAssignment() && keepsAssignees() && canGenerateLink(resource.data.get('congregationId', null))) ||
         changesOwnAssignment()
       );
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
@@ -664,6 +669,8 @@ service cloud.firestore {
         // Gerar de novo o link de um cartão encerrado
         (resource.data.get('status', '') != 'active' &&
           resource.data.get('title', '') != 'Registro Manual' &&
+          request.resource.data.get('status', '') == 'active' &&
+          request.resource.data.get('createdAt', null) == request.time &&
           canGenerateLink(resource.data.get('congregationId', null))) ||
         // 1. Regras administrativas / mesma congregação
         (isSameCongregation(resource.data) && (
@@ -671,9 +678,18 @@ service cloud.firestore {
             isAdmin() || isServant() || hasPermission('s13', 'edit') ||
             (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'progress']))
           ) : (
-            isAdmin() || isServant() || resource.data.get('createdBy', null) == request.auth.uid
+            isAdmin() || isServant()
           )
         )) ||
+        // O próprio responsável se remove do cartão ativo (não troca por outra pessoa)
+        (
+          resource.data.get('title', '') != 'Registro Manual' &&
+          resource.data.get('status', '') == 'active' &&
+          resource.data.get('assignedTo', null) == request.auth.uid &&
+          request.resource.data.get('assignedTo', null) == null &&
+          request.resource.data.get('assignedName', null) == null &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedTo', 'assignedName', 'updatedAt'])
+        ) ||
         // 2. Aceite de responsabilidade por quem tem vínculo com a congregação do cartão
         (
           getCongId(getUserData()) == resource.data.get('congregationId', '') &&
@@ -700,12 +716,10 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress'])
         )
       );
+      // Excluir cartão é de quem cuida dos territórios; o responsável devolve ou se remove
       allow delete: if isAuthenticated() && isSameCongregation(resource.data) && (
-        resource.data.get('title', '') == 'Registro Manual' ? (
-          isAdmin() || isServant() || hasPermission('s13', 'delete')
-        ) : (
-          isAdmin() || isServant() || resource.data.get('createdBy', null) == request.auth.uid
-        )
+        isServant() ||
+        (resource.data.get('title', '') == 'Registro Manual' && hasPermission('s13', 'delete'))
       );
 
       // Subcoleções de Listas: escrevem quem trabalha no link ou quem cuida

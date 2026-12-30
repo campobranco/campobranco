@@ -13,7 +13,7 @@ interface Congregation {
 }
 
 export default function CongregationListPage() {
-    const { user, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationId, canManageMaps } = useAuth();
+    const { user, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationId, canOpenMaps } = useAuth();
     const router = useRouter();
 
     // Redirect Unassigned Users
@@ -25,14 +25,14 @@ export default function CongregationListPage() {
 
     // Redirect Non-authorized Users
     useEffect(() => {
-        if (!authLoading && user && !canManageMaps) {
+        if (!authLoading && user && !canOpenMaps) {
             router.replace('/dashboard');
         }
-    }, [user, authLoading, canManageMaps, router]);
+    }, [user, authLoading, canOpenMaps, router]);
 
     // Automatic Redirection for Admins or Authorized Users
     useEffect(() => {
-        if (!authLoading && user && canManageMaps) {
+        if (!authLoading && user && canOpenMaps) {
             if (isAdminRoleGlobal && !congregationId) {
                 // Admin sem congregação vai para o painel de gestão
                 router.replace('/admin/congregations');
@@ -41,7 +41,7 @@ export default function CongregationListPage() {
                 router.replace(`/my-maps/city?congregationId=${congregationId || ''}`);
             }
         }
-    }, [user, authLoading, congregationId, isAdminRoleGlobal, canManageMaps, router]);
+    }, [user, authLoading, congregationId, isAdminRoleGlobal, canOpenMaps, router]);
 
     return <ListPageSkeleton surfaceList={true} rightActions={2} />;
 }

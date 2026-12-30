@@ -212,6 +212,8 @@
       "s13Edit": "S-13: Edit",
       "invite": "Invite Publishers",
       "manageMembers": "Manage Members",
+      "links": "Shared Links",
+      "generateLink": "Generate link",
       "save": "Save Permissions"
     }
   },

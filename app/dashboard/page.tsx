@@ -7,6 +7,7 @@ import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
 import { useAuth } from "@/app/context/AuthContext";
+import { canRemoveResponsible, caresForCard } from "@/lib/rbac";
 import {
     doc,
     getDocs,
@@ -703,7 +704,7 @@ export default function DashboardPage() {
                                                         variant="neutral"
                                                         onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
-                                                    {(isElder || isServant || role === 'ADMIN') && (!isCircuitOverseer || !!congregationId) && (
+                                                    {canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (
                                                         <DropDownItem
                                                             size="lg"
                                                             icon={UserMinus}
@@ -714,13 +715,15 @@ export default function DashboardPage() {
                                                     )}
                                                 </>
                                             )}
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Trash2}
-                                                label={t('dashboard.deleteCard')}
-                                                variant="danger"
-                                                onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }}
-                                            />
+                                            {caresForCard({ role, congregationId }, list) && (
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={Trash2}
+                                                    label={t('dashboard.deleteCard')}
+                                                    variant="danger"
+                                                    onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }}
+                                                />
+                                            )}
                                         </ActionSheetModal>
                                     </div>
                                 </div>

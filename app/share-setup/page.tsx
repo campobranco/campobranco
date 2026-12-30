@@ -45,15 +45,15 @@ import { assignTerritoryMutation } from '@/lib/contracts/mutations/territoryMuta
 function ShareSetupContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { user, profileName, congregationId: authCongregationId, loading: authLoading, isServant } = useAuth();
+    const { user, profileName, congregationId: authCongregationId, loading: authLoading, canGenerateLinks } = useAuth();
     const { t } = useTranslation();
 
-    // Redirect if not Elder/Servant
+    // Só quem pode gerar link fica nesta tela
     useEffect(() => {
-        if (!authLoading && user && !isServant) {
+        if (!authLoading && user && !canGenerateLinks) {
             router.replace('/dashboard');
         }
-    }, [user, authLoading, isServant, router]);
+    }, [user, authLoading, canGenerateLinks, router]);
 
     const [loading, setLoading] = useState(true);
     const [territories, setTerritories] = useState<any[]>([]);

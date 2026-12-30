@@ -92,14 +92,6 @@ function coerceToArrays(territory: any): {
     };
 }
 
-async function isOrphanedLink(
-    link: any,
-    existingTerritoryIds: Set<string>
-): Promise<boolean> {
-    const items = link.items || [];
-    return items.every((id: string) => !existingTerritoryIds.has(id));
-}
-
 export async function findActiveSharedList(
     territoryIds: string[],
     congregationId: string
@@ -188,14 +180,6 @@ export async function createSharedList(data: {
         const recoveryLogs: any[] = [];
         let existingActiveLink = false;
 
-        // 2. Ler todos os shared_lists ativos da congregação (para detecção de órfãos) - FORA da transação
-        const activeListsQ = query(
-            collection(db, 'shared_lists'),
-            where('congregationId', '==', data.congregationId),
-            where('status', '==', 'active')
-        );
-        const activeListsSnap = await getDocs(activeListsQ);
-
         let returnGraceExpiresAt: Date | null = null;
         let wasUndoFromCompleted = false;
 
@@ -224,24 +208,6 @@ export async function createSharedList(data: {
                         throw new Error(`Território ${t.id} inexistente.`);
                     }
                     territoryDocs.push({ t, terrRef, terrDoc });
-                }
-            }
-
-            const validTerritoryIds = new Set(
-                territoryDocs
-                    .filter(item => item.terrDoc.exists())
-                    .map(item => item.terrDoc.id)
-            );
-
-            // Identifica e desativa órfãos (links cujo território pai foi excluído)
-            for (const docObj of activeListsSnap.docs) {
-                const link = { id: docObj.id, ...docObj.data() } as any;
-                const isOrphan = await isOrphanedLink(link, validTerritoryIds);
-                if (isOrphan && link.status === 'active') {
-                    transaction.update(docObj.ref, {
-                        status: 'completed',
-                        updatedAt: serverTimestamp()
-                    });
                 }
             }
 

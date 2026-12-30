@@ -122,7 +122,7 @@ function AddressListContent() {
     const editAddressId = searchParams.get('edit');
     const [highlightId, setHighlightId] = useState<string | null>(searchParams.get('highlight'));
 
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, congregationId: authCongregationId } = useAuth();
+    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, canGenerateLinks, congregationId: authCongregationId } = useAuth();
     const [localCongregationType, setLocalCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
     const isTraditional = (localCongregationType || authCongregationType) === 'TRADITIONAL';
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -207,7 +207,7 @@ function AddressListContent() {
 
     // Redirect Publishers from general Maps entry or unassigned territories
     useEffect(() => {
-        if (!authLoading && user && !isServant && territoryId) {
+        if (!authLoading && user && !isServant && !canGenerateLinks && territoryId) {
             const checkAssignment = async () => {
                 try {
                     const listsRef = collection(db, 'shared_lists');
@@ -232,10 +232,10 @@ function AddressListContent() {
             };
             checkAssignment();
         }
-        else if (!authLoading && user && !isServant && !territoryId) {
+        else if (!authLoading && user && !isServant && !canGenerateLinks && !territoryId) {
             router.replace('/dashboard');
         }
-    }, [user, authLoading, isServant, territoryId, router, congregationId, loading]);
+    }, [user, authLoading, isServant, canGenerateLinks, territoryId, router, congregationId, loading]);
 
     // Form State
     const [combinedAddress, setCombinedAddress] = useState(''); // Single input for "Street, Number"
@@ -1313,7 +1313,7 @@ function AddressListContent() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    {(isElder || isServant || isAdmin || isAdminRoleGlobal || canCreateMaps || canEditMaps || canDeleteMaps) && (
+                    {(isElder || isServant || isAdmin || isAdminRoleGlobal || canCreateMaps || canEditMaps || canDeleteMaps || canGenerateLinks) && (
                         <AddressActionsMenu
                             congregationId={effectiveCongregationId}
                             cityId={effectiveCityId}
@@ -1323,6 +1323,8 @@ function AddressListContent() {
                             canCreateMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
                             canEditMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
                             canDeleteMaps={isElder || isServant || isAdmin || isAdminRoleGlobal}
+                            canGenerateLinks={canGenerateLinks}
+                            canExportData={isElder || isServant || isAdmin || isAdminRoleGlobal || canCreateMaps || canEditMaps || canDeleteMaps}
                             onReferencePointsClick={() => setIsReferencePointsModalOpen(true)}
                             routeAddresses={activeAddresses}
                         />

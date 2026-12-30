@@ -6,6 +6,7 @@ import { deleteSharedListMutation as deleteSharedList } from "@/lib/contracts/mu
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from "@/app/context/AuthContext";
+import { canRemoveResponsible, caresForCard } from "@/lib/rbac";
 import {
     collection,
     query,
@@ -402,7 +403,7 @@ function CardsContent() {
                     </div>
                 </div>
 
-                {scope === 'managed' && !loading && lists.length > 0 && (
+                {scope === 'managed' && (isElder || isServant || isAdminRoleGlobal) && !loading && lists.length > 0 && (
                     <button
                         onClick={() => {
                             setIsSelectionMode(!isSelectionMode);
@@ -613,7 +614,7 @@ function CardsContent() {
                                                     />
                                                 </>
                                             )}
-                                            {list.status !== 'archived' && (isElder || isServant || role === 'ADMIN') && (
+                                            {canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={UserMinus}
@@ -630,21 +631,23 @@ function CardsContent() {
                                                     }}
                                                 />
                                             )}
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Trash2}
-                                                label="Excluir"
-                                                variant="danger"
-                                                onClick={() => {
-                                                    setConfirmModal({
-                                                        title: 'Excluir Cartão?',
-                                                        message: 'Tem certeza que deseja excluir? O link deixará de funcionar.',
-                                                        variant: 'danger',
-                                                        onConfirm: () => handleDeleteShare(list.id)
-                                                    });
-                                                    setOpenMenuId(null);
-                                                }}
-                                            />
+                                            {caresForCard({ role, congregationId }, list) && (
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={Trash2}
+                                                    label="Excluir"
+                                                    variant="danger"
+                                                    onClick={() => {
+                                                        setConfirmModal({
+                                                            title: 'Excluir Cartão?',
+                                                            message: 'Tem certeza que deseja excluir? O link deixará de funcionar.',
+                                                            variant: 'danger',
+                                                            onConfirm: () => handleDeleteShare(list.id)
+                                                        });
+                                                        setOpenMenuId(null);
+                                                    }}
+                                                />
+                                            )}
                                         </ActionSheetModal>
                                     </div>
                                 </div>

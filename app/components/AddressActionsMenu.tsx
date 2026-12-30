@@ -40,6 +40,8 @@ interface AddressActionsMenuProps {
     canCreateMaps?: boolean;
     canEditMaps?: boolean;
     canDeleteMaps?: boolean;
+    canGenerateLinks?: boolean;
+    canExportData?: boolean;
     onReferencePointsClick?: () => void;
     /** Endereços na ordem exibida na tela; a rota segue essa ordem. */
     routeAddresses?: readonly RouteStopInput[];
@@ -54,6 +56,8 @@ export default function AddressActionsMenu({
     canCreateMaps = false,
     canEditMaps = false,
     canDeleteMaps = false,
+    canGenerateLinks = false,
+    canExportData = false,
     onReferencePointsClick,
     routeAddresses = []
 }: AddressActionsMenuProps) {
@@ -236,13 +240,15 @@ export default function AddressActionsMenu({
 
                 <div className="h-px bg-surface-border my-1" />
 
-                <DropDownItem
-                    size="lg"
-                    icon={Share2}
-                    label={t('addressActions.share')}
-                    variant="success"
-                    onClick={handleOpenShareSetup}
-                />
+                {canGenerateLinks && (
+                    <DropDownItem
+                        size="lg"
+                        icon={Share2}
+                        label={t('addressActions.share')}
+                        variant="success"
+                        onClick={handleOpenShareSetup}
+                    />
+                )}
 
                 <div className="hidden lg:block space-y-1.5">
                     <div className="h-px bg-surface-border my-1" />
@@ -259,26 +265,30 @@ export default function AddressActionsMenu({
                             }}
                         />
                     )}
-                    <DropDownItem
-                        size="lg"
-                        icon={Download}
-                        label={t('addressActions.exportCsv')}
-                        variant="indigo"
-                        onClick={() => {
-                            setIsShareMenuOpen(false);
-                            handleExport();
-                        }}
-                    />
-                    <DropDownItem
-                        size="lg"
-                        icon={FileSpreadsheet}
-                        label={t('addressActions.templateSheet')}
-                        variant="success"
-                        onClick={() => {
-                            setIsShareMenuOpen(false);
-                            downloadTemplate();
-                        }}
-                    />
+                    {canExportData && (
+                        <>
+                            <DropDownItem
+                                size="lg"
+                                icon={Download}
+                                label={t('addressActions.exportCsv')}
+                                variant="indigo"
+                                onClick={() => {
+                                    setIsShareMenuOpen(false);
+                                    handleExport();
+                                }}
+                            />
+                            <DropDownItem
+                                size="lg"
+                                icon={FileSpreadsheet}
+                                label={t('addressActions.templateSheet')}
+                                variant="success"
+                                onClick={() => {
+                                    setIsShareMenuOpen(false);
+                                    downloadTemplate();
+                                }}
+                            />
+                        </>
+                    )}
                 </div>
             </ActionSheetModal>
 
