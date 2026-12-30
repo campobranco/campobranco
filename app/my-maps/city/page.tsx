@@ -374,7 +374,7 @@ function CityListContent() {
             setOpenMenuId(null);
         } catch (error) {
             console.error("Error deleting city:", error);
-            toast.error(`Erro ao excluir ${localTermType === 'neighborhood' ? 'bairro' : 'cidade'}.`);
+            toast.error((error as Error).message || `Erro ao excluir ${localTermType === 'neighborhood' ? 'bairro' : 'cidade'}.`);
         } finally {
             setIsDeleting(false);
         }
@@ -747,7 +747,7 @@ function CityListContent() {
                 }}
                 onConfirm={confirmDeleteCity}
                 title={localTermType === 'neighborhood' ? 'Excluir Bairro' : 'Excluir Cidade'}
-                message={`Tem certeza que deseja excluir ${cityToDelete?.name}? Todos os territórios e endereços vinculados serão afetados.`}
+                message={`Tem certeza que deseja excluir ${cityToDelete?.name}? Só é possível excluir sem territórios, pontos de testemunho e pontos de referência.`}
                 confirmText="Excluir"
                 variant="danger"
                 isLoading={isDeleting}

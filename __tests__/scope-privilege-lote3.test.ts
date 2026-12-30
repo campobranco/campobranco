@@ -8,13 +8,22 @@ const mockStore: Record<string, Record<string, any>> = {};
 const mockRef = (col: string, id: string) => ({ col, id });
 const mockWrite = (ref: { col: string; id: string }, data: any, merge = true) => {
     mockStore[ref.col] ??= {};
+    for (const [field, value] of Object.entries<any>(data)) {
+        if (!value?.__union && !value?.__remove) continue;
+        const before: string[] = mockStore[ref.col][ref.id]?.[field] || [];
+        data = { ...data, [field]: value.__union
+            ? Array.from(new Set([...before, ...value.__union]))
+            : before.filter(item => !value.__remove.includes(item)) };
+    }
     mockStore[ref.col][ref.id] = merge ? { ...mockStore[ref.col][ref.id], ...data } : { ...data };
 };
 const mockRemove = (ref: { col: string; id: string }) => { delete mockStore[ref.col]?.[ref.id]; };
 
-jest.mock('../lib/firebase', () => ({ db: {} }));
+jest.mock('../lib/firebase', () => ({ db: {}, auth: { currentUser: { email: 'master@example.com', emailVerified: true } } }));
 jest.mock('../lib/services/audit_logs', () => ({ logActivity: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
+    arrayUnion: (...items: string[]) => ({ __union: items }),
+    arrayRemove: (...items: string[]) => ({ __remove: items }),
     collection: (_db: unknown, col: string) => ({ col, filters: [] }),
     where: (field: string, _op: string, value: unknown) => ({ field, value }),
     query: (base: { col: string }, ...filters: unknown[]) => ({ col: base.col, filters }),
@@ -51,6 +60,7 @@ const member = (role: string, extra: object = {}) =>
 const publisher = { role: 'PUBLICADOR', roles: ['PUBLICADOR'], permissions: {} };
 
 beforeEach(() => {
+    process.env.NEXT_PUBLIC_MASTER_EMAIL = 'master@example.com';
     for (const key of Object.keys(mockStore)) delete mockStore[key];
     mockStore.circuits = { 'SP-01': { code: 'SP-01' } };
     mockStore.congregations = { congA: { name: 'A', circuitCode: 'SP-01' } };

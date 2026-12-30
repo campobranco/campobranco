@@ -168,6 +168,19 @@ export async function updateTerritory(id: string, data: any) {
     }
 }
 
+/** Cartões ativos (no prazo, não devolvidos) que designam este território */
+async function countActiveCards(id: string, territory: { activeLinkId?: string | null; activeLinkIds?: string[] }) {
+    // O cartão de um território só tem o ID dele
+    const ids = new Set([id, territory.activeLinkId, ...(territory.activeLinkIds || [])].filter(Boolean) as string[]);
+    const cards = await Promise.all(Array.from(ids).map(cardId => getDoc(doc(db, 'shared_lists', cardId))));
+    return cards.filter(card => {
+        const data: any = card.exists() ? card.data() : null;
+        const expiresMs = data?.expiresAt?.toMillis?.() ?? (data?.expiresAt ? new Date(data.expiresAt).getTime() : 0);
+        return data?.status === 'active' && data.title !== 'Registro Manual' &&
+            (!expiresMs || expiresMs > Date.now()) && (data.items || []).includes(id);
+    }).length;
+}
+
 /**
  * Exclui um território apenas se não houver dependências (bloqueio de segurança).
  */
@@ -189,7 +202,7 @@ export async function deleteTerritory(id: string) {
         // 2. Validação Comportamental de Domínio (BDD)
         const validation = canDeleteTerritory(
             { id: terrSnap.id, ...terrData },
-            { activeAddressesCount: addressesSnap.size }
+            { activeAddressesCount: addressesSnap.size, activeCardsCount: await countActiveCards(id, terrData) }
         );
 
         if (!validation.valid) {

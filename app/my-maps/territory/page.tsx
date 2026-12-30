@@ -454,7 +454,7 @@ function TerritoryListContent() {
             if (!resData.success) {
                 throw new Error(resData.error || 'Erro ao excluir território');
             } else {
-                toast.success("Território e endereços vinculados excluídos!");
+                toast.success("Território excluído!");
             }
 
             fetchTerritories();

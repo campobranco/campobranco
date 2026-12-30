@@ -83,6 +83,8 @@ const mockWriteBatch = jest.fn(() => {
 jest.mock('../lib/firebase', () => ({ db: {} }));
 jest.mock('../lib/services/audit_logs', () => ({ logActivity: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
+    arrayUnion: (...items: string[]) => items,
+    arrayRemove: (...items: string[]) => items,
     collection: jest.fn((_db: any, col: string) => ({ __col: col })),
     query: jest.fn((colObj: any, ...filters: any[]) => ({
         __col: colObj.__col,

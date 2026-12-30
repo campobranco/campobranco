@@ -79,12 +79,12 @@ const release = () => ({ assignedTo: null, assignedName: null, updatedAt: server
 const newCard = () => card({ assignedTo: '', assignedName: '', createdAt: serverTimestamp() });
 
 describe('1. excluir cartão é de quem cuida dos territórios', () => {
-    it.each(['pubA', 'pubA2', 'linksA', 'mapsA', 'pubB', 'servantB'])('%s não exclui', async (uid) => {
+    it.each(['pubA', 'pubA2', 'linksA', 'pubB', 'servantB'])('%s não exclui', async (uid) => {
         await assertFails(deleteDoc(at(uid, 'shared_lists/terrA')));
         await assertFails(deleteDoc(at(uid, 'shared_lists/legacy')));
     });
 
-    it.each(['servantA', 'elderA', 'scInA', 'admin'])('%s exclui', async (uid) => {
+    it.each(['servantA', 'elderA', 'scInA', 'mapsA', 'admin'])('%s exclui', async (uid) => {
         await assertSucceeds(deleteDoc(at(uid, 'shared_lists/terrA')));
     });
 

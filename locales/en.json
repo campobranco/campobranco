@@ -363,8 +363,7 @@
         "city": "City",
         "invalidCity": "Invalid City",
         "territory": "Territory",
-        "invalidTerritory": "Invalid Territory",
-        "deletedParentAddress": "Parent Address Deleted"
+        "invalidTerritory": "Invalid Territory"
       },
       "modal": {
         "title": "Link Data",
@@ -841,7 +840,7 @@
       "save": "Save",
       "deleteTerritoryTitle": "Delete Territory {name}",
       "attention": "Warning:",
-      "deleteTerritoryWarning": "Deleting the territory will also permanently delete all addresses linked to it.",
+      "deleteTerritoryWarning": "A territory can only be deleted when it has no addresses and no active card.",
       "deletePermanently": "Delete Permanently"
     },
     "address": {

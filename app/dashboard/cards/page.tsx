@@ -6,7 +6,7 @@ import { deleteSharedListMutation as deleteSharedList } from "@/lib/contracts/mu
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from "@/app/context/AuthContext";
-import { canRemoveResponsible, caresForCard } from "@/lib/rbac";
+import { canRemoveResponsible, canDeleteCard } from "@/lib/rbac";
 import {
     collection,
     query,
@@ -73,7 +73,7 @@ function CardsContent() {
     const router = useRouter();
     const scope = (searchParams.get('scope') as 'mine' | 'managed') || 'mine';
 
-    const { user, role, isElder, isServant, congregationId, isAdminRoleGlobal, loading: authLoading } = useAuth();
+    const { user, role, isElder, isServant, congregationId, isAdminRoleGlobal, canEditMaps, canDeleteMaps, loading: authLoading } = useAuth();
     const [lists, setLists] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -106,14 +106,14 @@ function CardsContent() {
     // Restrição de quem enxerga o quê. Retorna null quando o usuário não tem o que listar.
     const getOwnerConstraints = useCallback((): QueryConstraint[] | null => {
         if (!user) return null;
-        const canManage = isElder || isServant || isAdminRoleGlobal;
+        const canManage = isElder || isServant || isAdminRoleGlobal || canEditMaps || canDeleteMaps;
         if (scope === 'mine' || (scope === 'managed' && !canManage)) {
             return [where("assignedTo", "==", user.uid)];
         }
         if (scope !== 'managed') return null;
         if (congregationId) return [where("congregationId", "==", congregationId)];
         return role === 'ADMIN' ? [] : null;
-    }, [user, scope, role, isElder, isServant, congregationId, isAdminRoleGlobal]);
+    }, [user, scope, role, isElder, isServant, congregationId, isAdminRoleGlobal, canEditMaps, canDeleteMaps]);
 
     const toCards = useCallback((docs: QueryDocumentSnapshot<DocumentData>[]) => docs.map(d => {
         const item = d.data() as any;
@@ -312,15 +312,19 @@ function CardsContent() {
         setConfirmModal(null);
         setLoading(true);
         try {
-            const batch = writeBatch(db);
-            selectedIds.forEach(id => {
-                const listRef = doc(db, "shared_lists", id);
-                batch.delete(listRef);
-            });
-            await batch.commit();
+            // Um por um: cada cartão desfaz a própria designação antes de sumir
+            // Arquivados (S-13) e os que este usuário não exclui ficam
+            const deletable = selectedIds.filter(id => lists.some(list =>
+                list.id === id && canDeleteCard({ role, congregationId, canEditMaps, canDeleteMaps }, list)));
+            for (const id of deletable) {
+                const res = await deleteSharedList(id);
+                if (!res.success) throw new Error(res.error || "Erro ao excluir cartões.");
+            }
 
-            setLists(prev => prev.filter(item => !selectedIds.includes(item.id)));
-            toast.success(`${selectedIds.length} cartões excluídos.`);
+            setLists(prev => prev.filter(item => !deletable.includes(item.id)));
+            toast.success(`${deletable.length} cartões excluídos.`);
+            const kept = selectedIds.length - deletable.length;
+            if (kept > 0) toast.info(`${kept} cartões mantidos: arquivados (S-13) não são excluídos.`);
             setSelectedIds([]);
             setIsSelectionMode(false);
         } catch (err: any) {
@@ -402,7 +406,7 @@ function CardsContent() {
                     </div>
                 </div>
 
-                {scope === 'managed' && (isElder || isServant || isAdminRoleGlobal) && !loading && lists.length > 0 && (
+                {scope === 'managed' && (isElder || isServant || isAdminRoleGlobal || canEditMaps || canDeleteMaps) && !loading && lists.length > 0 && (
                     <button
                         onClick={() => {
                             setIsSelectionMode(!isSelectionMode);
@@ -630,7 +634,7 @@ function CardsContent() {
                                                     }}
                                                 />
                                             )}
-                                            {caresForCard({ role, congregationId }, list) && (
+                                            {canDeleteCard({ role, congregationId, canEditMaps, canDeleteMaps }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={Trash2}

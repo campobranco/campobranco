@@ -180,6 +180,21 @@ service cloud.firestore {
              territoryId in getList(listId).get('items', []);
     }
 
+    // Cartão ativo (link válido e não devolvido) designando este território
+    function holdsTerritory(listId, territoryId, congId) {
+      return linkCovers(listId, territoryId, congId) && getList(listId).get('status', '') != 'completed';
+    }
+
+    // Mesmos candidatos de linkOpensTerritory
+    function hasActiveCard(territoryId, territory) {
+      let congId = territory.get('congregationId', null);
+      let links = territory.get('activeLinkIds', []);
+      return holdsTerritory(territory.get('activeLinkId', null), territoryId, congId) ||
+        holdsTerritory(territoryId, territoryId, congId) ||
+        (links.size() > 0 && holdsTerritory(links[links.size() - 1], territoryId, congId)) ||
+        (links.size() > 1 && holdsTerritory(links[links.size() - 2], territoryId, congId));
+    }
+
     // Logado sem vínculo trabalhando num link: leitura não carrega prova, então o cartão é
     // achado pelo próprio território e tem de ser válido, da mesma congregação e contê-lo.
     // Candidatos: os links ativos mais recentes e o cartão de um território só (ID igual ao
@@ -423,7 +438,24 @@ service cloud.firestore {
         (getUserData().get('role', '') == 'SC' && getUserData().get('circuitId', null) != null &&
           resource.data.get('code', null) == getUserData().get('circuitId', null))
       );
-      allow write: if isGlobalAdmin();
+      allow create, update: if isGlobalAdmin();
+      // Circuito em uso não se exclui, nem pelo ADMIN. Sem a marca (cadastro anterior à lista, ver
+      // scripts/backfill-circuit-congregations.mjs) não há como saber: não exclui.
+      allow delete: if isGlobalAdmin() &&
+        resource.data.get('congregationsTracked', false) == true &&
+        resource.data.get('congregationIds', []).size() == 0;
+      // SC mantém a lista do próprio circuito ao criar e excluir congregação: de lá só sai
+      // a que deixa de existir
+      function keepsExistingCongregations() {
+        let gone = resource.data.get('congregationIds', [])
+          .removeAll(request.resource.data.get('congregationIds', []));
+        return gone.size() == 0 ? true :
+          gone.size() == 1 && !existsAfter(/databases/$(database)/documents/congregations/$(gone[0]));
+      }
+      allow update: if isAuthenticated() &&
+        getUserData().get('role', '') == 'SC' && getUserData().get('circuitId', null) == circuitId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congregationIds']) &&
+        keepsExistingCongregations();
       // SC excluindo a própria conta se retira do circuito
       allow update: if isAuthenticated() &&
         resource.data.get('overseerId', null) == request.auth.uid &&
@@ -453,15 +485,34 @@ service cloud.firestore {
         return exists(/databases/$(database)/documents/circuits/$(data.circuitCode));
       }
 
+      // A lista de congregações do circuito acompanha a criação, a troca e a exclusão
+      function circuitLists(code) {
+        return getAfter(/databases/$(database)/documents/circuits/$(code)).data.get('congregationIds', [])
+          .hasAny([congregation_id]);
+      }
+
+      function leftCircuit(code) {
+        return code == null || code == '' ? true :
+          !existsAfter(/databases/$(database)/documents/circuits/$(code)) || !circuitLists(code);
+      }
+
+      function movesCircuit() {
+        return request.resource.data.circuitCode == resource.data.get('circuitCode', null) ? true :
+          circuitExists(request.resource.data) && circuitLists(request.resource.data.circuitCode) &&
+          leftCircuit(resource.data.get('circuitCode', null));
+      }
+
       allow create: if isAuthenticated() &&
         hasCircuit(request.resource.data) &&
         (isGlobalAdmin() || isOwnCircuit(request.resource.data)) &&
-        circuitExists(request.resource.data);
-      allow delete: if isGlobalAdmin() || (isAuthenticated() && isOwnCircuit(resource.data));
+        circuitExists(request.resource.data) &&
+        circuitLists(request.resource.data.circuitCode);
+      allow delete: if (isGlobalAdmin() || (isAuthenticated() && isOwnCircuit(resource.data))) &&
+        leftCircuit(resource.data.get('circuitCode', null));
       // O token de convite mora em invites/{token}, nunca no documento da congregação
       allow update: if isAuthenticated() &&
         hasCircuit(request.resource.data) &&
-        (request.resource.data.circuitCode == resource.data.get('circuitCode', null) || circuitExists(request.resource.data)) && (
+        movesCircuit() && (
           isGlobalAdmin() ||
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['inviteToken']) && (
             (isOwnCircuit(resource.data) && isOwnCircuit(request.resource.data)) ||
@@ -546,7 +597,10 @@ service cloud.firestore {
     match /cities/{id} {
       allow read: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
-      allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit')) && isSameCongregation(resource.data);
+      // Quem só exclui ainda precisa baixar o contador na mesma gravação
+      allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit') ||
+        (hasPermission('maps', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stats']))) &&
+        isSameCongregation(resource.data);
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
     }
 
@@ -593,15 +647,26 @@ service cloud.firestore {
         return assigneesOf(request.resource.data).hasAll(assigneesOf(resource.data));
       }
 
+      // Excluir um cartão desfaz a designação dele: só tira links e responsáveis
+      function releasesLinks() {
+        let before = resource.data.get('activeLinkIds', [resource.data.get('activeLinkId', null)]);
+        return changesOnlyAssignment() &&
+          before.toSet().hasAll(request.resource.data.get('activeLinkIds', []).toSet()) &&
+          assigneesOf(resource.data).hasAll(assigneesOf(request.resource.data));
+      }
+
       allow get: if canReadField(resource.data) || linkOpensTerritory(id, resource.data);
       allow list: if canReadField(resource.data);
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
       allow update: if isAuthenticated() && (
         caresFor(resource.data.get('congregationId', null)) ||
         (changesOnlyAssignment() && keepsAssignees() && canGenerateLink(resource.data.get('congregationId', null))) ||
-        changesOwnAssignment()
+        changesOwnAssignment() ||
+        (hasPermission('maps', 'delete') && isSameCongregation(resource.data) && releasesLinks())
       );
-      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
+      // Com cartão ativo não se exclui; endereços dentro a regra não tem como consultar
+      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data) &&
+        !hasActiveCard(id, resource.data);
     }
 
     // 5. Endereços
@@ -642,6 +707,9 @@ service cloud.firestore {
       match /history/{histId} {
         allow read: if canReadField(get(/databases/$(database)/documents/addresses/$(id)).data);
         allow write: if caresFor(get(/databases/$(database)/documents/addresses/$(id)).data.congregationId);
+        // O histórico sai junto com o endereço, por quem pode excluí-lo
+        allow delete: if hasPermission('maps', 'delete') &&
+          isSameCongregation(get(/databases/$(database)/documents/addresses/$(id)).data);
       }
     }
 
@@ -682,8 +750,19 @@ service cloud.firestore {
         matchesCardCongregation(request.resource.data) &&
         (isValidLink(request.resource.data.get('sharedListId', null)) ||
           isSameCongregation(request.resource.data));
-      allow update: if isAuthenticated() && keepsVisitOwnership() && canChangeVisit();
+      // Antes de excluir o endereço, quem o exclui grava o texto nas visitas que ainda não o têm
+      function writesMissingAddress() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['addressText']) &&
+          resource.data.get('addressText', null) == null &&
+          hasPermission('maps', 'delete') && isSameCongregation(resource.data);
+      }
+
+      allow update: if isAuthenticated() && keepsVisitOwnership() && (canChangeVisit() || writesMissingAddress());
       allow delete: if isAuthenticated() && (
+        // Primeiro: a cascata da congregação não pode gastar uma leitura de cartão por visita
+        isMaster() ||
+        // SC apagando congregação vazia do circuito: o histórico sai junto
+        isSameCircuit(resource.data.get('congregationId', null)) ||
         canChangeVisit() ||
         (hasPermission('maps', 'delete') && isSameCongregation(resource.data))
       );
@@ -702,7 +781,8 @@ service cloud.firestore {
       allow list: if isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
         (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')));
       allow create, update: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(request.resource.data);
-      allow delete: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data);
+      allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
+        (isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data));
     }
 
     match /shared_lists/{id} {
@@ -713,7 +793,8 @@ service cloud.firestore {
         resource.data.get('assignedTo', null) == request.auth.uid ||
         isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
         (isSameCongregation(resource.data) &&
-          (isServant() || hasPermission('s13', 'view') || hasPermission('reports', 'view')))
+          (isServant() || hasPermission('s13', 'view') || hasPermission('reports', 'view') ||
+            hasPermission('maps', 'edit') || hasPermission('maps', 'delete')))
       );
       // Conta saindo: ao liberar o próprio cartão ativo, a designação fica registrada à parte,
       // cópia fiel do cartão, já vencida (não é link) e sem conclusão
@@ -793,12 +874,21 @@ service cloud.firestore {
             request.resource.data.get('assignedTo', null) == null);
       }
 
+      // Arquivado é o S-13: só muda de status ao abrir um ciclo novo, senão a proibição de
+      // excluir se contornaria regravando o status antes
+      function keepsArchived() {
+        return resource.data.get('status', '') != 'archived' ||
+          resource.data.get('title', '') == 'Registro Manual' ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) ||
+          request.resource.data.get('createdAt', null) == request.time;
+      }
+
       // O cartão não muda de congregação nem vira (ou deixa de ser) registro manual
       allow update:if isAuthenticated() &&
         (isAdmin() || (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['congregationId']) &&
           (request.resource.data.get('title', '') == 'Registro Manual') == (resource.data.get('title', '') == 'Registro Manual')
-        )) && (
+        )) && (isMaster() || keepsArchived()) && (
         // Conta saindo: grava o nome em registro próprio que ainda não tem
         (resource.data.get('assignedTo', null) == request.auth.uid &&
           resource.data.get('assignedName', null) in [null, ''] &&
@@ -859,10 +949,15 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress'])
         )
       );
-      // Excluir cartão é de quem cuida dos territórios; o responsável devolve ou se remove
+      // Excluir cartão é de quem cuida dos territórios ou tem permissão de mapas; o responsável
+      // devolve ou se remove. Arquivado é o S-13: só o master, na cascata da congregação.
+      // Registro manual: quem cuida ou s13.delete
       allow delete: if isAuthenticated() && isSameCongregation(resource.data) && (
-        isServant() ||
-        (resource.data.get('title', '') == 'Registro Manual' && hasPermission('s13', 'delete'))
+        resource.data.get('title', '') == 'Registro Manual'
+          ? (caresFor(resource.data.get('congregationId', null)) || hasPermission('s13', 'delete'))
+          : (resource.data.get('status', '') == 'archived'
+            ? isMaster()
+            : (caresFor(resource.data.get('congregationId', null)) || hasPermission('maps', 'delete')))
       );
     }
 
@@ -876,7 +971,8 @@ service cloud.firestore {
 
       // Leitura de link válido (inclusive anônima) ou com vínculo
       allow read: if (isAuthenticated() && (
-          isMaster() || getUserData().get('congregationId', null) != null
+          isMaster() || getUserData().get('congregationId', null) != null ||
+          isSameCircuit(resource.data.get('congregationId', null))
         )) || isValidLink(resource.data.sharedListId);
       allow create: if isAuthenticated() &&
         canGenerateLink(request.resource.data.get('congregationId', null)) &&
@@ -891,7 +987,10 @@ service cloud.firestore {
           getList(resource.data.sharedListId).get('assignedTo', null) == request.auth.uid) ||
         (isSameCongregation(resource.data) && changesData(['isRevisiting']))
       );
-      allow delete: if (isAdmin() || isServant()) && isSameCongregation(resource.data);
+      // Sai junto com o cartão, pelas mesmas mãos
+      allow delete: if caresFor(resource.data.get('congregationId', null)) ||
+        isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 9. Pontos de Testemunho
@@ -930,7 +1029,8 @@ service cloud.firestore {
       allow read: if true; // Permitir leitura pública para que apareça em links compartilhados públicos
       allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create') || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data);
       allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit') || hasPermission('witnessing', 'edit')) && isSameCongregation(resource.data);
-      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete') || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data);
+      allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isServant() || hasPermission('maps', 'delete') || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 10. Miscelânea (Logs, Reports, etc)

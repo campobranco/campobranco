@@ -7,11 +7,13 @@ import {
     where, 
     serverTimestamp,
     writeBatch,
+    updateDoc,
     increment
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logActivity } from '@/lib/services/audit_logs';
 import { sanitizeUrl } from '@/lib/validation';
+import { formatAddressText } from '@/lib/domain/addressText';
 
 const TABLE = 'addresses';
 
@@ -236,6 +238,30 @@ export async function saveAddress(id: string | null, data: any) {
     }
 }
 
+/** Histórico de anotações do endereço (subcoleção: o Firestore não apaga junto com o pai) */
+export async function deleteAddressHistory(id: string) {
+    const history = await getDocs(collection(db, TABLE, id, 'history'));
+    if (history.empty) return;
+    const batch = writeBatch(db);
+    history.docs.forEach(d => batch.delete(d.ref));
+    await batch.commit();
+}
+
+/** As visitas ficam: quem foi registrada sem o endereço escrito o recebe antes de ele sair */
+async function keepAddressOnVisits(id: string, address: { street?: string; number?: string; congregationId?: string }) {
+    const addressText = formatAddressText(address);
+    if (!addressText || !address.congregationId) return;
+    const visits = await getDocs(query(
+        collection(db, 'visits'),
+        where('congregationId', '==', address.congregationId),
+        where('addressId', '==', id)
+    ));
+    // Um por um, pelo limite de leituras das regras
+    for (const visit of visits.docs) {
+        if (!visit.data().addressText) await updateDoc(visit.ref, { addressText });
+    }
+}
+
 export async function deleteAddress(id: string) {
     try {
         // 1. Busca prévia do endereço para obter cityId e status isActive
@@ -246,6 +272,9 @@ export async function deleteAddress(id: string) {
         const addrData = addrSnap.data();
         const cityId = addrData.cityId;
         const isActive = addrData.isActive !== false;
+
+        await keepAddressOnVisits(id, addrData);
+        await deleteAddressHistory(id);
 
         const batch = writeBatch(db);
 

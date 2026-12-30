@@ -363,8 +363,7 @@
         "city": "Ciudad",
         "invalidCity": "Ciudad Inválida",
         "territory": "Territorio",
-        "invalidTerritory": "Territorio Inválido",
-        "deletedParentAddress": "Dirección Padre Eliminada"
+        "invalidTerritory": "Territorio Inválido"
       },
       "modal": {
         "title": "Vincular Datos",
@@ -841,7 +840,7 @@
       "save": "Guardar",
       "deleteTerritoryTitle": "Eliminar Territorio {name}",
       "attention": "Atención:",
-      "deleteTerritoryWarning": "Al eliminar el territorio también se eliminarán permanentemente todas las direcciones vinculadas a él.",
+      "deleteTerritoryWarning": "Solo se puede eliminar un territorio sin direcciones y sin tarjeta activa.",
       "deletePermanently": "Eliminar Definitivamente"
     },
     "address": {

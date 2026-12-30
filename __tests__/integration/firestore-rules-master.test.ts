@@ -10,7 +10,7 @@ import {
     initializeTestEnvironment,
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
 import { buildRules, MASTER_EMAIL } from './helpers/rules';
 
 jest.setTimeout(30000);
@@ -72,7 +72,10 @@ const adminOperations = (db: Db): (() => Promise<unknown>)[] => [
     () => getDoc(doc(db, 'users/pubB')),
     () => getDocs(collection(db, 'users')),
     () => setDoc(doc(db, 'circuits/C9'), { code: 'C9' }),
-    () => setDoc(doc(db, 'congregations/congC'), { name: 'C', circuitCode: 'C1' }),
+    () => writeBatch(db)
+        .set(doc(db, 'congregations/congC'), { name: 'C', circuitCode: 'C1' })
+        .update(doc(db, 'circuits/C1'), { congregationIds: arrayUnion('congC') })
+        .commit(),
     () => getDoc(doc(db, 'system_logs/l1')),
     () => updateDoc(doc(db, 'cities/cityB'), { name: 'B' }),
     () => updateDoc(doc(db, 'users/pubB'), { role: 'ANCIAO' }),

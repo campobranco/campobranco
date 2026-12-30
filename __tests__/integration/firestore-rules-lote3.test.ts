@@ -12,6 +12,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
     collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where,
+    arrayRemove, arrayUnion, writeBatch,
 } from 'firebase/firestore';
 import { buildRules, claims } from './helpers/rules';
 
@@ -117,14 +118,22 @@ describe('2. SC e congregações', () => {
     const cong = (circuitCode: string | null) => ({ name: 'Nova', circuitCode });
 
     it('cria, edita e exclui só dentro do próprio circuito', async () => {
-        await assertSucceeds(setDoc(at('sc', 'congregations/n1'), cong('C1')));
+        const created = as('sc');
+        await assertSucceeds(writeBatch(created)
+            .set(doc(created, 'congregations/n1'), cong('C1'))
+            .update(doc(created, 'circuits/C1'), { congregationIds: arrayUnion('n1') })
+            .commit());
         await assertSucceeds(updateDoc(at('sc', 'congregations/congA'), { name: 'Outro' }));
         await assertFails(setDoc(at('sc', 'congregations/n2'), cong('C2')));
         await assertFails(updateDoc(at('sc', 'congregations/congB'), { name: 'x' }));
         await assertFails(updateDoc(at('sc', 'congregations/congA'), { circuitCode: 'C2' }));
         await assertFails(updateDoc(at('sc', 'congregations/congB'), { circuitCode: 'C1' }));
         await assertFails(deleteDoc(at('sc', 'congregations/congB')));
-        await assertSucceeds(deleteDoc(at('sc', 'congregations/n1')));
+        const removed = as('sc');
+        await assertSucceeds(writeBatch(removed)
+            .delete(doc(removed, 'congregations/n1'))
+            .update(doc(removed, 'circuits/C1'), { congregationIds: arrayRemove('n1') })
+            .commit());
     });
 
     it('consulta os vínculos e limpa os convites da congregação do circuito', async () => {
@@ -144,7 +153,7 @@ describe('2. SC e congregações', () => {
     });
 
     it('só o ADMIN cria e exclui circuito e designa SC', async () => {
-        await assertSucceeds(setDoc(at('admin', 'circuits/C9'), { code: 'C9' }));
+        await assertSucceeds(setDoc(at('admin', 'circuits/C9'), { code: 'C9', congregationsTracked: true, congregationIds: [] }));
         await assertSucceeds(deleteDoc(at('admin', 'circuits/C9')));
         await assertSucceeds(updateDoc(at('admin', 'users/pubA'), { role: 'SC', circuitId: 'C1' }));
     });
@@ -159,7 +168,12 @@ describe('3. congregação sempre tem circuito', () => {
 
     it('nem remove o circuito de uma existente', async () => {
         await assertFails(updateDoc(at('admin', 'congregations/congA'), { circuitCode: deleteField() }));
-        await assertSucceeds(updateDoc(at('admin', 'congregations/congA'), { circuitCode: 'C2' }));
+        // A troca move a congregação de uma lista de circuito para a outra
+        const moved = as('admin');
+        await assertSucceeds(writeBatch(moved)
+            .update(doc(moved, 'congregations/congA'), { circuitCode: 'C2' })
+            .update(doc(moved, 'circuits/C2'), { congregationIds: arrayUnion('congA') })
+            .commit());
     });
 });
 

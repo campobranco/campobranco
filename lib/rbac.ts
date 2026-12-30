@@ -93,11 +93,24 @@ export interface CardState {
     title?: string | null;
 }
 
-// Cuida do cartão: ADMIN, ou servo e acima na congregação dona. Exclui cartão só quem cuida.
+// Cuida do cartão: ADMIN, ou servo e acima na congregação dona. Exclusão: ver canDeleteCard.
 export const caresForCard = (viewer: CardViewer, card: CardState): boolean => {
     const { isAdminRoleGlobal, isServant } = getRoleFlags(viewer.role);
     return isAdminRoleGlobal ||
         (isServant && !!viewer.congregationId && card.congregationId === viewer.congregationId);
+};
+
+// Excluir cartão: quem cuida, ou a permissão de mapas na congregação dona. Arquivado é o S-13 e
+// ninguém exclui pela tela. Registro Manual segue a regra própria (maps.delete não o alcança).
+export const canDeleteCard = (
+    viewer: CardViewer & { canEditMaps?: boolean; canDeleteMaps?: boolean },
+    card: CardState
+): boolean => {
+    const isManual = card.title === 'Registro Manual';
+    if (card.status === 'archived' && !isManual) return false;
+    const byMaps = !!viewer.canEditMaps || (!!viewer.canDeleteMaps && !isManual);
+    return caresForCard(viewer, card) ||
+        (byMaps && !!viewer.congregationId && card.congregationId === viewer.congregationId);
 };
 
 // Remover responsável: quem cuida, ou o próprio responsável se removendo do cartão ativo

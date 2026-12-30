@@ -7,7 +7,7 @@ import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
 import { useAuth } from "@/app/context/AuthContext";
-import { canRemoveResponsible, caresForCard } from "@/lib/rbac";
+import { canRemoveResponsible, canDeleteCard } from "@/lib/rbac";
 import {
     doc,
     getDocs,
@@ -231,9 +231,12 @@ export default function DashboardPage() {
                 role === 'SERVO' ? 'Servo de Territórios' :
                     'Publicador';
 
+    // A permissão de mapas também cuida dos cartões da congregação
+    const managesCards = can('maps.edit') || can('maps.delete');
+
     const fetchSharedHistory = useCallback(async () => {
         if (!congregationId && role !== 'ADMIN') return;
-        if (!isElder && !isServant && role !== 'ADMIN') {
+        if (!isElder && !isServant && role !== 'ADMIN' && !managesCards) {
             setSharedHistory([]);
             setHistoryLoading(false);
             return;
@@ -256,7 +259,7 @@ export default function DashboardPage() {
             }));
 
             let filteredLists = [...processedLists];
-            if (!isElder && !isServant && role !== 'ADMIN') filteredLists = processedLists.filter(l => l.assignedTo === user?.uid);
+            if (!isElder && !isServant && role !== 'ADMIN' && !managesCards) filteredLists = processedLists.filter(l => l.assignedTo === user?.uid);
 
             filteredLists.sort((a, b) => {
                 const dA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
@@ -273,7 +276,7 @@ export default function DashboardPage() {
         } finally {
             setHistoryLoading(false);
         }
-    }, [congregationId, role, isElder, isServant, user, profileName]);
+    }, [congregationId, role, isElder, isServant, user, profileName, managesCards]);
 
     useEffect(() => {
         if (!congregationId && role !== 'ADMIN' && !isCircuitOverseer) {
@@ -694,7 +697,7 @@ export default function DashboardPage() {
                                                     )}
                                                 </>
                                             )}
-                                            {caresForCard({ role, congregationId }, list) && (
+                                            {canDeleteCard({ role, congregationId, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={Trash2}
@@ -870,6 +873,14 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-purple-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.territoryManagementSection')}</h2></div>
                         <SharedHistoryListComponent title={t('dashboard.sentCards')} items={sharedHistory.filter(l => (l.status !== 'completed' && l.status !== 'archived') || isElder || isServant).slice(0, 15)} isLoading={historyLoading} />
                         <VisitsHistory scope="all" />
+                    </section>
+                )}
+
+                {/* Só a permissão de mapas: os cartões da congregação, sem o resto da gestão */}
+                {managesCards && !isElder && !isServant && role !== 'ADMIN' && (
+                    <section className="space-y-6">
+                        <div className="flex items-center gap-2 px-1"><div className="w-1 h-6 bg-purple-600 rounded-full" /><h2 className="text-lg font-bold text-main uppercase text-[12px]">{t('dashboard.territoryManagementSection')}</h2></div>
+                        <SharedHistoryListComponent title={t('dashboard.sentCards')} items={sharedHistory.filter(l => l.status !== 'completed' && l.status !== 'archived').slice(0, 15)} isLoading={historyLoading} />
                     </section>
                 )}
 

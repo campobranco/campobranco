@@ -1,6 +1,7 @@
-import { collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc, arrayUnion, arrayRemove, type DocumentReference } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { logActivity } from './audit_logs';
+import { deleteAddressHistory } from './addresses';
 import { isMasterEmail, resolveRole } from '../rbac';
 
 /**
@@ -58,6 +59,16 @@ async function circuitRemovalFields(user: { role?: string; congregationId?: stri
 }
 
 /**
+ * O circuito guarda a lista das congregações dele: é por ela que as regras sabem se está em uso.
+ * Devolve null quando não há circuito (cadastro antigo).
+ */
+async function existingCircuitRef(circuitCode?: string | null) {
+    if (!circuitCode) return null;
+    const ref = doc(db, 'circuits', circuitCode);
+    return (await getDoc(ref)).exists() ? ref : null;
+}
+
+/**
  * Copia o circuito da congregação para `users.circuitCode`, campo usado pela consulta e pela
  * regra do Superintendente de Circuito. Grava apenas quem está divergente.
  * SC e o master ficam de fora: o circuito do SC é o `circuitId`.
@@ -99,7 +110,17 @@ export async function saveCongregation(data: any) {
         }
 
         const congRef = doc(db, 'congregations', finalId);
-        await setDoc(congRef, {
+        const current = await getDoc(congRef);
+        const previousCircuit: string | null = current.exists() ? (current.data()?.circuitCode || null) : null;
+
+        const batch = writeBatch(db);
+        if (!current.exists() || previousCircuit !== circuitCode) {
+            // update (e não set): circuito inexistente derruba a gravação inteira
+            batch.update(doc(db, 'circuits', circuitCode), { congregationIds: arrayUnion(finalId) });
+            const previousRef = await existingCircuitRef(previousCircuit);
+            if (previousRef) batch.update(previousRef, { congregationIds: arrayRemove(finalId) });
+        }
+        batch.set(congRef, {
             name,
             city,
             category,
@@ -109,6 +130,7 @@ export async function saveCongregation(data: any) {
             startDate: startDate || null,
             updatedAt: new Date().toISOString()
         }, { merge: true });
+        await batch.commit();
 
         // Só o ADMIN troca o circuito (e pode listar os membros sem filtro); para o SC nada muda
         if (syncMembers) await syncMembersCircuitCode(finalId, circuitCode);
@@ -124,43 +146,68 @@ type DeleteCongregationResult =
     | { success: true }
     | { success: false; error: string; code?: 'HAS_RELATIONS' };
 
+const BATCH_LIMIT = 450;
+
+async function deleteInBatches(refs: DocumentReference[], size = BATCH_LIMIT) {
+    for (let i = 0; i < refs.length; i += size) {
+        const batch = writeBatch(db);
+        refs.slice(i, i + size).forEach(ref => batch.delete(ref));
+        await batch.commit();
+    }
+}
+
+const ofCongregation = (col: string, id: string) => getDocs(query(collection(db, col), where('congregationId', '==', id)));
+
+/** Histórico e anexos: não contam para "vazia" e saem sempre junto com a congregação */
+const HISTORY_COLLECTIONS = ['visits', 'shared_list_snapshots', 'closed_service_years', 'reference_points', 'reports'];
+
+/** O que impede apagar sem forçar. Os membros são conferidos à parte */
+const BLOCKING_COLLECTIONS = ['territories', 'cities', 'shared_lists', 'addresses', 'witnessing_points'];
+
+/** Cascata forçada: tudo o que pertence à congregação, filhos primeiro */
+const CASCADE_COLLECTIONS = [
+    'visits', 'shared_list_snapshots', 'shared_lists', 'closed_service_years', 'addresses',
+    'territories', 'cities', 'witnessing_points', 'reference_points', 'reports'
+];
+
 /**
- * Deleta uma congregação. Os membros são desvinculados, nunca excluídos.
+ * Deleta uma congregação. Sem `force`, só a vazia: sem cidades, territórios, cartões, pontos de
+ * testemunho e membros. Com `force` (só o ADMIN), apaga em cascata todos os dados dela. Nos dois
+ * casos o histórico (visitas, S-13 fechado) e os anexos saem junto, e os membros nunca são excluídos.
  */
 export async function deleteCongregation(id: string, force: boolean = false): Promise<DeleteCongregationResult> {
     try {
-        const members = await getDocs(query(collection(db, 'users'), where('congregationId', '==', id)));
-        // SC e o master só estão de passagem: o escopo deles não é a congregação
-        const dataCollections = ['territories', 'cities', 'shared_lists', 'addresses', 'visits', 'witnessing_points'];
+        if (force && !(auth.currentUser?.emailVerified && isMasterEmail(auth.currentUser.email))) {
+            return { success: false, error: 'Só o ADMIN exclui uma congregação com dados.' };
+        }
+
+        const members = await ofCongregation('users', id);
 
         if (!force) {
-            // Check for relations before deleting
             const relations = (col: string, size: number): DeleteCongregationResult => ({
                 success: false,
                 error: `Não é possível excluir. Existem registros (${size}) em '${col}' vinculados a esta congregação.`,
                 code: 'HAS_RELATIONS'
             });
+            // SC e o master só estão de passagem: o escopo deles não é a congregação
             const linked = members.docs.filter(d => !isOutsideCongregationScope(d.data()));
             if (linked.length > 0) return relations('users', linked.length);
 
-            for (const col of dataCollections) {
-                const snap = await getDocs(query(collection(db, col), where('congregationId', '==', id)));
+            for (const col of BLOCKING_COLLECTIONS) {
+                const snap = await ofCongregation(col, id);
                 if (!snap.empty) return relations(col, snap.size);
             }
         }
 
-        // Se for force, poderíamos apagar tudo, mas no client-side é muito pesado.
-        // O ideal é alertar o usuário para migrar os dados ou que a deleção forçada precisará limpar essas coleções manualmente.
-        if (force) {
-            for (const col of dataCollections) {
-                const q = query(collection(db, col), where('congregationId', '==', id));
-                const snap = await getDocs(q);
-                if (!snap.empty) {
-                    const batch = writeBatch(db);
-                    snap.docs.forEach(d => batch.delete(d.ref));
-                    await batch.commit();
-                }
+        // Só chega aqui sem `force` se a congregação está vazia
+        for (const col of force ? CASCADE_COLLECTIONS : HISTORY_COLLECTIONS) {
+            const refs = (await ofCongregation(col, id)).docs.map(d => d.ref);
+            if (col === 'addresses') {
+                // O histórico de anotações é subcoleção: não sai junto com o endereço
+                for (const ref of refs) await deleteAddressHistory(ref.id);
             }
+            // Território um a um: a regra consulta o cartão de cada um, e um lote estouraria o limite
+            await deleteInBatches(refs, col === 'territories' ? 1 : BATCH_LIMIT);
         }
 
         // Um por um, pelo limite de leituras das regras
@@ -171,10 +218,15 @@ export async function deleteCongregation(id: string, force: boolean = false): Pr
                 : { ...publisherPrivilege(d.data().role), congregationId: null, circuitCode: null, updatedAt });
         }
 
-        const invites = await getDocs(query(collection(db, 'invites'), where('congregationId', '==', id)));
+        const invites = await ofCongregation('invites', id);
         await Promise.all(invites.docs.map(d => deleteDoc(d.ref)));
 
-        await deleteDoc(doc(db, 'congregations', id));
+        const congRef = doc(db, 'congregations', id);
+        const circuitRef = await existingCircuitRef((await getDoc(congRef)).data()?.circuitCode);
+        const batch = writeBatch(db);
+        if (circuitRef) batch.update(circuitRef, { congregationIds: arrayRemove(id) });
+        batch.delete(congRef);
+        await batch.commit();
 
         logActivity({
             level: 'WARN',
@@ -210,10 +262,14 @@ export async function migrateCongregation(oldId: string, newId: string) {
         const newCongRef = doc(db, 'congregations', newId);
         const newCongSnap = await getDoc(newCongRef);
         if (!newCongSnap.exists()) {
-            await setDoc(newCongRef, {
+            const circuitRef = await existingCircuitRef(originalCong.circuitCode);
+            const batch = writeBatch(db);
+            if (circuitRef) batch.update(circuitRef, { congregationIds: arrayUnion(newId) });
+            batch.set(newCongRef, {
                 ...originalCong,
                 updatedAt: new Date().toISOString()
             });
+            await batch.commit();
         }
 
         // O membro herda o circuito do destino, que pode já existir em outro circuito
@@ -247,7 +303,11 @@ export async function migrateCongregation(oldId: string, newId: string) {
         }
 
         // 4. Delete old congregation
-        await deleteDoc(oldCongRef);
+        const oldCircuitRef = await existingCircuitRef(originalCong.circuitCode);
+        const removal = writeBatch(db);
+        if (oldCircuitRef) removal.update(oldCircuitRef, { congregationIds: arrayRemove(oldId) });
+        removal.delete(oldCongRef);
+        await removal.commit();
 
         logActivity({
             level: 'WARN',
@@ -596,7 +656,9 @@ export async function saveCircuit(data: { id?: string; code: string; region?: st
             overseerName,
             overseerEmail,
             updatedAt: now,
-            ...(data.id ? {} : { createdAt: now })
+            ...(data.id ? {} : { createdAt: now }),
+            // Circuito novo já nasce com a lista de congregações, exigida pelas regras para excluir
+            ...(existingSnap.exists() ? {} : { congregationIds: [], congregationsTracked: true })
         }, { merge: true });
 
         // Propaga o tipo para todas as congregações vinculadas a este circuito

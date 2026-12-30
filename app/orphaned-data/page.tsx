@@ -89,12 +89,9 @@ export default function OrphanedDataPage() {
 
             // 2. Scan Endereços
             const addressesSnap = await getDocs(collection(db, 'addresses'));
-            const validAddressIds = new Set<string>();
-
             addressesSnap.docs.forEach(docSnap => {
                 const data = docSnap.data();
                 const id = docSnap.id;
-                validAddressIds.add(id);
 
                 const missing = [];
                 const cId = data.congregationId;
@@ -203,14 +200,11 @@ export default function OrphanedDataPage() {
                 const id = docSnap.id;
                 const missing = [];
                 const cId = data.congregationId;
-                const aId = data.addressId;
 
                 if (cId && !validCongIds.has(cId)) {
                     missing.push('invalidCongregation');
                 }
-                if (aId && !validAddressIds.has(aId)) {
-                    missing.push('deletedParentAddress');
-                }
+                // Visita de endereço apagado não é órfã: é histórico da congregação
 
                 if (missing.length > 0) {
                     newOrphans.push({

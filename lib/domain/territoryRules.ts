@@ -15,6 +15,7 @@ export interface TerritoryState {
 
 export interface TerritoryDependencies {
     activeAddressesCount: number;
+    activeCardsCount?: number;
 }
 
 /**
@@ -105,6 +106,14 @@ export function canDeleteTerritory(
             valid: false, 
             code: "HAS_DEPENDENCIES", 
             message: `Não é possível excluir este território. Existem ${deps.activeAddressesCount} endereços vinculados. Remova ou transfira os endereços primeiro.` 
+        };
+    }
+
+    if (deps.activeCardsCount) {
+        return {
+            valid: false,
+            code: "HAS_ACTIVE_CARD",
+            message: "Não é possível excluir este território: há um cartão ativo. Exclua o cartão ou aguarde a devolução."
         };
     }
 

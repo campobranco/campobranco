@@ -5,7 +5,7 @@
  * __tests__/integration/firestore-rules-lote4.test.ts.
  */
 import { readFileSync } from 'fs';
-import { canRemoveResponsible, caresForCard, checkPermission } from '../lib/rbac';
+import { canDeleteCard, canRemoveResponsible, caresForCard, checkPermission } from '../lib/rbac';
 import { createSharedList } from '../lib/services/shared_lists';
 import { reportVisit } from '../lib/services/visits';
 
@@ -88,12 +88,32 @@ describe('1. excluir cartão', () => {
         expect(caresForCard(viewer('ADMIN', 'u1', null), card)).toBe(true);
     });
 
+    // A permissão de mapas é a funcionalidade inteira (Paulo, 2026-12-30)
+    it('a permissão de mapas também exclui, só na própria congregação', () => {
+        expect(canDeleteCard({ ...viewer('PUBLICADOR'), canEditMaps: true }, card)).toBe(true);
+        expect(canDeleteCard({ ...viewer('PUBLICADOR', 'u1', 'congB'), canEditMaps: true }, card)).toBe(false);
+        expect(canDeleteCard(viewer('PUBLICADOR'), card)).toBe(false);
+        expect(canDeleteCard({ ...viewer('PUBLICADOR'), canDeleteMaps: true }, card)).toBe(true);
+        expect(canDeleteCard({ ...viewer('PUBLICADOR', 'u1', 'congB'), canDeleteMaps: true }, card)).toBe(false);
+    });
+
+    it.each(['PUBLICADOR', 'SERVO', 'ANCIAO', 'SC', 'ADMIN'])('arquivado (S-13) ninguém exclui pela tela: %s', (role) => {
+        const who = { ...viewer(role), canEditMaps: true, canDeleteMaps: true };
+        expect(canDeleteCard(who, { ...card, status: 'archived' })).toBe(false);
+    });
+
+    it('Registro Manual não passa a sair com maps.delete', () => {
+        const manual = { ...card, title: 'Registro Manual' };
+        expect(canDeleteCard({ ...viewer('PUBLICADOR'), canDeleteMaps: true }, manual)).toBe(false);
+        expect(canDeleteCard(viewer('SERVO'), manual)).toBe(true);
+    });
+
     it.each(['app/dashboard/page.tsx', 'app/dashboard/cards/page.tsx'])('%s esconde o Excluir de quem não cuida', (path) => {
-        expect(source(path)).toMatch(/\{caresForCard\(\{ role, congregationId \}, list\) && \(\s*<DropDownItem\s+size="lg"\s+icon=\{Trash2\}/);
+        expect(source(path)).toMatch(/\{canDeleteCard\(\{ role, congregationId, canEditMaps[^}]*\}, list\) && \(\s*<DropDownItem\s+size="lg"\s+icon=\{Trash2\}/);
     });
 
     it('seleção em massa só para quem cuida', () => {
-        expect(source('app/dashboard/cards/page.tsx')).toContain("scope === 'managed' && (isElder || isServant || isAdminRoleGlobal) &&");
+        expect(source('app/dashboard/cards/page.tsx')).toContain("scope === 'managed' && (isElder || isServant || isAdminRoleGlobal || canEditMaps || canDeleteMaps) &&");
     });
 });
 

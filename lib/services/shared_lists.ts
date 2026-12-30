@@ -366,9 +366,66 @@ export async function createSharedList(data: {
     }
 }
 
+/**
+ * Desfaz a designação antes de o cartão sumir: tira o link e o responsável dos territórios e
+ * apaga o snapshot. As visitas ficam. Registro manual (S-13) não designa nada.
+ */
+async function releaseCardAssignment(id: string, card: any) {
+    const snapshots = await getDocs(query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', id)));
+    for (let i = 0; i < snapshots.docs.length; i += FIRESTORE_BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        snapshots.docs.slice(i, i + FIRESTORE_BATCH_LIMIT).forEach(d => batch.delete(d.ref));
+        await batch.commit();
+    }
+
+    for (const territoryId of card.items || []) {
+        const territoryRef = doc(db, 'territories', territoryId);
+        // Território que já não existe não se lê (a regra nega): não há designação a desfazer
+        const territory = await getDoc(territoryRef).catch((error: any) => {
+            if (error?.code !== 'permission-denied') throw error;
+            return null;
+        });
+        if (!territory?.exists()) continue;
+
+        const data = territory.data() as any;
+        const { activeLinkIds, assignedToUsers } = coerceToArrays(data);
+        if (!activeLinkIds.includes(id) && data.activeLinkId !== id) continue;
+
+        // Sobram os outros cartões que ainda seguram o território (nem devolvidos nem arquivados)
+        const others = await Promise.all(activeLinkIds.filter(linkId => linkId !== id).map(async linkId => {
+            const snap = await getDoc(doc(db, LISTS_TABLE, linkId));
+            return { linkId, data: snap.exists() ? snap.data() as any : null };
+        }));
+        const remaining = others.filter(({ data: other }) =>
+            other && other.status !== 'completed' && other.status !== 'archived' && (other.items || []).includes(territoryId));
+        // O mais recente é o último da lista
+        const current = remaining[remaining.length - 1];
+        const keepsAssignee = remaining.some(({ data: other }) => other.assignedTo === card.assignedTo);
+
+        await updateDoc(territoryRef, {
+            status: current ? 'Emprestado' : 'Disponível',
+            activeLinkIds: remaining.map(({ linkId }) => linkId),
+            assignedToUsers: card.assignedTo && !keepsAssignee
+                ? assignedToUsers.filter(uid => uid !== card.assignedTo)
+                : assignedToUsers,
+            activeLinkId: current?.linkId ?? null,
+            assignedTo: current?.data.assignedTo || null,
+            updatedAt: serverTimestamp()
+        });
+    }
+}
+
 export async function deleteSharedList(id: string) {
     try {
-        await deleteDoc(doc(db, LISTS_TABLE, id));
+        const listRef = doc(db, LISTS_TABLE, id);
+        const card: any = (await getDoc(listRef)).data();
+        // Cartão arquivado é o registro S-13: só sai na cascata da congregação
+        if (card && card.status === 'archived' && card.title !== 'Registro Manual') {
+            return { success: false, error: 'Cartão arquivado é o registro S-13 e não pode ser excluído.' };
+        }
+        if (card && card.title !== 'Registro Manual') await releaseCardAssignment(id, card);
+
+        await deleteDoc(listRef);
 
         logActivity({
             level: 'WARN',

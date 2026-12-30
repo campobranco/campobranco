@@ -39,6 +39,7 @@ interface Assignment {
     assignedDate: Date;
     completedDate?: Date;
     isManual?: boolean;
+    isArchived?: boolean;
 }
 
 interface RegistryRow {
@@ -293,7 +294,8 @@ export default function RegistryPage() {
                             publisherId: data.assignedTo,
                             assignedDate: createdDate,
                             completedDate: returnDate,
-                            isManual: data.title === 'Registro Manual'
+                            isManual: data.title === 'Registro Manual',
+                            isArchived: data.status === 'archived'
                         });
                     }
                 });
@@ -696,7 +698,7 @@ export default function RegistryPage() {
                                                                                                     {canEditS13 && (
                                                                                                         <button onClick={() => { setSelectedTerritoryId(row.territory.id); setEditingAssignment(assign); setIsModalOpen(true); }} className="text-primary hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 p-0.5 rounded"><Edit2 className="w-3 h-3" /></button>
                                                                                                     )}
-                                                                                                    {canDeleteS13 && (
+                                                                                                    {canDeleteS13 && (assign.isManual || !assign.isArchived) && (
                                                                                                         <button onClick={() => handleDeleteAssignment(assign.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 p-0.5 rounded"><Trash2 className="w-3 h-3" /></button>
                                                                                                     )}
                                                                                                 </div>

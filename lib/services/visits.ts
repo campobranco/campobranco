@@ -18,6 +18,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { linkToCardCongregation } from './membership';
 import { getVisitTimestampMs } from './shared_lists';
+import { formatAddressText } from '@/lib/domain/addressText';
 
 const TABLE = 'visits';
 
@@ -32,6 +33,16 @@ function currentCycle<T extends { data: () => any }>(visitDocs: T[], list: any):
         const time = getVisitTimestampMs({ createdAt: d.data().createdAt });
         return !start || !time || time >= start - 5000;
     });
+}
+
+// Endereço escrito na visita: apagar o cadastro depois não pode quebrar relatório nem histórico
+async function readAddressText(addressId: string): Promise<string> {
+    try {
+        return formatAddressText((await getDoc(doc(db, 'addresses', addressId))).data());
+    } catch (err) {
+        console.warn('[readAddressText] Endereço não lido:', err);
+        return '';
+    }
 }
 
 // Registrar visita pelo link vincula quem está sem congregação. A visita já foi salva:
@@ -139,6 +150,10 @@ export async function reportVisit(shareId: string, visitData: any) {
         // Autor: quem criou. A edição por outra pessoa do mesmo link não o substitui.
         const uid = auth.currentUser?.uid ?? null;
         delete finalVisitData.userId;
+        // O texto do endereço vem do cadastro, nunca de quem chama, e vale o do primeiro registro
+        delete finalVisitData.addressText;
+        const addressText = visitData.addressId ? await readAddressText(visitData.addressId) : '';
+        const written = addressText ? { addressText } : {};
 
         let docId: string;
         if (visitData.addressId) {
@@ -152,11 +167,12 @@ export async function reportVisit(shareId: string, visitData: any) {
                 const { createdAt: _ignoredCreatedAt, ...updateFields } = finalVisitData;
                 await updateDoc(existingDoc.ref, {
                     ...updateFields,
+                    ...(existingDoc.data().addressText ? {} : written),
                     updatedAt: serverTimestamp(),
                 });
                 docId = existingDoc.id;
             } else {
-                const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, userId: uid });
+                const docRef = await addDoc(collection(db, TABLE), { ...finalVisitData, ...written, userId: uid });
                 docId = docRef.id;
             }
         } else {
@@ -275,7 +291,8 @@ export async function markAllAddressesAsWorked(params: {
             })
             .map(d => {
                 const data = d.data();
-                return { id: data.itemId, territoryId: (data.data || {}).territoryId };
+                const addressText = formatAddressText(data.data);
+                return { id: data.itemId, territoryId: (data.data || {}).territoryId, written: addressText ? { addressText } : {} };
             });
 
         if (activeAddresses.length === 0) return { success: true, count: 0 };
@@ -284,10 +301,10 @@ export async function markAllAddressesAsWorked(params: {
         const visitsSnap = await getDocs(
             query(collection(db, TABLE), where('sharedListId', '==', shareId))
         );
-        const visitsByAddress = new Map<string, { ref: any; status: string }>();
+        const visitsByAddress = new Map<string, { ref: any; status: string; addressText?: string }>();
         currentCycle(visitsSnap.docs, listData).forEach(d => {
             const data = d.data();
-            visitsByAddress.set(data.addressId, { ref: d.ref, status: data.status });
+            visitsByAddress.set(data.addressId, { ref: d.ref, status: data.status, addressText: data.addressText });
         });
 
         // 4. Filtra endereços que precisam ser marcados
@@ -314,6 +331,7 @@ export async function markAllAddressesAsWorked(params: {
                     batchOp.update(existing.ref, {
                         status: 'contacted',
                         notes: 'Marcado automaticamente na devolução',
+                        ...(existing.addressText ? {} : addr.written),
                         updatedAt: serverTimestamp()
                     });
                 } else {
@@ -321,6 +339,7 @@ export async function markAllAddressesAsWorked(params: {
                     const visitRef = doc(collection(db, TABLE));
                     batchOp.set(visitRef, {
                         addressId: addr.id,
+                        ...addr.written,
                         territoryId: addr.territoryId || territoryId,
                         userId,
                         userName,

@@ -13,8 +13,7 @@ import {
     query,
     where,
     orderBy,
-    serverTimestamp,
-    writeBatch
+    serverTimestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logActivity } from '@/lib/services/audit_logs';
@@ -113,9 +112,7 @@ export async function updateCity(id: string, data: any) {
 }
 
 /**
- * Exclui uma cidade e todos os seus filhos em cascata:
- * Cidade → Territórios → Endereços → Visitas
- *                       → Pontos de Testemunho
+ * Exclui uma cidade vazia: sem territórios, pontos de testemunho e pontos de referência.
  */
 export async function deleteCity(id: string) {
     try {
@@ -125,70 +122,33 @@ export async function deleteCity(id: string) {
         const cityName = cityData?.name || id;
         const isNeighborhood = !!cityData?.parentCity;
 
-        let totalTerritoriesDeleted = 0;
-        let totalAddressesDeleted = 0;
-        let totalVisitsDeleted = 0;
-
-        // Helper para deletar um array de refs em batches de 499
-        const deleteDocs = async (refs: any[]) => {
-            let batch = writeBatch(db);
-            let ops = 0;
-            for (const ref of refs) {
-                batch.delete(ref);
-                ops++;
-                if (ops === 499) {
-                    await batch.commit();
-                    batch = writeBatch(db);
-                    ops = 0;
-                }
-            }
-            if (ops > 0) await batch.commit();
-        };
-
-        // 1. Territórios da cidade
+        // Só apaga vazia: território dentro bloqueia (e, com ele, endereços e visitas)
         const territoriesSnap = await getDocs(
             query(collection(db, 'territories'), where('cityId', '==', id))
         );
-        totalTerritoriesDeleted = territoriesSnap.size;
-
-        for (const terrDoc of territoriesSnap.docs) {
-            const territoryId = terrDoc.id;
-
-            // 2. Endereços do território
-            const addressesSnap = await getDocs(
-                query(collection(db, 'addresses'), where('territoryId', '==', territoryId))
-            );
-            totalAddressesDeleted += addressesSnap.size;
-
-            // 3. Visitas de cada endereço
-            for (const addrDoc of addressesSnap.docs) {
-                const visitsSnap = await getDocs(
-                    query(collection(db, 'visits'), where('addressId', '==', addrDoc.id))
-                );
-                totalVisitsDeleted += visitsSnap.size;
-                await deleteDocs(visitsSnap.docs.map(d => d.ref));
-            }
-
-            // 4. Deletar endereços
-            await deleteDocs(addressesSnap.docs.map(d => d.ref));
-
-            // 5. Deletar território
-            await deleteDoc(terrDoc.ref);
+        if (!territoriesSnap.empty) {
+            return {
+                success: false,
+                code: 'HAS_DEPENDENCIES',
+                error: `Não é possível excluir: há ${territoriesSnap.size} território(s) em "${cityName}". Exclua os territórios primeiro.`
+            };
         }
 
-        // 6. Pontos de testemunho vinculados à cidade
-        const pointsSnap = await getDocs(
-            query(collection(db, 'witnessing_points'), where('cityId', '==', id))
-        );
-        await deleteDocs(pointsSnap.docs.map(d => d.ref));
+        // Pontos de testemunho e de referência também bloqueiam: nada sai junto em silêncio
+        const attached = [
+            { collectionName: 'witnessing_points', label: 'ponto(s) de testemunho' },
+            { collectionName: 'reference_points', label: 'ponto(s) de referência' },
+        ];
+        for (const { collectionName, label } of attached) {
+            const snap = await getDocs(query(collection(db, collectionName), where('cityId', '==', id)));
+            if (snap.empty) continue;
+            return {
+                success: false,
+                code: 'HAS_DEPENDENCIES',
+                error: `Não é possível excluir: há ${snap.size} ${label} em "${cityName}". Exclua os pontos primeiro.`
+            };
+        }
 
-        // 7. Pontos de referência vinculados à cidade
-        const refPointsSnap = await getDocs(
-            query(collection(db, 'reference_points'), where('cityId', '==', id))
-        );
-        await deleteDocs(refPointsSnap.docs.map(d => d.ref));
-
-        // 8. Deletar a cidade em si
         await deleteDoc(doc(db, TABLE, id));
 
         const correlationId = `cascade_del_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -200,15 +160,15 @@ export async function deleteCity(id: string) {
             level: 'WARN',
             category: 'TERRITORY',
             action: actionName,
-            message: `${actionName}: ${label} "${cityName}" ${verbGender} com limpeza em cascata`,
+            message: `${actionName}: ${label} "${cityName}" ${verbGender}`,
             congregationId: cityData?.congregationId,
             correlationId,
-            details: `Itens Removidos -> Territórios: ${totalTerritoriesDeleted} | Endereços: ${totalAddressesDeleted} | Históricos de Visita: ${totalVisitsDeleted} | Pontos de Testemunho: ${pointsSnap.size} | Pontos de Ref.: ${refPointsSnap.size} | ID: ${id}`
+            details: `ID: ${id}`
         });
 
         return { success: true };
     } catch (error: any) {
-        console.error('Error deleting city (cascade):', error);
+        console.error('Error deleting city:', error);
         return { success: false, error: error.message };
     }
 }
