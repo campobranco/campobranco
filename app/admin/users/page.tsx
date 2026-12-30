@@ -49,7 +49,7 @@ import ConfirmationModal from '@/app/components/ConfirmationModal';
 import { toast } from 'sonner';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { updateUser, deleteUser } from '@/lib/services/admin';
+import { updateUser, deleteUser, resolveRoleForScope } from '@/lib/services/admin';
 import DropDownItem from '@/app/components/DropDownItem';
 import ActionSheetModal from '@/app/components/ActionSheetModal';
 
@@ -355,7 +355,8 @@ export default function AdminUsersPage() {
                         editRoles.includes('SERVO') ? 'SERVO' : 'PUBLICADOR';
 
             const selectedCong = congregations.find(c => c.id === editCongId);
-            const resolvedCircuitCode = (selectedCong ? getCongCircuit(selectedCong) : editCircuitId) || null;
+            // Com congregação, o circuito gravado é o dela (firestore.rules)
+            const resolvedCircuitCode = (selectedCong ? selectedCong.circuitCode : editCircuitId) || null;
             const payload: any = {
                 name: editName.trim(),
                 role: legacyRole,
@@ -383,17 +384,18 @@ export default function AdminUsersPage() {
                     ? {
                         ...u,
                         name: editName.trim(),
-                        role: legacyRole,
+                        role: result.role!,
                         roles: undefined,
                         congregationId: editCongId || null,
                         circuitCode: resolvedCircuitCode,
-                        ...(isAdminRoleGlobal ? { circuitId: payload.circuitId } : {})
+                        ...(isAdminRoleGlobal ? { circuitId: result.role === 'SC' ? payload.circuitId : null } : {})
                     }
                     : u
             ));
 
             setShowEditModal(false);
             toast.success("Usuário atualizado com sucesso!");
+            if (result.role !== legacyRole) toast.info(t('admin.users.privilegeNeedsScope'));
         } catch (error) {
             console.error("Erro ao salvar usuário:", error);
             toast.error("Erro ao salvar alterações.");
@@ -416,16 +418,17 @@ export default function AdminUsersPage() {
 
             const newCongId = createRole === 'SC' ? null : (isAdminRoleGlobal ? (newUser.congregationId || null) : congregationId);
             const newCong = congregations.find(c => c.id === newCongId);
-            const newCircuitId = createRole === 'SC' ? (createCircuitId || null) : null;
+            const newRole = resolveRoleForScope(createRole, newCongId, createCircuitId);
+            const newCircuitId = newRole === 'SC' ? createCircuitId : null;
             const newCircuitCode = newCong
-                ? getCongCircuit(newCong)
+                ? newCong.circuitCode
                 : (createCircuitId || (isCircuitOverseer ? userCircuitId : null));
             const newUserData = {
                 name: newUser.name.trim(),
                 email: newUser.email.trim().toLowerCase(),
                 congregationId: newCongId,
-                role: createRole,
-                roles: [createRole],
+                role: newRole,
+                roles: [newRole],
                 circuitId: newCircuitId,
                 circuitCode: newCircuitCode || null,
             };
@@ -443,6 +446,7 @@ export default function AdminUsersPage() {
             setCreateRole('PUBLICADOR');
             setCreateCircuitId('');
             toast.success("Usuário criado com sucesso!");
+            if (newRole !== createRole) toast.info(t('admin.users.privilegeNeedsScope'));
         } catch (error: any) {
             console.error("Erro ao criar usuário:", error);
             toast.error(error?.message ? `Erro ao criar usuário: ${error.message}` : "Erro ao criar usuário.");
@@ -478,7 +482,7 @@ export default function AdminUsersPage() {
         setUpdatingId(userToDelete.id);
         setIsDeleting(true);
         try {
-            const result = await deleteUser(userToDelete.id);
+            const result = await deleteUser(userToDelete.id, isAdminRoleGlobal ? null : congregationId);
 
             if (!result.success) {
                 throw new Error(result.error || 'Erro ao excluir usuário');

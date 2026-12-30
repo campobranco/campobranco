@@ -746,6 +746,7 @@ const [uploading, setUploading] = useState(false);
                         congregationId: null,
                         circuitCode: null,
                         role: 'PUBLICADOR',
+                        roles: ['PUBLICADOR'],
                         permissions: {},
                         updatedAt: serverTimestamp()
                     });

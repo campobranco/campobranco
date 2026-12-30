@@ -1243,27 +1243,48 @@ export async function getLatestTerritoryCycleVisits(territoryId: string): Promis
     if (!territoryId) return empty;
 
     try {
-        const [listsSnapRes, terrDocRes] = await Promise.all([
-            getDocs(query(collection(db, LISTS_TABLE), where('items', 'array-contains', territoryId))),
-            getDoc(doc(db, 'territories', territoryId)),
-        ]);
+        const terrDocRes = await getDoc(doc(db, 'territories', territoryId));
+        const terrCongregationId = terrDocRes.data()?.congregationId;
+        // Cartões só são listados por quem os gerencia (null = sem essa permissão)
+        const listsSnapRes = await getDocs(query(
+            collection(db, LISTS_TABLE),
+            ...(terrCongregationId ? [where('congregationId', '==', terrCongregationId)] : []),
+            where('items', 'array-contains', territoryId)
+        )).catch((error) => {
+            if (error?.code !== 'permission-denied' || !terrCongregationId) throw error;
+            return null;
+        });
 
         const listsMap = new Map<string, any>();
-        listsSnapRes.docs.forEach((d) => {
+        listsSnapRes?.docs.forEach((d) => {
             listsMap.set(d.id, { id: d.id, ...(d.data() as any) });
         });
 
-        const missingActiveIds: string[] = [];
+        const missingIds = new Set<string>();
         if (terrDocRes.exists()) {
             const { activeLinkIds } = coerceToArrays(terrDocRes.data());
             activeLinkIds.forEach((id) => {
-                if (id && !listsMap.has(id)) missingActiveIds.push(id);
+                if (id && !listsMap.has(id)) missingIds.add(id);
             });
         }
 
-        if (missingActiveIds.length > 0) {
+        // Quem ajuda outra congregação chega aos cartões pelas visitas do território,
+        // que todo vínculo lê, e abre cada um pelo ID
+        if (!listsSnapRes) {
+            const terrVisits = await getDocs(query(
+                collection(db, VISITS_TABLE),
+                where('congregationId', '==', terrCongregationId),
+                where('territoryId', '==', territoryId)
+            ));
+            terrVisits.docs.forEach((d) => {
+                const { sharedListId } = d.data();
+                if (sharedListId) missingIds.add(sharedListId);
+            });
+        }
+
+        if (missingIds.size > 0) {
             const extraSnaps = await Promise.all(
-                missingActiveIds.map((shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
+                Array.from(missingIds, (shareId) => getDoc(doc(db, LISTS_TABLE, shareId)))
             );
             extraSnaps.forEach((s) => {
                 if (s.exists()) {

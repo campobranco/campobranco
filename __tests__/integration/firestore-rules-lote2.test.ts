@@ -66,7 +66,8 @@ beforeEach(async () => {
 const as = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@teste.com` }).firestore();
 const join = (uid: string, sharedListId: string, extra: object = { permissions: deleteField() }, congregationId = 'congA') =>
     updateDoc(doc(as(uid), `users/${uid}`), {
-        congregationId, joinProof: { sharedListId, at: serverTimestamp() }, ...extra,
+        congregationId, circuitCode: congregationId === 'congA' ? 'C1' : 'C2',
+        joinProof: { sharedListId, at: serverTimestamp() }, ...extra,
     });
 
 describe('entrada pelo link', () => {

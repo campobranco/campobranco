@@ -218,7 +218,8 @@ export default function CongregationsPage() {
                 customId: customId.trim() || null,
                 code: trimmedCode,
                 circuitCode: trimmedCircuitCode,
-                startDate: newStartDate || '2024-09-01'
+                startDate: newStartDate || '2024-09-01',
+                syncMembers: isAdminRoleGlobal
             });
 
             if (!result.success) {
@@ -246,7 +247,8 @@ export default function CongregationsPage() {
             const resData = await deleteCongregation(id, force);
 
             if (!resData.success) {
-                if (resData.code === 'HAS_RELATIONS') {
+                // Exclusão forçada, com dados dentro, continua só do ADMIN
+                if (resData.code === 'HAS_RELATIONS' && isAdminRoleGlobal) {
                     setConfirmModal({
                         title: 'Limpeza Total Necessária',
                         message: resData.error || '',

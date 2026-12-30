@@ -78,7 +78,7 @@ describe('criação do próprio perfil', () => {
 
     it('permite o primeiro login e o convite', async () => {
         await assertSucceeds(setDoc(user('novo'), { ...base, role: 'PUBLICADOR' }));
-        await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA', joinProof: joinProof() }, { merge: true }));
+        await assertSucceeds(setDoc(user('convidado'), { role: 'PUBLICADOR', congregationId: 'congA', circuitCode: 'C1', joinProof: joinProof() }, { merge: true }));
     });
 
     it('nenhum e-mail dá direito a criar o próprio perfil ADMIN', async () => {
@@ -118,7 +118,7 @@ describe('criação de membros por terceiros', () => {
     });
 
     it('admin global cria membro em qualquer congregação', async () => {
-        await assertSucceeds(setDoc(user('admin', 'm1'), member('ANCIAO', 'congB')));
+        await assertSucceeds(setDoc(user('admin', 'm1'), { ...member('ANCIAO', 'congB'), circuitCode: 'C2' }));
     });
 });
 
@@ -189,7 +189,7 @@ describe('vínculo do próprio usuário a uma congregação', () => {
     });
 
     it('publicador sem congregação se vincula (convite)', async () => {
-        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', joinProof: joinProof() }));
+        await assertSucceeds(updateDoc(user('loose'), { congregationId: 'congA', circuitCode: 'C1', joinProof: joinProof() }));
     });
 
     it('SC entra e sai de congregação do próprio circuito', async () => {
@@ -201,7 +201,7 @@ describe('vínculo do próprio usuário a uma congregação', () => {
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), 'users/unlinked'), { role: 'ANCIAO', congregationId: null });
         });
-        await assertSucceeds(updateDoc(user('admin', 'unlinked'), { congregationId: 'congA' }));
+        await assertSucceeds(updateDoc(user('admin', 'unlinked'), { congregationId: 'congA', circuitCode: 'C1' }));
     });
 });
 
@@ -277,9 +277,11 @@ describe('ADMIN master único', () => {
     });
 
     it('admin continua atribuindo os demais cargos', async () => {
-        for (const role of ['SERVO', 'ANCIAO', 'SC', 'PUBLICADOR']) {
+        for (const role of ['SERVO', 'ANCIAO']) {
             await assertSucceeds(updateDoc(user('admin', 'pubA'), { role }));
         }
+        await assertSucceeds(updateDoc(user('admin', 'pubA'), { role: 'SC', circuitId: 'C1' }));
+        await assertSucceeds(updateDoc(user('admin', 'pubA'), { role: 'PUBLICADOR', circuitId: null, circuitCode: 'C1' }));
     });
 
     it('nem o admin cria perfil ADMIN', async () => {
