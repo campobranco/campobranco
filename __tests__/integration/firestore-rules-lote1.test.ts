@@ -265,11 +265,18 @@ describe('5. designação', () => {
         }
     });
 
-    it('não aceita o cartão de congregação alheia nem sem vínculo', async () => {
-        for (const uid of ['pubB', 'servantB', 'loose']) {
-            await assertFails(accept(uid));
-            await assertFails(updateDoc(at(uid, 'shared_lists/terrA'), { assignedTo: uid, status: 'active' }));
-        }
+    it('não aceita o cartão direto no banco sem vínculo', async () => {
+        await assertFails(accept('loose'));
+        await assertFails(updateDoc(at('loose', 'shared_lists/terrA'), { assignedTo: 'loose', status: 'active' }));
+    });
+
+    it('quem é de outra congregação aceita o cartão aberto ajudando, sem trocar de vínculo', async () => {
+        await assertSucceeds(accept('pubB'));
+        await assertSucceeds(updateDoc(at('pubB', 'territories/terrA'), { status: 'Disponível', assignedToUsers: [] }));
+        await assertFails(updateDoc(at('pubB', 'users/pubB'), {
+            congregationId: 'congA', circuitCode: 'C1',
+            joinProof: { sharedListId: 'terrA', at: serverTimestamp() },
+        }));
     });
 
     it('quem é da congregação aceita o cartão e depois se retira', async () => {

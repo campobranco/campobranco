@@ -1,3 +1,7 @@
+## 1.1.39 - 2026-12-30
+
+- **Correções lote 10 — aceitar cartão de outra congregação**: quem já tem vínculo ajuda como responsável em cartão aberto de outra congregação sem trocar o próprio vínculo, na tela e nas regras.
+
 ## 1.1.38 - 2026-12-30
 
 - **Correção do lote 5 — gerar link para outra pessoa**: com cartão ativo, o ciclo atual encerra no dia da troca e fica registrado para o S-13; o cartão novo começa nesse dia para a pessoa escolhida, valendo só para frente.

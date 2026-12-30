@@ -1015,9 +1015,10 @@ service cloud.firestore {
           request.resource.data.get('assignedName', null) == null &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedTo', 'assignedName', 'updatedAt'])
         ) ||
-        // 2. Aceite de responsabilidade por quem tem vínculo com a congregação do cartão
+        // 2. Aceite de responsabilidade por quem tem vínculo (mesma ou outra congregação;
+        // quem está sem vínculo entra antes via linkToCardCongregation)
         (
-          getCongId(getUserData()) == resource.data.get('congregationId', '') &&
+          getCongId(getUserData()) != null &&
           resource.data.get('title', '') != 'Registro Manual' &&
           resource.data.get('status', '') != 'completed' &&
           resource.data.get('status', '') != 'archived' &&
