@@ -14,6 +14,7 @@ export interface UserPermissions {
     s13?: PermissionDomain;
     s12?: { manage?: boolean };
     members?: { manage?: boolean; invite?: boolean };
+    links?: { create?: boolean };
 }
 
 export interface RBACContext {
@@ -67,6 +68,7 @@ export const checkPermission = (context: RBACContext, perm: string): boolean => 
         domain === 's13' ||
         domain === 's12' ||
         domain === 'reports' ||
+        domain === 'links' ||
         perm === 'members.invite'
     )) return true;
     
@@ -77,3 +79,30 @@ export const checkPermission = (context: RBACContext, perm: string): boolean => 
     return !!(domainPerms as Record<string, boolean | undefined>)[action];
 };
 
+
+export interface CardViewer {
+    uid?: string | null;
+    role: string | null;
+    congregationId: string | null;
+}
+
+export interface CardState {
+    congregationId?: string | null;
+    assignedTo?: string | null;
+    status?: string | null;
+    title?: string | null;
+}
+
+// Cuida do cartão: ADMIN, ou servo e acima na congregação dona. Exclui cartão só quem cuida.
+export const caresForCard = (viewer: CardViewer, card: CardState): boolean => {
+    const { isAdminRoleGlobal, isServant } = getRoleFlags(viewer.role);
+    return isAdminRoleGlobal ||
+        (isServant && !!viewer.congregationId && card.congregationId === viewer.congregationId);
+};
+
+// Remover responsável: quem cuida, ou o próprio responsável se removendo do cartão ativo
+export const canRemoveResponsible = (viewer: CardViewer, card: CardState): boolean =>
+    card.status !== 'archived' && (
+        caresForCard(viewer, card) ||
+        (!!viewer.uid && card.assignedTo === viewer.uid && card.status === 'active' && card.title !== 'Registro Manual')
+    );

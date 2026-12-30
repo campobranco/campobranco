@@ -212,6 +212,8 @@
       "s13Edit": "S-13: Edit",
       "invite": "Invite Publishers",
       "manageMembers": "Manage Members",
+      "links": "Shared Links",
+      "generateLink": "Generate link",
       "save": "Save Permissions"
     }
   },
@@ -952,7 +954,6 @@
     "deleteConfirmMessage": "Do you want to delete the card?",
     "linkCopied": "Link copied!",
     "copyError": "Error copying.",
-    "linkGenerateError": "Error generating link.",
     "deleteError": "Error deleting.",
     "cardRemoved": "Card removed.",
     "responsibleRemoved": "Assignee removed.",

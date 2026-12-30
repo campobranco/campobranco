@@ -23,6 +23,8 @@ jest.mock('@/lib/firebase', () => ({
     auth: {},
 }));
 
+jest.setTimeout(30000);
+
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {

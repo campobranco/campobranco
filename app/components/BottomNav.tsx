@@ -8,7 +8,7 @@ import { BarChart3, Map as MapIcon, FileText, User, Settings, Home, Store } from
 
 export default function BottomNav() {
     const pathname = usePathname();
-    const { congregationId, isAdminRoleGlobal, isElder, isServant, canViewReports, canManageMaps, canManageWitnessing } = useAuth();
+    const { congregationId, isAdminRoleGlobal, isElder, isServant, canViewReports, canOpenMaps, canManageWitnessing } = useAuth();
     const { t } = useTranslation();
 
     // Determine path for Maps link
@@ -38,7 +38,7 @@ export default function BottomNav() {
     // Filter menu items based on fine-grained permissions
     menuItems = menuItems.filter(item => {
         if (item.id === 'reports' && !canViewReports) return false;
-        if (item.id === 'maps' && (!canManageMaps || (!isAdminRoleGlobal && !congregationId))) return false;
+        if (item.id === 'maps' && (!canOpenMaps || (!isAdminRoleGlobal && !congregationId))) return false;
         if (item.id === 'witnessing' && !isAdminRoleGlobal && !congregationId) return false;
         return true;
     });

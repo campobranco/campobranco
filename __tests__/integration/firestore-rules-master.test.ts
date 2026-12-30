@@ -122,6 +122,16 @@ describe('(b) outra conta não é ADMIN, mesmo com role ADMIN gravado', () => {
         await assertFails(updateDoc(doc(common('staleA'), 'cities/cityA'), { name: 'A' }));
     });
 
+    it('snapshot de link vencido: só o master lê sem vínculo', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, 'shared_lists/expired'), { congregationId: 'congA', expiresAt: new Date(Date.now() - 3_600_000) });
+            await setDoc(doc(db, 'shared_list_snapshots/expired_a1'), { congregationId: 'congA', sharedListId: 'expired' });
+        });
+        await assertSucceeds(getDoc(doc(master(), 'shared_list_snapshots/expired_a1')));
+        await assertFails(getDoc(doc(common('stale'), 'shared_list_snapshots/expired_a1')));
+    });
+
     it('quem tem vínculo segue como publicador', async () => {
         await assertSucceeds(getDoc(doc(common('staleA'), 'cities/cityA')));
     });

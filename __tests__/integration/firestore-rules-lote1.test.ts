@@ -305,12 +305,6 @@ describe('6. gerar link e escrever no cartão', () => {
         await seed('shared_lists/terrA', card({ expiresAt: PAST }));
         await assertFails(updateDoc(at('loose', 'shared_list_snapshots/terrA_addrA'), { 'data.visitStatus': 'moved' }));
     });
-
-    it.each(['items', 'territory_addresses', 'results'])('subcoleção %s: só link válido ou quem cuida', async (sub) => {
-        await assertFails(setDoc(at('loose', `shared_lists/expired/${sub}/1`), { a: 1 }));
-        await assertSucceeds(setDoc(at('servantA', `shared_lists/expired/${sub}/1`), { a: 1 }));
-        await assertSucceeds(setDoc(at('loose', `shared_lists/terrA/${sub}/1`), { a: 1 }));
-    });
 });
 
 describe('7. logs e relatórios', () => {

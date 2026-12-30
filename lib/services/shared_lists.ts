@@ -57,6 +57,19 @@ function stripUndefinedFields<T extends Record<string, any>>(obj: T): Record<str
     return clean;
 }
 
+// O snapshot é lido sem login: quem visitou, quando e o que anotou ficam só no
+// endereço e nas visitas, que exigem conta.
+const VISIT_HISTORY_FIELDS = [
+    'notes', 'visit_notes', 'lastVisitedAt', 'last_visited_at',
+    'lastVisitedBy', 'last_visited_by', 'revisitingBy', 'linkProof',
+];
+
+function withoutVisitHistory(address: Record<string, any>): Record<string, any> {
+    const clean = { ...address };
+    VISIT_HISTORY_FIELDS.forEach((field) => delete clean[field]);
+    return clean;
+}
+
 function getTimestampMs(val: any): number {
     if (!val) return 0;
     if (typeof val === 'number') return val;
@@ -90,14 +103,6 @@ function coerceToArrays(territory: any): {
         assignedToUsers: territory.assignedToUsers || 
                         (territory.assignedTo ? [territory.assignedTo] : [])
     };
-}
-
-async function isOrphanedLink(
-    link: any,
-    existingTerritoryIds: Set<string>
-): Promise<boolean> {
-    const items = link.items || [];
-    return items.every((id: string) => !existingTerritoryIds.has(id));
 }
 
 export async function findActiveSharedList(
@@ -188,17 +193,6 @@ export async function createSharedList(data: {
         const recoveryLogs: any[] = [];
         let existingActiveLink = false;
 
-        // 2. Ler todos os shared_lists ativos da congregação (para detecção de órfãos) - FORA da transação
-        const activeListsQ = query(
-            collection(db, 'shared_lists'),
-            where('congregationId', '==', data.congregationId),
-            where('status', '==', 'active')
-        );
-        const activeListsSnap = await getDocs(activeListsQ);
-
-        let returnGraceExpiresAt: Date | null = null;
-        let wasUndoFromCompleted = false;
-
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURA ATÔMICA DO DOCUMENTO DE NEGÓCIO DETERMINÍSTICO (V18)
             const listSnap = await transaction.get(listRef);
@@ -224,24 +218,6 @@ export async function createSharedList(data: {
                         throw new Error(`Território ${t.id} inexistente.`);
                     }
                     territoryDocs.push({ t, terrRef, terrDoc });
-                }
-            }
-
-            const validTerritoryIds = new Set(
-                territoryDocs
-                    .filter(item => item.terrDoc.exists())
-                    .map(item => item.terrDoc.id)
-            );
-
-            // Identifica e desativa órfãos (links cujo território pai foi excluído)
-            for (const docObj of activeListsSnap.docs) {
-                const link = { id: docObj.id, ...docObj.data() } as any;
-                const isOrphan = await isOrphanedLink(link, validTerritoryIds);
-                if (isOrphan && link.status === 'active') {
-                    transaction.update(docObj.ref, {
-                        status: 'completed',
-                        updatedAt: serverTimestamp()
-                    });
                 }
             }
 
@@ -401,7 +377,7 @@ export async function createSharedList(data: {
                         itemId: d.id,
                         type: 'address',
                         data: {
-                            ...d.data(),
+                            ...withoutVisitHistory(d.data()),
                             visitStatus: d.data().visitStatus === 'doNotVisit' ? 'doNotVisit' : 'none'
                         },
                         ttlExpiresAt: ttlTimestamp,
@@ -746,10 +722,14 @@ export async function processSharedListAction(id: string, action: string, payloa
             const snapshotsQuery = query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', id), where('itemId', '==', territoryId));
             const snapshotsSnap = await getDocs(snapshotsQuery);
             snapshotsDocsToUpdate = snapshotsSnap.docs;
+        } else if (action === 'returnMap') {
+            const snapshotsSnap = await getDocs(query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', id)));
+            snapshotsDocsToUpdate = snapshotsSnap.docs;
         }
 
         let returnGraceExpiresAt: Date | null = null;
         let wasUndoFromCompleted = false;
+        let restoredExpiresAt: any = null;
 
         await runTransaction(db, async (transaction) => {
             // FASE 1: LEITURAS
@@ -773,8 +753,17 @@ export async function processSharedListAction(id: string, action: string, payloa
             }
 
             // FASE 2: VALIDAÇÃO (Domínio)
+            // Devolver ou pegar de volta só enquanto o link vale (inclui as 24h após a devolução)
+            const expiresMs = getTimestampMs(listData.expiresAt);
+            if (listData.status === 'archived' || (expiresMs > 0 && expiresMs < Date.now())) {
+                throw new Error('Este link expirou.');
+            }
+
+            // Território já devolvido avulso fica fora da devolução do mapa
+            const heldDocs = territoryDocs.filter(({ terrDoc }) => terrDoc.exists() && (terrDoc.data() as any).status !== 'Disponível');
+
             if (action === 'returnMap') {
-                for (const { tId, terrDoc } of territoryDocs) {
+                for (const { tId, terrDoc } of heldDocs) {
                     if (terrDoc.exists()) {
                         const tState = { id: terrDoc.id, ...terrDoc.data() } as any;
                         const val = canReturnTerritory(tState, payload.currentUserRole || null, userId || listData.assignedTo);
@@ -801,7 +790,7 @@ export async function processSharedListAction(id: string, action: string, payloa
                 expiresAt.setHours(expiresAt.getHours() + POST_RETURN_READONLY_HOURS);
                 returnGraceExpiresAt = expiresAt;
 
-                for (const { terrRef, terrDoc } of territoryDocs) {
+                for (const { terrRef, terrDoc } of heldDocs) {
                     if (terrDoc.exists()) {
                         const tData = terrDoc.data() as any;
                         const { activeLinkIds, assignedToUsers } = coerceToArrays(tData);
@@ -827,8 +816,16 @@ export async function processSharedListAction(id: string, action: string, payloa
                 transaction.update(listRef, {
                     status: 'completed',
                     returnedAt: serverTimestamp(),
-                    expiresAt: Timestamp.fromDate(expiresAt)
+                    expiresAt: Timestamp.fromDate(expiresAt),
+                    // Validade escolhida na geração, restaurada se pegarem o mapa de volta
+                    expiresAtBeforeReturn: listData.expiresAt ?? null
                 });
+
+                // Marca os territórios como devolvidos: é por eles que se pega de volta
+                const items: string[] = listData.items || [];
+                snapshotsDocsToUpdate
+                    .filter(snap => items.includes((snap.data() as any).itemId))
+                    .forEach(snap => transaction.update(snap.ref, { 'data.visitStatus': 'completed' }));
 
             } else if (action === 'returnTerritory' && territoryId) {
                 const newStatus = undo ? 'active' : 'completed';
@@ -877,10 +874,15 @@ export async function processSharedListAction(id: string, action: string, payloa
 
                 if (undo && listData?.status === 'completed') {
                     wasUndoFromCompleted = true;
+                    // Volta a validade escolhida. Se ela já passou, vale até o fim das 24h.
+                    const original = listData.expiresAtBeforeReturn ?? null;
+                    restoredExpiresAt = original && getTimestampMs(original) <= Date.now()
+                        ? listData.expiresAt
+                        : original;
                     transaction.update(listRef, {
                         status: 'active',
                         returnedAt: null,
-                        expiresAt: null
+                        expiresAt: restoredExpiresAt
                     });
                 }
             }
@@ -894,7 +896,7 @@ export async function processSharedListAction(id: string, action: string, payloa
         }
         if (action === 'returnTerritory') {
             if (wasUndoFromCompleted) {
-                await syncSnapshotsTtlBestEffort(id, null);
+                await syncSnapshotsTtlBestEffort(id, restoredExpiresAt ? new Date(getTimestampMs(restoredExpiresAt)) : null);
             }
             return { success: true, message: undo ? 'Devolução desfeita!' : 'Território devolvido!' };
         }
@@ -915,9 +917,6 @@ export async function processSharedListAction(id: string, action: string, payloa
                     (!card.assignedTo || card.assignedTo === userId);
                 if (open) reloadRequired = await linkToCardCongregation(userId, id, userCongregationId);
             }
-
-            let returnGraceExpiresAt: Date | null = null;
-        let wasUndoFromCompleted = false;
 
         await runTransaction(db, async (transaction) => {
                 const listSnap = await transaction.get(listRef);
@@ -988,7 +987,6 @@ export async function processSharedListAction(id: string, action: string, payloa
 async function returnSharedListInternal(docRef: DocumentReference): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
     try {
         let wasSkipped = false;
-        let graceExpiresAtResult: Date | null = null;
 
         await runTransaction(db, async (transaction) => {
             const listSnap = await transaction.get(docRef);
@@ -1005,12 +1003,10 @@ async function returnSharedListInternal(docRef: DocumentReference): Promise<{ su
                 return;
             }
 
-            if (listData.expiresAt) {
-                const expires = listData.expiresAt.toDate ? listData.expiresAt.toDate() : new Date(listData.expiresAt);
-                if (now <= expires) {
-                    wasSkipped = true;
-                    return;
-                }
+            const expiresMs = getTimestampMs(listData.expiresAt);
+            if (!expiresMs || now.getTime() <= expiresMs) {
+                wasSkipped = true;
+                return;
             }
 
             // Leituras transacionais dos territórios vinculados
@@ -1024,10 +1020,6 @@ async function returnSharedListInternal(docRef: DocumentReference): Promise<{ su
             }
 
             // Escritas transacionais
-            const graceExpiresAt = new Date();
-            graceExpiresAt.setHours(graceExpiresAt.getHours() + POST_RETURN_READONLY_HOURS);
-            graceExpiresAtResult = graceExpiresAt;
-
             for (const { terrRef, terrDoc } of territoryDocs) {
                 if (terrDoc.exists()) {
                     const tData = terrDoc.data() as any;
@@ -1050,16 +1042,13 @@ async function returnSharedListInternal(docRef: DocumentReference): Promise<{ su
                 }
             }
 
+            // Libera o território sem mexer na validade: link vencido continua vencido.
+            // As 24h para pegar de volta são só da devolução feita por alguém.
             transaction.update(docRef, {
                 status: 'completed',
-                returnedAt: serverTimestamp(),
-                expiresAt: Timestamp.fromDate(graceExpiresAt)
+                returnedAt: serverTimestamp()
             });
         });
-
-        if (!wasSkipped && graceExpiresAtResult) {
-            await syncSnapshotsTtlBestEffort(docRef.id, graceExpiresAtResult);
-        }
 
         return { success: true, skipped: wasSkipped };
     } catch (error: any) {

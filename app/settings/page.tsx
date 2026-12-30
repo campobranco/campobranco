@@ -73,6 +73,7 @@ import {
     Store,
     Terminal,
     Globe,
+    Share2,
 } from 'lucide-react';
 import Link from 'next/link';
 // import NotificationToggle from '@/app/components/NotificationToggle'; // Removed
@@ -223,6 +224,13 @@ const [uploading, setUploading] = useState(false);
             flat.membersManage = !!raw.membersManage;
         }
 
+        // Links
+        if (raw.links && typeof raw.links === 'object') {
+            flat.linksCreate = !!raw.links.create;
+        } else {
+            flat.linksCreate = !!raw.linksCreate;
+        }
+
         return flat;
     };
 
@@ -256,6 +264,9 @@ const [uploading, setUploading] = useState(false);
             members: {
                 invite: !!flat.membersInvite,
                 manage: !!flat.membersManage
+            },
+            links: {
+                create: !!flat.linksCreate
             }
         };
     };
@@ -268,7 +279,8 @@ const [uploading, setUploading] = useState(false);
             s13View: false, s13Create: false, s13Edit: false, s13Delete: false,
             s12Manage: false,
             reportsView: false,
-            membersInvite: false, membersManage: false
+            membersInvite: false, membersManage: false,
+            linksCreate: false
         };
 
         switch (presetType) {
@@ -303,7 +315,8 @@ const [uploading, setUploading] = useState(false);
                     s13View: true, s13Create: true, s13Edit: true, s13Delete: true,
                     s12Manage: true,
                     reportsView: true,
-                    membersInvite: true, membersManage: true
+                    membersInvite: true, membersManage: true,
+                    linksCreate: true
                 });
                 break;
             case 'clear':
@@ -328,7 +341,8 @@ const [uploading, setUploading] = useState(false);
                     s13View: true, s13Create: true, s13Edit: true, s13Delete: true,
                     s12Manage: true,
                     reportsView: true,
-                    membersInvite: true, membersManage: true
+                    membersInvite: true, membersManage: true,
+                    linksCreate: true
                 };
             } else if (member.role === 'SERVO') {
                 initialPermissions = {
@@ -337,7 +351,8 @@ const [uploading, setUploading] = useState(false);
                     s13View: true, s13Create: true, s13Edit: true, s13Delete: true,
                     s12Manage: true,
                     reportsView: true,
-                    membersInvite: true, membersManage: false
+                    membersInvite: true, membersManage: false,
+                    linksCreate: true
                 };
             }
         }
@@ -2008,6 +2023,29 @@ const [uploading, setUploading] = useState(false);
                                             );
                                         })}
                                     </div>
+                                </div>
+
+                                {/* Seção Links: permissão própria, separada da de mapas */}
+                                <div className="space-y-3 bg-background/50 dark:bg-background/25 p-4 rounded-xl border border-surface-border">
+                                    <div className="flex items-center gap-2 font-bold text-main text-xs uppercase tracking-wider">
+                                        <Share2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                        <span>{t('settings.permissionsModal.links')}</span>
+                                    </div>
+                                    <label
+                                        className={`flex items-center p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all hover:bg-surface/50
+                                            ${editingPermissions.linksCreate ? 'bg-blue-50/50 border-blue-200 text-blue-700 font-bold dark:bg-blue-950/20 dark:border-blue-900/40 dark:text-blue-400' : 'bg-surface border-surface-border text-muted'}
+                                            ${selectedMemberForPermissions.id === user?.uid ? 'opacity-65 cursor-not-allowed' : ''}
+                                        `}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={!!editingPermissions.linksCreate}
+                                            disabled={selectedMemberForPermissions.id === user?.uid}
+                                            onChange={() => togglePermissionField('linksCreate')}
+                                            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-200 border-surface-border mr-2.5 animate-none disabled:opacity-50 disabled:cursor-not-allowed"
+                                        />
+                                        {t('settings.permissionsModal.generateLink')}
+                                    </label>
                                 </div>
 
                             </div>

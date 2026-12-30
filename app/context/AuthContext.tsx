@@ -35,6 +35,9 @@ interface AuthContextType {
     setNotificationsEnabled: (enabled: boolean) => Promise<void>;
     canManageMembers: boolean;
     canInviteMembers: boolean;
+    canGenerateLinks: boolean;
+    // Lista de mapas: quem tem permissão de mapas ou de gerar link
+    canOpenMaps: boolean;
     permissions: UserPermissions | null;
     // Helper centralizado: 'domain.action' e.g. 'maps.view', 's13.create'
     can: (perm: string) => boolean;
@@ -96,6 +99,9 @@ function normalizePermissions(raw: any): UserPermissions {
             manage: raw.members?.manage ?? raw.membersManage ?? undefined,
             invite: raw.members?.invite ?? raw.membersInvite ?? undefined,
         },
+        links: {
+            create: raw.links?.create ?? raw.linksCreate ?? undefined,
+        },
     };
 }
 
@@ -120,6 +126,8 @@ const AuthContext = createContext<AuthContextType>({
     setNotificationsEnabled: async () => {},
     canManageMembers: false,
     canInviteMembers: false,
+    canGenerateLinks: false,
+    canOpenMaps: false,
     permissions: null,
     can: () => false,
     canViewReports: false,
@@ -380,6 +388,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const canDeleteS13         = can('s13.delete');
     const canManageS12         = can('s12.manage');
     const canManageReferencePoints = canCreateMaps || canEditMaps || canDeleteMaps || canCreateWitnessing || canEditWitnessing || canDeleteWitnessing;
+    const canGenerateLinks     = can('links.create');
+    const canOpenMaps          = canManageMaps || canGenerateLinks;
 
     // Realiza logout do Firebase
     const logout = async () => {
@@ -460,6 +470,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setNotificationsEnabled: updateNotificationsEnabled,
             canManageMembers,
             canInviteMembers,
+            canGenerateLinks,
+            canOpenMaps,
             permissions,
             can,
             canViewReports,

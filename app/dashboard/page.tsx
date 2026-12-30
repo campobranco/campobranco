@@ -7,6 +7,7 @@ import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
 import { useAuth } from "@/app/context/AuthContext";
+import { canRemoveResponsible, caresForCard } from "@/lib/rbac";
 import {
     doc,
     getDocs,
@@ -30,6 +31,7 @@ import {
 import { db } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { getAppBaseUrl } from "@/lib/config";
+import { sharePath } from "@/lib/utils/shareLink";
 import { useAppIcon } from "@/app/context/AppIconContext";
 import {
     User,
@@ -547,22 +549,8 @@ export default function DashboardPage() {
     }, [congregationId, role, isElder, isServant, user?.uid, loading, fetchSharedHistory]);
 
     const handleCopyLink = async (id: string, shareToken?: string | null) => {
-        const tokenQuery = shareToken ? `&t=${encodeURIComponent(shareToken)}` : '';
-        try { await navigator.clipboard.writeText(`${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}${tokenQuery}`); toast.success(t('dashboard.linkCopied')); }
+        try { await navigator.clipboard.writeText(`${getAppBaseUrl(Capacitor.isNativePlatform())}${sharePath(id, shareToken)}`); toast.success(t('dashboard.linkCopied')); }
         catch (err) { toast.error(t('dashboard.copyError')); }
-    };
-
-    const handleShareLink = async (id: string, title?: string) => {
-        try {
-            const url = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${id}`;
-            if (navigator.share) {
-                try { await navigator.share({ title: title || 'Campo Branco', text: '', url }); }
-                catch (err) { if ((err as Error).name !== 'AbortError') console.error(err); }
-            } else handleCopyLink(id);
-        } catch (err) {
-            console.error(err);
-            toast.error(t('dashboard.linkGenerateError'));
-        }
     };
 
     const handleDeleteShare = async (id: string) => {
@@ -703,7 +691,7 @@ export default function DashboardPage() {
                                                         variant="neutral"
                                                         onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
-                                                    {(isElder || isServant || role === 'ADMIN') && (!isCircuitOverseer || !!congregationId) && (
+                                                    {canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (
                                                         <DropDownItem
                                                             size="lg"
                                                             icon={UserMinus}
@@ -714,13 +702,15 @@ export default function DashboardPage() {
                                                     )}
                                                 </>
                                             )}
-                                            <DropDownItem
-                                                size="lg"
-                                                icon={Trash2}
-                                                label={t('dashboard.deleteCard')}
-                                                variant="danger"
-                                                onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }}
-                                            />
+                                            {caresForCard({ role, congregationId }, list) && (
+                                                <DropDownItem
+                                                    size="lg"
+                                                    icon={Trash2}
+                                                    label={t('dashboard.deleteCard')}
+                                                    variant="danger"
+                                                    onClick={() => { setConfirmModal({ title: t('dashboard.deleteConfirmTitle'), message: t('dashboard.deleteConfirmMessage'), variant: 'danger', onConfirm: () => handleDeleteShare(list.id) }); setOpenMenuId(null); }}
+                                                />
+                                            )}
                                         </ActionSheetModal>
                                     </div>
                                 </div>
