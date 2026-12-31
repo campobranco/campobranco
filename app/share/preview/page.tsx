@@ -21,7 +21,8 @@ import {
     Calendar,
     Repeat,
     AlertTriangle,
-    User
+    User,
+    GraduationCap
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -38,13 +39,16 @@ import MapAppSelectModal from '@/app/components/MapAppSelectModal';
 import { toast } from 'sonner';
 import { RETURNED_CARD_MESSAGE } from '@/lib/utils/returnedCard';
 import { cardVisitStatus } from '@/lib/utils/doNotVisit';
+import { marksFeedback, studentSafeStatus } from '@/lib/domain/addressMarks';
+import { useTranslation } from '@/app/context/I18nContext';
 
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/services/shared_lists';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { reportVisit, deleteVisitByAddressAndShare, setAddressRevisiting } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, saveVisitMarks } from '@/lib/services/visits';
+import { removeStudentMutation } from '@/lib/contracts/mutations/visitMutations';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getReferencePoints } from '@/lib/services/reference_points';
@@ -86,6 +90,7 @@ interface PreviewItem {
 
 function SharedPreviewContent() {
     const router = useRouter();
+    const { t } = useTranslation();
     const searchParams = useSearchParams();
     const type = searchParams.get('type');
     const id = searchParams.get('id');
@@ -210,7 +215,7 @@ function SharedPreviewContent() {
             });
             const mergedItems = uniqueAddresses.map(addr => {
                 const visitRecord = latestVisitsByAddress.get(addr.id);
-                const finalStatus = cardVisitStatus(addr.visitStatus, visitRecord?.status);
+                const finalStatus = studentSafeStatus(addr, cardVisitStatus(addr.visitStatus, visitRecord?.status));
                 return {
                     ...addr,
                     visitStatus: finalStatus,
@@ -304,49 +309,52 @@ function SharedPreviewContent() {
             const userName = data.publisherName ||
                 (selectedAddressForReport.publisherName !== undefined ? '' : profileName || 'Visitante');
 
-            // Prepare visit data
-            const visitData = {
-                addressId: selectedAddressForReport.id,
-                territoryId: selectedAddressForReport.territoryId,
-                userId: user?.uid || null,
-                userName,
-                status: data.status,
-                notes: data.observations || '',
-                visitDate: visitDate
-            };
+            // Sem resultado: só a transição de revisita para estudante, sem visita no histórico
+            let resData: Awaited<ReturnType<typeof reportVisit>> | null = null;
+            if (data.status) {
+                // Prepare visit data
+                const visitData = {
+                    addressId: selectedAddressForReport.id,
+                    territoryId: selectedAddressForReport.territoryId,
+                    userId: user?.uid || null,
+                    userName,
+                    status: data.status,
+                    notes: data.observations || '',
+                    visitDate: visitDate
+                };
 
-            // Send to Client-Side Service
-            const resData = await reportVisit(shareId, visitData);
+                // Send to Client-Side Service
+                resData = await reportVisit(shareId, visitData);
 
-            if (!resData.success) {
-                throw new Error(resData.error || 'Erro ao salvar visita');
+                if (!resData.success) {
+                    throw new Error(resData.error || 'Erro ao salvar visita');
+                }
+                if (resData.studentHeld) toast.info(t('student.doNotVisitHeld'));
             }
 
-            if (data.isRevisiting !== undefined) {
+            let marksFailure: string | null = null;
+            if (data.isRevisiting !== undefined || data.markStudent) {
                 try {
-                    await setAddressRevisiting({
+                    await saveVisitMarks({
                         addressId: selectedAddressForReport.id,
                         shareId,
+                        congregationId: selectedAddressForReport.congregationId || '',
                         isRevisiting: data.isRevisiting,
-                        publisherName: data.revisitingName
+                        publisherName: data.revisitingName,
+                        markStudent: data.markStudent
                     });
-                } catch (revisitError) {
-                    console.error("Error saving revisit mark:", revisitError);
-                    toast.error("A visita foi salva, mas não foi possível salvar a marcação de revisita.");
-                    data = { ...data, isRevisiting: undefined };
+                } catch (markError: any) {
+                    console.error("Error saving address mark:", markError);
+                    marksFailure = markError?.message || '';
                 }
             }
 
-            // Refresh Local State (Optimistic + Server Fetch)
-            setItems(prev => prev.map(item =>
-                item.id === selectedAddressForReport.id
-                    ? { ...item, visitStatus: resData.markHeld ? 'doNotVisit' : data.status, visitNotes: data.observations || '', completed: data.status === 'contacted', isRevisiting: data.isRevisiting ?? item.isRevisiting, publisherName: userName || item.publisherName }
-                    : item
-            ));
-
             fetchData();
             setSelectedAddressForReport(null);
-            toast.success("Visita registrada com sucesso!");
+            const feedback = marksFeedback({ visitSaved: !!resData, markStudent: !!data.markStudent, failure: marksFailure });
+            if (feedback.error) toast.error(t(feedback.error));
+            if (feedback.success === 'student') toast.success(t('student.marked'));
+            if (feedback.success === 'visit') toast.success("Visita registrada com sucesso!");
 
         } catch (error: any) {
             console.error("Error saving visit:", error);
@@ -380,6 +388,18 @@ function SharedPreviewContent() {
             toast.error(error.message || "Erro ao remover visita");
         }
     };
+    const handleRemoveStudent = async () => {
+        if (!selectedAddressForReport) return;
+        const result = await removeStudentMutation({ addressId: selectedAddressForReport.id });
+        if (!result.success) {
+            toast.error(result.error || t('student.removeError'));
+            return;
+        }
+        toast.success(t('student.removed'));
+        setSelectedAddressForReport(null);
+        fetchData();
+    };
+
     // The code uses `shareId || null`.
 
     // If we have a shareId, we use it.
@@ -483,7 +503,7 @@ function SharedPreviewContent() {
             <Wrapper key={item.id} {...(wrapperProps as any)}>
                 {/* Main Card Container - Matching Address List padding and styles */}
                 <div className={`bg-surface rounded-md p-3 sm:p-4 border border-surface-border shadow-sm hover:shadow-md transition-all relative 
-                    ${item.isActive === false ? (item.visitStatus === 'doNotVisit' ? 'opacity-60' : 'opacity-60 grayscale') : ''} 
+                    ${item.isActive === false && !item.isStudent ? (item.visitStatus === 'doNotVisit' ? 'opacity-60' : 'opacity-60 grayscale') : ''}
                     ${activeDropdownId === item.id ? 'relative z-20 ring-1 ring-primary-100 dark:ring-primary-900' : ''}
                     ${item.visitStatus && item.visitStatus !== 'none'
                         ? item.visitStatus === 'contacted' || item.visitStatus === 'contested' ? 'bg-green-50/30 dark:bg-green-900/10'
@@ -506,6 +526,14 @@ function SharedPreviewContent() {
                         ) : (
                             // Address List Logic for Badge
                             (() => {
+                                if (item.isStudent) {
+                                    return (
+                                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800">
+                                            <GraduationCap className="w-5 h-5" />
+                                        </div>
+                                    );
+                                }
+
                                 // 1. Priority: Visit Status Badge (if already visited)
                                 if (item.visitStatus && item.visitStatus !== 'none') {
                                     let badgeStyles = "bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700";
@@ -586,8 +614,8 @@ function SharedPreviewContent() {
                                         </h3>
                                         {!user && <Lock className="w-3 h-3 text-muted" />}
                                         {item.isRevisiting && (
-                                            <span className="shrink-0 flex items-center gap-1 text-[10px] text-muted">
-                                                <Repeat className="w-3 h-3" /> Revisitando
+                                            <span className="shrink-0 flex items-center gap-1 text-[10px] text-sky-700 dark:text-sky-300">
+                                                <Repeat className="w-3 h-3" /> {t('visitReport.revisiting')}
                                             </span>
                                         )}
                                     </div>
@@ -598,8 +626,13 @@ function SharedPreviewContent() {
                                                 <Hand className="w-3 h-3" /> Não visitar
                                             </span>
                                         )}
+                                        {item.isStudent && (
+                                            <span className="flex items-center gap-1 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-teal-200 dark:border-teal-800">
+                                                <GraduationCap className="w-3 h-3" /> {t('student.badge')}
+                                            </span>
+                                        )}
                                         {/* Deactivation Date */}
-                                        {item.isActive === false && item.inactivatedAt && (
+                                        {item.isActive === false && !item.isStudent && item.inactivatedAt && (
                                             <span className="flex items-center gap-1 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:border-red-900/30">
                                                 <Calendar className="w-3 h-3" /> Desativado em: {new Date(item.inactivatedAt).toLocaleDateString('pt-BR')}
                                             </span>
@@ -768,7 +801,7 @@ function SharedPreviewContent() {
                             ...activeItems.map((a, idx) => ({ item: a, displayIndex: idx + 1 })),
                             ...inactiveItems.map((a, idx) => ({ item: a, displayIndex: activeItems.length + idx + 1 }))
                         ]
-                        .filter(x => x.item.isActive !== false || x.item.visitStatus === 'doNotVisit')
+                        .filter(x => x.item.isActive !== false || x.item.isStudent || x.item.visitStatus === 'doNotVisit')
                         .map(({ item: a, displayIndex }) => {
                             let streetClean = a.street?.split('-')[0].trim() || '';
                             if (a.number && a.number !== 'S/N') {
@@ -783,7 +816,8 @@ function SharedPreviewContent() {
 
                             // Map shared-list specific status to MapView status
                             let mapStatus: any = 'AGUARDANDO'; // Default Gray for shared links
-                            if (a.visitStatus === 'contacted') mapStatus = 'OCUPADO';
+                            if (a.isStudent) mapStatus = 'ESTUDANTE';
+                            else if (a.visitStatus === 'contacted') mapStatus = 'OCUPADO';
                             else if (a.visitStatus === 'notContacted') mapStatus = 'NAO_CONTATADO';
                             else if (a.visitStatus === 'moved') mapStatus = 'MUDOU';
                             else if (a.visitStatus === 'doNotVisit') mapStatus = 'NAO_VISITAR';
@@ -831,6 +865,7 @@ function SharedPreviewContent() {
                     onClose={() => setSelectedAddressForReport(null)}
                     onSave={handleSaveVisit}
                     onDelete={handleDeleteVisit}
+                    onRemoveStudent={handleRemoveStudent}
                     congregationType={congregationType || undefined}
                     forcedCongregationType={congregationType || undefined}
                     onViewHistory={() => {

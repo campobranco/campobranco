@@ -1,4 +1,6 @@
-import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, setAddressRevisiting, assertVisitNotReturned, doNotVisitChange } from '@/lib/services/visits';
+import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked, saveVisitMarks, assertVisitNotReturned, doNotVisitChange } from '@/lib/services/visits';
+import { saveAddress } from '@/lib/services/addresses';
+import { studentOff } from '@/lib/domain/addressMarks';
 import { MutationResult } from './types';
 
 export interface ReportVisitInput {
@@ -17,7 +19,7 @@ export interface DeleteVisitInput {
     sharedListId: string;
 }
 
-export async function reportVisitMutation(input: ReportVisitInput): Promise<MutationResult<{ markHeld: boolean }>> {
+export async function reportVisitMutation(input: ReportVisitInput): Promise<MutationResult<{ markHeld?: boolean; studentHeld?: boolean }>> {
     if (!input.sharedListId || !input.addressId) {
         return { success: false, message: 'Dados inválidos para registrar a visita.' };
     }
@@ -26,7 +28,8 @@ export async function reportVisitMutation(input: ReportVisitInput): Promise<Muta
         const { sharedListId, ...visitData } = input;
         const result = await reportVisit(sharedListId, visitData);
         if (!result.success) return { success: false, error: result.error };
-        return { success: true, ...(result.markHeld ? { data: { markHeld: true } } : {}) };
+        const held = result.studentHeld ? { studentHeld: true } : result.markHeld ? { markHeld: true } : null;
+        return { success: true, ...(held ? { data: held } : {}) };
     } catch (error: any) {
         return { success: false, message: error.message };
     }
@@ -46,15 +49,17 @@ export async function deleteVisitMutation(input: DeleteVisitInput): Promise<Muta
     }
 }
 
-export async function setAddressRevisitingMutation(input: {
+export async function saveVisitMarksMutation(input: {
     addressId: string;
     sharedListId: string;
-    isRevisiting: boolean;
+    congregationId: string;
+    isRevisiting?: boolean;
     publisherName: string;
+    markStudent?: boolean;
 }): Promise<MutationResult> {
     try {
         const { sharedListId: shareId, ...rest } = input;
-        await setAddressRevisiting({ ...rest, shareId });
+        await saveVisitMarks({ ...rest, shareId });
         return { success: true };
     } catch (error: any) {
         return { success: false, message: error.message };
@@ -158,3 +163,12 @@ export async function markAllAsWorkedMutation(input: MarkAllAsWorkedInput): Prom
     }
 }
 
+
+// ----------------------------------------------------
+// "Não é mais estudante" (quem cuida dos territórios)
+// ----------------------------------------------------
+
+export async function removeStudentMutation(input: { addressId: string }): Promise<MutationResult> {
+    const result = await saveAddress(input.addressId, studentOff());
+    return result.success ? { success: true } : { success: false, error: result.error };
+}

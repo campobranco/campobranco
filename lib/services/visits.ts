@@ -21,6 +21,7 @@ import { getVisitTimestampMs } from './shared_lists';
 import { formatAddressText } from '@/lib/domain/addressText';
 import { RETURNED_CARD_MESSAGE } from '../utils/returnedCard';
 import { madeTheMark } from '../utils/doNotVisit';
+import { DO_NOT_VISIT_BLOCKS_STUDENT, studentOn } from '../domain/addressMarks';
 
 const TABLE = 'visits';
 
@@ -93,6 +94,10 @@ async function linkVisitor(userId: string, shareId: string, congregationId: stri
     }
 }
 
+// "Não visitar" encerra a revisita
+const endsRevisit = (address: Record<string, any> | null, status: string) =>
+    status === 'doNotVisit' && address?.isRevisiting === true;
+
 async function syncSnapshotVisitStatus(shareId: string, addressId: string, status: string) {
     try {
         const snapQuery = query(
@@ -105,7 +110,8 @@ async function syncSnapshotVisitStatus(shareId: string, addressId: string, statu
 
         const batch = writeBatch(db);
         snapDocs.docs.forEach((d) => {
-            batch.update(d.ref, { 'data.visitStatus': status });
+            const revisit = status === 'doNotVisit' && d.data().data?.isRevisiting === true;
+            batch.update(d.ref, { 'data.visitStatus': status, ...(revisit ? { 'data.isRevisiting': false } : {}) });
         });
         await batch.commit();
     } catch (err) {
@@ -130,8 +136,13 @@ export async function doNotVisitChange(visitId: string, nextStatus: string | nul
         data = nextStatus
             ? { visitStatus: nextStatus, doNotVisitVisitId: null, ...proof }
             : { visitStatus: null, doNotVisitVisitId: null, lastVisitedAt: null, lastVisitedBy: null, ...proof };
-    } else if (nextStatus === 'doNotVisit' && visit.status !== 'doNotVisit' && address.visitStatus !== 'doNotVisit') {
-        data = { visitStatus: 'doNotVisit', doNotVisitVisitId: visitId, ...proof };
+    } else if (nextStatus === 'doNotVisit' && visit.status !== 'doNotVisit' && address.visitStatus !== 'doNotVisit'
+        // Estudante e "não visitar" não convivem: a visita muda, o endereço não
+        && !address.isStudent) {
+        data = {
+            visitStatus: 'doNotVisit', doNotVisitVisitId: visitId, ...proof,
+            ...(endsRevisit(address, 'doNotVisit') ? { isRevisiting: false, revisitingBy: null } : {}),
+        };
     } else {
         return null;
     }
@@ -197,6 +208,55 @@ export async function setAddressRevisiting(params: {
     });
     snapshots.docs.forEach(d => batch.update(d.ref, { 'data.isRevisiting': isRevisiting }));
     await batch.commit();
+}
+
+/**
+ * Da revisita para estudante, por qualquer membro da congregação: marca, desativa e tira a
+ * revisita, no endereço e em todos os links que o mostram. Desfazer é de quem cuida dos
+ * territórios (ver studentOff).
+ */
+export async function markStudentFromRevisit(params: { addressId: string; congregationId: string }): Promise<void> {
+    const { addressId, congregationId } = params;
+    const addressRef = doc(db, 'addresses', addressId);
+    const address = (await getDoc(addressRef)).data();
+    if (!address) throw new Error('Endereço não encontrado.');
+    if (address.isStudent === true) return;
+    if (address.visitStatus === 'doNotVisit') throw new Error(DO_NOT_VISIT_BLOCKS_STUDENT);
+    if (address.isRevisiting !== true) throw new Error('Marque a revisita antes de marcar como estudante.');
+
+    const snapshots = await getDocs(query(
+        collection(db, 'shared_list_snapshots'),
+        where('congregationId', '==', congregationId),
+        where('itemId', '==', addressId)
+    ));
+
+    const mark = studentOn(new Date().toISOString());
+    const batch = writeBatch(db);
+    batch.update(addressRef, mark);
+    snapshots.docs.forEach(d => batch.update(d.ref, {
+        'data.isStudent': true,
+        'data.isActive': false,
+        'data.inactivatedAt': mark.inactivatedAt,
+        'data.isRevisiting': false,
+    }));
+    await batch.commit();
+}
+
+/** O que a tela de visita grava além da visita: revisita e, a partir dela, estudante */
+export async function saveVisitMarks(params: {
+    addressId: string;
+    shareId: string;
+    congregationId: string;
+    isRevisiting?: boolean;
+    publisherName: string;
+    markStudent?: boolean;
+}): Promise<void> {
+    const { addressId, shareId, congregationId, isRevisiting, publisherName, markStudent } = params;
+    // Revisita marcada agora é gravada antes: é dela que o estudante parte
+    if (isRevisiting !== undefined) {
+        await setAddressRevisiting({ addressId, shareId, isRevisiting, publisherName });
+    }
+    if (markStudent) await markStudentFromRevisit({ addressId, congregationId });
 }
 
 export async function reportVisit(shareId: string, visitData: any) {
@@ -292,7 +352,9 @@ export async function reportVisit(shareId: string, visitData: any) {
         // "Não visitar" feito por outra visita fica como está.
         const marked = address?.visitStatus === 'doNotVisit';
         const markHeld = marked && !madeTheMark(address!, docId, previousStatus);
-        if (visitData.addressId) {
+        // "Não visitar" num estudante fica só no histórico: tirar a marcação é de quem cuida
+        const studentHeld = address?.isStudent === true && visitData.status === 'doNotVisit';
+        if (visitData.addressId && !studentHeld) {
             if (address && !markHeld) {
                 try {
                     await updateDoc(doc(db, 'addresses', visitData.addressId), {
@@ -302,6 +364,7 @@ export async function reportVisit(shareId: string, visitData: any) {
                         notes: visitData.notes || '',
                         ...(visitData.status === 'doNotVisit' ? { doNotVisitVisitId: docId }
                             : marked ? { doNotVisitVisitId: null } : {}),
+                        ...(endsRevisit(address, visitData.status) ? { isRevisiting: false, revisitingBy: null } : {}),
                         linkProof: linkProof(shareId)
                     });
                 } catch (err) {
@@ -314,7 +377,7 @@ export async function reportVisit(shareId: string, visitData: any) {
             await syncSnapshotVisitStatus(shareId, visitData.addressId, markHeld ? 'doNotVisit' : visitData.status);
         }
 
-        return { success: true, id: docId, markHeld };
+        return { success: true, id: docId, markHeld, studentHeld };
     } catch (error: any) {
         console.error('Error reporting visit:', error);
         return { success: false, error: error.message };

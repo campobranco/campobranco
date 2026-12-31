@@ -1,3 +1,7 @@
+## 1.1.52 - 2026-12-31
+
+- **Estudante e revisitando no endereço**: o cadastro ganha "Estudante" e "Revisitando" ao lado de "Não visitar". Estudante desativa o endereço (fora das contagens, cobertura e "todas trabalhadas"), com visual calmo, e continua aceitando visitas sem reativar; "Não é mais estudante" (quem cuida dos territórios) reativa sem apagar histórico. Revisitando exige o nome, segue ativo e, no modal de visita, permite "Marcar como estudante" a qualquer membro da congregação, com ou sem resultado de visita. Estudante exclui revisita e "não visitar", conferido no formulário, no serviço e nas regras do Firestore. Links ativos refletem estudante, revisita e "não visitar" feitos no cadastro. Pedido do Paulo.
+
 ## 1.1.51 - 2026-12-31
 
 - **Link compartilhado sem cobertura fantasma**: um link recém-gerado mostrava cobertura (ex.: 50%, 1 de 2) sem nenhuma visita, porque o status antigo gravado no retrato contava mesmo sem visita no ciclo atual. Agora, endereço sem visita no ciclo volta a não trabalhado, ao gerar de novo e ao abrir o link com login; o progresso do cartão é recalculado junto na geração. Visitas do ciclo, "não visitar" e o histórico ficam, e nada é zerado se as visitas não puderem ser lidas do servidor. As regras do Firestore passam a aceitar o progresso na troca do link de cartão ativo.

@@ -1564,7 +1564,8 @@
     "contacted": "Contatado",
     "waiting": "Aguardando",
     "notFound": "Não Encontrado",
-    "moved": "Mudou-se"
+    "moved": "Mudou-se",
+    "student": "Estudante"
   },
   "referencePoints": {
     "searchAddressRequired": "Digite um endereço para buscar.",
@@ -1713,5 +1714,24 @@
     "acceptingBtn": "Salvando...",
     "logoutBtn": "Sair da conta",
     "saveError": "Não foi possível registrar seu aceite. Tente novamente."
+  },
+  "student": {
+    "badge": "Estudante",
+    "mark": "Marcar como estudante",
+    "remove": "Não é mais estudante",
+    "formHelp": "Já estuda: não precisa voltar. Sai das contagens.",
+    "revisitingHelp": "Alguém volta sempre aqui. Segue ativo e visitável.",
+    "revisitingNameLabel": "Nome de quem revisita",
+    "onlyCaregivers": "Só quem cuida dos territórios pode mudar esta marcação.",
+    "visitHelp": "Não precisa visitar. Se visitar, o registro fica no histórico e a marcação continua.",
+    "markHelp": "Sai das contagens. Só quem cuida dos territórios desfaz.",
+    "marked": "Endereço marcado como estudante.",
+    "markError": "Não foi possível marcar como estudante.",
+    "removed": "Marcação removida. O endereço voltou a ser visitado normalmente.",
+    "removeError": "Não foi possível remover a marcação.",
+    "removeConfirm": "O endereço volta a ser visitado normalmente e a entrar nas contagens. O histórico fica.",
+    "doNotVisitHeld": "Visita registrada. O endereço continua como estudante; quem cuida dos territórios precisa tirar essa marcação antes de marcar Não visitar.",
+    "conflictsDoNotVisit": "Estudante e Não visitar não podem ser marcados juntos.",
+    "blockedByDoNotVisit": "Este endereço está como Não visitar. Só quem cuida dos territórios pode mudar isso, no cadastro do endereço."
   }
 }

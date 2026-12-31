@@ -1564,7 +1564,8 @@
     "contacted": "Contactado",
     "waiting": "Esperando",
     "notFound": "No Encontrado",
-    "moved": "Se Mudó"
+    "moved": "Se Mudó",
+    "student": "Estudiante"
   },
   "referencePoints": {
     "searchAddressRequired": "Ingrese una dirección para buscar.",
@@ -1713,5 +1714,24 @@
     "acceptingBtn": "Guardando...",
     "logoutBtn": "Cerrar sesión",
     "saveError": "No se pudo registrar su aceptación. Intente nuevamente."
+  },
+  "student": {
+    "badge": "Estudiante",
+    "mark": "Marcar como estudiante",
+    "remove": "Ya no es estudiante",
+    "formHelp": "Ya estudia: no hace falta volver. No cuenta en los totales.",
+    "revisitingHelp": "Alguien vuelve siempre aquí. Sigue activo y se puede visitar.",
+    "revisitingNameLabel": "Nombre de quien revisita",
+    "onlyCaregivers": "Solo quien cuida de los territorios puede cambiar esta marca.",
+    "visitHelp": "No hace falta visitar. Si visita, queda en el historial y la marca continúa.",
+    "markHelp": "No cuenta en los totales. Solo quien cuida de los territorios puede deshacerlo.",
+    "marked": "Dirección marcada como estudiante.",
+    "markError": "No se pudo marcar como estudiante.",
+    "removed": "Marca quitada. La dirección vuelve a visitarse normalmente.",
+    "removeError": "No se pudo quitar la marca.",
+    "removeConfirm": "La dirección vuelve a visitarse normalmente y a contar en los totales. El historial se mantiene.",
+    "doNotVisitHeld": "Visita registrada. La dirección sigue como estudiante; quien cuida de los territorios debe quitar esa marca antes de marcar No visitar.",
+    "conflictsDoNotVisit": "Estudiante y No visitar no se pueden marcar a la vez.",
+    "blockedByDoNotVisit": "Esta dirección está como No visitar. Solo quien cuida de los territorios puede cambiarlo, en el registro de la dirección."
   }
 }

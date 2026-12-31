@@ -19,13 +19,16 @@ import {
     CheckCircle,
     CheckCircle2,
     Square,
-    User
+    User,
+    GraduationCap
 } from 'lucide-react';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { savesVisit } from '@/lib/domain/addressMarks';
+import { caresForCongregation } from '@/lib/utils/returnedCard';
 
 
 interface VisitReportModalProps {
@@ -33,6 +36,8 @@ interface VisitReportModalProps {
     onClose: () => void;
     onSave: (data: any) => Promise<void>;
     onDelete?: () => Promise<void>;
+    // "Não é mais estudante": só aparece habilitado para quem cuida dos territórios
+    onRemoveStudent?: () => Promise<void>;
     onViewHistory: () => void;
     congregationType?: 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE';
     forcedCongregationType?: 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE'; // Backward compat
@@ -53,13 +58,16 @@ export default function VisitReportModal({
     onClose,
     onSave,
     onDelete,
+    onRemoveStudent,
     onViewHistory,
     congregationType: propType,
     forcedCongregationType
 }: VisitReportModalProps) {
-    const { congregationType: authType, congregationId: userCongregationId, profileName, user } = useAuth();
+    const { congregationType: authType, congregationId: userCongregationId, profileName, user, role, circuitId, canEditMaps } = useAuth();
     const { t } = useTranslation();
     const [fetchedCategory, setFetchedCategory] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
+
+    const [circuitCode, setCircuitCode] = useState<string | null>(null);
 
     // 1. Busca direta da congregação do endereço no Firestore usando address.congregationId
     useEffect(() => {
@@ -70,6 +78,7 @@ export default function VisitReportModal({
                     const data = snap.data();
                     const rawCat = data.category || data.type || null;
                     setFetchedCategory(normalizeCongregationType(rawCat));
+                    setCircuitCode(data.circuitCode || null);
                 }
             }).catch(err => {
                 console.error("[VISIT_MODAL] Erro ao buscar congregação do endereço:", err);
@@ -80,6 +89,12 @@ export default function VisitReportModal({
     // "Revisitando" é lido do endereço (fonte da verdade), não do snapshot da lista.
     // null = indisponível (sem login, outra congregação ou falha na leitura): o controle não aparece.
     const [revisit, setRevisit] = useState<{ saved: boolean; checked: boolean; by: string | null } | null>(null);
+
+    const [markStudent, setMarkStudent] = useState(false);
+    const isStudent = address.isStudent === true;
+    const caresForTerritories = caresForCongregation(
+        { role, congregationId: userCongregationId, circuitId, canEditMaps },
+        address.congregationId || address.data?.congregationId, circuitCode);
 
     useEffect(() => {
         if (!user || !userCongregationId) return;
@@ -106,6 +121,8 @@ export default function VisitReportModal({
         (address.visitStatus && address.visitStatus !== 'none') ? address.visitStatus : ''
     );
     const [observations, setObservations] = useState(address.visitNotes || '');
+    const [initialStatus] = useState<string>(status);
+    const [initialObservations] = useState<string>(observations);
     // Visita já registrada: aparece o nome de quem a fez (vazio se não houver), não o de quem edita
     const recordedName: string | undefined = address.publisherName;
     const myName: string = profileName || user?.displayName || '';
@@ -190,13 +207,19 @@ export default function VisitReportModal({
     const handleSave = async () => {
         // If status is not selected, but we are editing other fields (tags/notes), we preserve the original status
         const finalStatus = status || address.visitStatus;
+        const saveVisit = savesVisit({ markStudent, status, initialStatus, observations, initialObservations });
 
-        if (!finalStatus) {
+        if (markStudent && saveVisit && status === 'doNotVisit') {
+            toast.error(t('student.conflictsDoNotVisit'));
+            return;
+        }
+
+        if (saveVisit && (!finalStatus || finalStatus === 'none')) {
             toast.error(t('visitReport.selectResultError'));
             return;
         }
 
-        if (status === 'contested' && !observations.trim()) {
+        if (saveVisit && status === 'contested' && !observations.trim()) {
             toast.warning(t('visitReport.contestReasonWarning'));
             return;
         }
@@ -212,7 +235,9 @@ export default function VisitReportModal({
         setLoading(true);
         try {
             await onSave({
-                status: finalStatus,
+                // Sem status: só a marcação, nenhuma visita
+                status: saveVisit ? finalStatus : undefined,
+                markStudent,
                 observations,
                 publisherName: publisherName.trim(),
                 revisitingName,
@@ -293,7 +318,7 @@ export default function VisitReportModal({
                         ) : (
                             /* Sign/Foreign: Full Status Buttons */
                             <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                                {address.isActive === false ? (
+                                {address.isActive === false && !isStudent ? (
                                     <button
                                         onClick={() => setStatus('contacted')}
                                         className={`col-span-2 p-3 sm:p-4 rounded-xl flex flex-col items-center gap-2 transition-all border-2
@@ -349,6 +374,35 @@ export default function VisitReportModal({
 
 
 
+                        {isStudent && (
+                            <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-900/20 p-3 space-y-2">
+                                <p className="flex items-center gap-2 text-sm font-bold text-teal-800 dark:text-teal-200">
+                                    <GraduationCap className="w-4 h-4 shrink-0" /> {t('student.badge')}
+                                </p>
+                                <p className="text-[11px] text-muted">{t('student.visitHelp')}</p>
+                                {onRemoveStudent && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            disabled={!caresForTerritories || loading}
+                                            onClick={async () => {
+                                                setLoading(true);
+                                                try {
+                                                    await onRemoveStudent();
+                                                } finally {
+                                                    setLoading(false);
+                                                }
+                                            }}
+                                            className="w-full py-2 rounded-lg border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-800 text-xs font-bold text-teal-800 dark:text-teal-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            {t('student.remove')}
+                                        </button>
+                                        {!caresForTerritories && <p className="text-[11px] text-muted">{t('student.onlyCaregivers')}</p>}
+                                    </>
+                                )}
+                            </div>
+                        )}
+
                         {/* Notes */}
                         <div>
                             <div className="flex justify-between items-center mb-2">
@@ -384,11 +438,14 @@ export default function VisitReportModal({
                             />
                         </div>
 
-                        {revisit && congregationType !== 'TRADITIONAL' && address.isActive !== false && (
+                        {revisit && !isStudent && congregationType !== 'TRADITIONAL' && address.isActive !== false && (
                             <button
                                 type="button"
                                 aria-pressed={revisit.checked}
-                                onClick={() => setRevisit({ ...revisit, checked: !revisit.checked })}
+                                onClick={() => {
+                                    setRevisit({ ...revisit, checked: !revisit.checked });
+                                    setMarkStudent(false);
+                                }}
                                 className="w-full flex items-center gap-2 py-1 text-left text-xs text-muted hover:text-main transition-colors"
                             >
                                 {revisit.checked ? <CheckCircle className="w-4 h-4 shrink-0" /> : <Square className="w-4 h-4 shrink-0" />}
@@ -396,6 +453,21 @@ export default function VisitReportModal({
                                 {revisit.saved && revisit.by && (
                                     <span className="truncate opacity-70">· {t('visitReport.revisitingBy', { name: revisit.by })}</span>
                                 )}
+                            </button>
+                        )}
+
+                        {revisit?.checked && !isStudent && congregationType !== 'TRADITIONAL' && address.isActive !== false && address.visitStatus !== 'doNotVisit' && (
+                            <button
+                                type="button"
+                                aria-pressed={markStudent}
+                                onClick={() => setMarkStudent(!markStudent)}
+                                className={`w-full flex items-start gap-2 rounded-lg border p-2.5 text-left text-xs transition-colors ${markStudent ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30' : 'border-surface-border hover:border-teal-300'}`}
+                            >
+                                {markStudent ? <CheckCircle className="w-4 h-4 shrink-0 text-teal-600" /> : <GraduationCap className="w-4 h-4 shrink-0 text-teal-600" />}
+                                <span className="flex flex-col">
+                                    <span className="font-bold text-teal-800 dark:text-teal-200">{t('student.mark')}</span>
+                                    <span className="text-muted">{t('student.markHelp')}</span>
+                                </span>
                             </button>
                         )}
 

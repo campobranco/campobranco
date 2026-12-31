@@ -7,7 +7,7 @@ import {
     Loader2, ArrowLeft, Home, GripVertical, MoreVertical,
     X, CheckCircle, MousePointer2, History as HistoryIcon,
     FileText,
-    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Plus, User, Users
+    Truck, Calendar, Hand, Info, ChevronDown, ChevronUp, Plus, User, Users, GraduationCap, Repeat
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -67,7 +67,9 @@ import {
 // eslint-disable-next-line no-restricted-imports
 import { deleteVisit, clearDoNotVisitFromCards } from '@/lib/services/visits';
 import { madeTheMark } from '@/lib/utils/doNotVisit';
+import { removeStudentMutation } from '@/lib/contracts/mutations/visitMutations';
 import { caresForCongregation } from '@/lib/utils/returnedCard';
+import { formMarks, toggleMark, type AddressMark } from '@/lib/domain/addressMarks';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { getMapsContext } from '@/lib/services/territories';
@@ -97,6 +99,8 @@ interface Address {
     isDeaf?: boolean;
     isMinor?: boolean;
     isStudent?: boolean;
+    isRevisiting?: boolean;
+    revisitingBy?: string | null;
     observations?: string;
     gender?: 'HOMEM' | 'MULHER' | 'CASAL';
     isNeurodivergent?: boolean;
@@ -118,7 +122,7 @@ function AddressListContent() {
     const editAddressId = searchParams.get('edit');
     const [highlightId, setHighlightId] = useState<string | null>(searchParams.get('highlight'));
 
-    const { user, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, canGenerateLinks, congregationId: authCongregationId, role, circuitId } = useAuth();
+    const { user, profileName, isAdmin, isAdminRoleGlobal, isElder, isServant, loading: authLoading, congregationType: authCongregationType, termType, canCreateMaps, canEditMaps, canDeleteMaps, canGenerateLinks, congregationId: authCongregationId, role, circuitId } = useAuth();
     const [localCongregationType, setLocalCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
     const isTraditional = (localCongregationType || authCongregationType) === 'TRADITIONAL';
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -253,6 +257,9 @@ function AddressListContent() {
     const [googleMapsLink, setGoogleMapsLink] = useState('');
     const [wazeLink, setWazeLink] = useState('');
     const [isDoNotVisit, setIsDoNotVisit] = useState(false);
+    const [isStudent, setIsStudent] = useState(false);
+    const [isRevisiting, setIsRevisiting] = useState(false);
+    const [revisitingName, setRevisitingName] = useState('');
     const [gender, setGender] = useState<'HOMEM' | 'MULHER' | 'CASAL' | ''>('');
     const [observations, setObservations] = useState('');
 
@@ -632,6 +639,11 @@ function AddressListContent() {
             return;
         }
 
+        if (isRevisiting && !revisitingName.trim()) {
+            toast.error(t('visitReport.revisitingNameRequired'));
+            return;
+        }
+
         try {
             const resolvedLinks = resolveNavigationLinks({
                 googleMapsLink,
@@ -655,6 +667,16 @@ function AddressListContent() {
                 gender: isTraditional ? null : (gender || null),
                 observations
             };
+
+            Object.assign(addressData, formMarks({
+                previous: addresses.find(a => a.id === editingId),
+                student: isStudent,
+                revisiting: isRevisiting,
+                revisitingName,
+                isActive,
+                canCare: caresForTerritories,
+                now: new Date().toISOString(),
+            }));
 
             const wasMarked = addresses.find(a => a.id === editingId)?.visitStatus === 'doNotVisit';
             const unmarking = wasMarked && !isDoNotVisit && caresForTerritories;
@@ -696,6 +718,9 @@ function AddressListContent() {
         setGoogleMapsLink('');
         setWazeLink('');
         setIsDoNotVisit(false);
+        setIsStudent(false);
+        setIsRevisiting(false);
+        setRevisitingName('');
         setGender('');
         setObservations('');
         setEditingId(null);
@@ -711,6 +736,9 @@ function AddressListContent() {
         setGoogleMapsLink(addr.googleMapsLink || '');
         setWazeLink(addr.wazeLink || '');
         setIsDoNotVisit(addr.visitStatus === 'doNotVisit');
+        setIsStudent(addr.isStudent === true);
+        setIsRevisiting(!addr.isStudent && addr.visitStatus !== 'doNotVisit' && addr.isRevisiting === true);
+        setRevisitingName(addr.revisitingBy || '');
         setGender(addr.gender || '');
         setObservations(addr.observations || '');
         
@@ -719,6 +747,38 @@ function AddressListContent() {
         if (addr.territoryId) setSelectedTerritoryId(addr.territoryId);
         
         setIsCreateModalOpen(true);
+    };
+
+    const handleToggleMark = (mark: AddressMark, value: boolean) => {
+        const next = toggleMark({ student: isStudent, revisiting: isRevisiting, doNotVisit: isDoNotVisit }, mark, value);
+        // Estudante desativa; deixar de ser reativa
+        if (next.student !== isStudent) setIsActive(!next.student);
+        if (next.revisiting && !isRevisiting && !revisitingName.trim()) setRevisitingName(profileName || '');
+        setIsStudent(next.student);
+        setIsRevisiting(next.revisiting);
+        setIsDoNotVisit(next.doNotVisit);
+    };
+
+    const removeStudent = (addr: Address) => {
+        setConfirmModal({
+            isOpen: true,
+            title: t('student.remove'),
+            message: t('student.removeConfirm'),
+            variant: 'info',
+            confirmText: t('student.remove'),
+            cancelText: t('myMaps.address.cancelBtn'),
+            onConfirm: async () => {
+                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                const result = await removeStudentMutation({ addressId: addr.id });
+                if (result.success) {
+                    toast.success(t('student.removed'));
+                    fetchAddresses();
+                } else {
+                    toast.error(result.error || t('student.removeError'));
+                }
+            },
+            onCancel: undefined
+        });
     };
 
     const handleDeleteAddress = (id: string) => {
@@ -1054,7 +1114,7 @@ function AddressListContent() {
                     ${openMenuId === addr.id ? 'relative z-20 ring-1 ring-primary-100 dark:ring-primary-900' : ''}`}
             >
                 <div className="flex items-center gap-2 sm:gap-3">
-                    <div className={`flex items-center gap-2 sm:gap-3 flex-1 min-w-0 ${active === false ? 'opacity-60 grayscale' : ''}`}>
+                    <div className={`flex items-center gap-2 sm:gap-3 flex-1 min-w-0 ${active === false && !addr.isStudent ? 'opacity-60 grayscale' : ''}`}>
                         {/* Drag Handle */}
                         {!isSelectionMode && (
                             <div
@@ -1144,7 +1204,17 @@ function AddressListContent() {
                                     </span>
                                 )}
                                 {/* Deactivation Date for all inactive items */}
-                                {addr.isActive === false && addr.inactivatedAt && (
+                                {addr.isStudent && (
+                                    <span className="flex items-center gap-1 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-teal-200 dark:border-teal-800">
+                                        <GraduationCap className="w-3 h-3" /> {t('student.badge')}
+                                    </span>
+                                )}
+                                {addr.isRevisiting && (
+                                    <span className="flex items-center gap-1 text-[10px] text-sky-700 dark:text-sky-300">
+                                        <Repeat className="w-3 h-3" /> {t('visitReport.revisiting')}{addr.revisitingBy ? ` · ${addr.revisitingBy}` : ''}
+                                    </span>
+                                )}
+                                {addr.isActive === false && !addr.isStudent && addr.inactivatedAt && (
                                     <span className="flex items-center gap-1 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:border-red-900/30">
                                         <Calendar className="w-3 h-3" /> Desativado em: {new Date(addr.inactivatedAt).toLocaleDateString('pt-BR')}
                                     </span>
@@ -1253,13 +1323,18 @@ function AddressListContent() {
                                 />
                             )}
 
-                            {(isElder || isServant) && (
+                            {(isElder || isServant) && (!addr.isStudent || caresForTerritories) && (
                                 <DropDownItem
                                     size="lg"
                                     icon={addr.isActive === false ? CheckCircle : X}
-                                    label={addr.isActive === false ? t('myMaps.address.activateCard') : t('myMaps.address.deactivateCard')}
+                                    label={addr.isStudent ? t('student.remove') : addr.isActive === false ? t('myMaps.address.activateCard') : t('myMaps.address.deactivateCard')}
                                     variant={addr.isActive === false ? 'success' : 'orange'}
                                     onClick={() => {
+                                        if (addr.isStudent) {
+                                            removeStudent(addr);
+                                            setOpenMenuId(null);
+                                            return;
+                                        }
                                         setConfirmModal({
                                             isOpen: true,
                                             title: addr.isActive === false ? t('myMaps.address.reactivateAddressTitle') : t('myMaps.address.deactivateAddressTitle'),
@@ -1435,7 +1510,8 @@ function AddressListContent() {
                                 index: idx + 1,
                                 residentName: a.residentName,
                                 gender: a.gender,
-                                status: (a.visitStatus === 'contacted' ? 'OCUPADO' :
+                                status: (a.isStudent ? 'ESTUDANTE' :
+                                    a.visitStatus === 'contacted' ? 'OCUPADO' :
                                     a.visitStatus === 'partial' ? 'PARCIAL' :
                                         a.visitStatus === 'doNotVisit' ? 'NAO_VISITAR' :
                                             a.visitStatus === 'moved' ? 'MUDOU' :
@@ -1459,7 +1535,8 @@ function AddressListContent() {
                                 index: activeAddresses.length + idx + 1,
                                 residentName: a.residentName,
                                 gender: a.gender,
-                                status: (a.visitStatus === 'contacted' ? 'OCUPADO' :
+                                status: (a.isStudent ? 'ESTUDANTE' :
+                                    a.visitStatus === 'contacted' ? 'OCUPADO' :
                                     a.visitStatus === 'partial' ? 'PARCIAL' :
                                         a.visitStatus === 'doNotVisit' ? 'NAO_VISITAR' :
                                             a.visitStatus === 'moved' ? 'MUDOU' :
@@ -1509,7 +1586,8 @@ function AddressListContent() {
                                     <button
                                         type="button"
                                         onClick={() => setIsActive(!isActive)}
-                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isActive ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+                                        disabled={isStudent}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${isActive ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'}`}
                                     >
                                         <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isActive ? 'translate-x-6' : 'translate-x-1'}`} />
                                     </button>
@@ -1687,9 +1765,42 @@ function AddressListContent() {
                                     </p>
                                 </div>
 
-                                <div className="mt-2">
+                                <div className="mt-2 space-y-1">
+                                    <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-teal-50/60 dark:hover:bg-teal-900/20 transition-colors">
+                                        <input type="checkbox" checked={isStudent} disabled={!caresForTerritories} onChange={(e) => handleToggleMark('student', e.target.checked)} className="w-5 h-5 rounded text-teal-600 border-gray-300 dark:border-gray-600 focus:ring-teal-500 dark:bg-gray-700 disabled:opacity-50" />
+                                        <GraduationCap className="w-5 h-5 shrink-0 text-teal-600 dark:text-teal-400" />
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-sm text-gray-700 dark:text-gray-300">{t('student.badge')}</span>
+                                            <span className="text-[11px] text-muted">{caresForTerritories ? t('student.formHelp') : t('student.onlyCaregivers')}</span>
+                                        </div>
+                                    </label>
+                                    <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-sky-50/60 dark:hover:bg-sky-900/20 transition-colors">
+                                        <input type="checkbox" checked={isRevisiting} onChange={(e) => handleToggleMark('revisiting', e.target.checked)} className="w-5 h-5 rounded text-sky-600 border-gray-300 dark:border-gray-600 focus:ring-sky-500 dark:bg-gray-700" />
+                                        <Repeat className="w-5 h-5 shrink-0 text-sky-600 dark:text-sky-400" />
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-sm text-gray-700 dark:text-gray-300">{t('visitReport.revisiting')}</span>
+                                            <span className="text-[11px] text-muted">{t('student.revisitingHelp')}</span>
+                                        </div>
+                                    </label>
+                                    {isRevisiting && (
+                                        <div className="px-2 space-y-2">
+                                            <input
+                                                type="text"
+                                                value={revisitingName}
+                                                onChange={(e) => setRevisitingName(e.target.value)}
+                                                aria-label={t('student.revisitingNameLabel')}
+                                                placeholder={t('student.revisitingNameLabel')}
+                                                className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-3 font-bold text-sm text-main focus:ring-2 focus:ring-sky-500/20 outline-none"
+                                            />
+                                            {caresForTerritories && (
+                                                <button type="button" onClick={() => handleToggleMark('student', true)} className="flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline">
+                                                    <GraduationCap className="w-4 h-4" /> {t('student.mark')}
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
                                     <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                                        <input type="checkbox" checked={isDoNotVisit} disabled={!caresForTerritories && addresses.find(a => a.id === editingId)?.visitStatus === 'doNotVisit'} onChange={(e) => setIsDoNotVisit(e.target.checked)} className="w-5 h-5 rounded text-red-500 border-gray-300 dark:border-gray-600 focus:ring-red-500 dark:bg-gray-700" />
+                                        <input type="checkbox" checked={isDoNotVisit} disabled={!caresForTerritories && addresses.find(a => a.id === editingId)?.visitStatus === 'doNotVisit'} onChange={(e) => handleToggleMark('doNotVisit', e.target.checked)} className="w-5 h-5 rounded text-red-500 border-gray-300 dark:border-gray-600 focus:ring-red-500 dark:bg-gray-700" />
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm text-gray-700 dark:text-gray-300">{t('myMaps.address.markDoNotVisit')}</span>
                                         </div>

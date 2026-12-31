@@ -737,22 +737,61 @@ service cloud.firestore {
           (markedBy is string && (!existsAfter(visit) || getAfter(visit).data.get('status', null) != 'doNotVisit'));
       }
 
+      // Estudante é desativado e exclui revisita e "não visitar"; revisita exclui "não visitar".
+      // Só confere gravação que mexe nisso: dado antigo não trava o registro de visita.
+      function keepsExclusiveMarks(before, after) {
+        let touched = after.diff(before).affectedKeys();
+        let student = after.get('isStudent', false) == true;
+        let revisiting = after.get('isRevisiting', false) == true;
+        let doNotVisit = after.get('visitStatus', null) == 'doNotVisit';
+        return !(touched.hasAny(['isStudent', 'isActive', 'isRevisiting']) ||
+            (doNotVisit && touched.hasAny(['visitStatus']))) ||
+          ((!student || (after.get('isActive', true) == false && !revisiting && !doNotVisit)) &&
+            !(revisiting && doNotVisit));
+      }
+
+      // Da revisita para estudante: qualquer membro da própria congregação, só estes campos.
+      // Desfazer e marcar sem revisita são de quem cuida dos territórios.
+      function becomesStudentFromRevisit() {
+        let after = request.resource.data;
+        return isSameCongregation(resource.data) &&
+          after.diff(resource.data).affectedKeys()
+            .hasOnly(['isStudent', 'isActive', 'inactivatedAt', 'isRevisiting', 'revisitingBy']) &&
+          resource.data.get('isRevisiting', false) == true &&
+          resource.data.get('isActive', true) == true &&
+          after.get('isStudent', false) == true &&
+          after.get('inactivatedAt', null) is string &&
+          after.get('revisitingBy', null) == null;
+      }
+
+      // "Não visitar" registrado numa visita encerra a revisita
+      function endsRevisit() {
+        let after = request.resource.data;
+        return !after.diff(resource.data).affectedKeys().hasAny(['isRevisiting', 'revisitingBy']) ||
+          (after.get('visitStatus', null) == 'doNotVisit' &&
+            after.get('isRevisiting', false) == false && after.get('revisitingBy', null) == null);
+      }
+
       // Campos de visita: último visitante ou quem trabalha no link (quem cuida tem a edição inteira)
       function changesVisitFields() {
         let before = resource.data.get('lastVisitedBy', null);
         let after = request.resource.data.get('lastVisitedBy', null);
         return request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot', 'linkProof', 'doNotVisitVisitId']) &&
+            .hasOnly(['visitStatus', 'lastVisitedAt', 'lastVisitedBy', 'notes', 'visit_status', 'visit_notes', 'last_visited_at', 'last_visited_by', 'tagsSnapshot', 'linkProof', 'doNotVisitVisitId', 'isRevisiting', 'revisitingBy']) &&
+          endsRevisit() &&
           after in [before, null, request.auth.uid] &&
           (before == request.auth.uid || worksOnLink()) &&
           keepsDoNotVisit();
       }
 
       allow read: if canReadField(resource.data) || linkOpensAddress(resource.data);
-      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
+      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data) &&
+        keepsExclusiveMarks({}, request.resource.data) &&
+        (request.resource.data.get('isStudent', false) != true || caresFor(request.resource.data.get('congregationId', null)));
       allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
-      allow update: if isAuthenticated() && (
+      allow update: if isAuthenticated() && keepsExclusiveMarks(resource.data, request.resource.data) && (
         caresFor(resource.data.get('congregationId', null)) ||
+        becomesStudentFromRevisit() ||
         changesVisitFields() ||
         // Marcação "revisitando": qualquer membro, só na própria congregação
         (isSameCongregation(resource.data) &&
@@ -1130,6 +1169,18 @@ service cloud.firestore {
                request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(keys);
       }
 
+      // Da revisita para estudante: o retrato só copia o que o endereço passa a ter
+      function copiesStudentMark() {
+        let address = getAfter(/databases/$(database)/documents/addresses/$(resource.data.itemId)).data;
+        let after = request.resource.data.data;
+        return changesData(['isStudent', 'isActive', 'inactivatedAt', 'isRevisiting']) &&
+          isSameCongregation(resource.data) &&
+          address.get('congregationId', null) == resource.data.congregationId &&
+          address.get('isStudent', false) == true && after.get('isStudent', false) == true &&
+          after.get('isActive', true) == false && after.get('isRevisiting', false) == false &&
+          after.get('inactivatedAt', null) == address.get('inactivatedAt', null);
+      }
+
       // Leitura de link válido (inclusive anônima) ou com vínculo
       allow read: if (isAuthenticated() && (
           isMaster() || getUserData().get('congregationId', null) != null ||
@@ -1146,7 +1197,15 @@ service cloud.firestore {
         // Responsável ajusta o prazo ao devolver ou desfazer a devolução
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ttlExpiresAt']) &&
           getList(resource.data.sharedListId).get('assignedTo', null) == request.auth.uid) ||
-        (isSameCongregation(resource.data) && changesData(['isRevisiting']))
+        (isSameCongregation(resource.data) && changesData(['isRevisiting'])) ||
+        copiesStudentMark() ||
+        // "Não visitar" pelo link encerra a revisita mostrada
+        (changesData(['visitStatus', 'isRevisiting']) && isValidLink(resource.data.sharedListId) &&
+          request.resource.data.data.get('visitStatus', null) == 'doNotVisit' &&
+          request.resource.data.data.get('isRevisiting', false) == false) ||
+        // Cadastro por quem cuida dos territórios, mesmo sem permissão de gerar link
+        (changesData(['isStudent', 'isActive', 'inactivatedAt', 'isRevisiting', 'visitStatus']) &&
+          caresFor(resource.data.get('congregationId', null)))
       );
       // Sai junto com o cartão, pelas mesmas mãos
       allow delete: if caresFor(resource.data.get('congregationId', null)) ||

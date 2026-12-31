@@ -14,8 +14,74 @@ import { db } from '@/lib/firebase';
 import { logActivity } from '@/lib/services/audit_logs';
 import { sanitizeUrl } from '@/lib/validation';
 import { formatAddressText } from '@/lib/domain/addressText';
+import { studentOff, studentOn } from '@/lib/domain/addressMarks';
 
 const TABLE = 'addresses';
+
+// O link reflete a marcação, sem o nome de quem revisita (o snapshot é lido sem login)
+const MARK_SNAPSHOT_FIELDS = ['isActive', 'isStudent', 'isRevisiting', 'inactivatedAt'] as const;
+
+/**
+ * Só uma das três marcações sai daqui, mesmo com entrada contraditória. Estudante vence. Entre
+ * "não visitar" e revisita vence a que é nova em relação ao gravado; empatadas, "não visitar",
+ * que é pedido do morador.
+ */
+function exclusiveMarks(data: any, old: any) {
+    const wasMarked = old.visitStatus === 'doNotVisit';
+    // Tira o "não visitar" que veio na gravação e, se havia um gravado, o desfaz
+    const withoutDoNotVisit = (input: any) => {
+        if (input.visitStatus !== 'doNotVisit' && !wasMarked) return input;
+        const { visitStatus: _status, doNotVisitVisitId: _visit, ...rest } = input;
+        return wasMarked ? { ...rest, visitStatus: 'none', doNotVisitVisitId: null } : rest;
+    };
+
+    if (data.isStudent === true) {
+        const since = data.inactivatedAt || (old.isStudent && old.inactivatedAt) || new Date().toISOString();
+        return withoutDoNotVisit({ ...data, ...studentOn(since) });
+    }
+
+    const leaveStudent = old.isStudent === true ? studentOff() : {};
+    const marksDoNotVisit = data.visitStatus === 'doNotVisit';
+    const marksRevisit = data.isRevisiting === true;
+    const revisitWins = marksRevisit && (!marksDoNotVisit || (wasMarked && old.isRevisiting !== true));
+
+    if (revisitWins) return withoutDoNotVisit({ ...data, ...leaveStudent });
+    if (marksDoNotVisit && (marksRevisit || !wasMarked)) {
+        return {
+            ...data,
+            ...leaveStudent,
+            ...(marksRevisit || old.isRevisiting === true ? { isRevisiting: false, revisitingBy: null } : {}),
+        };
+    }
+    // Reativar o endereço de um estudante é tirar a marcação
+    if (old.isStudent === true && data.isActive === true) return { ...data, ...studentOff() };
+    return data;
+}
+
+/** Links já ativos refletem as marcações feitas no cadastro */
+async function syncSnapshotMarks(id: string, congregationId: string, data: any, old: any) {
+    const payload: Record<string, any> = {};
+    MARK_SNAPSHOT_FIELDS.forEach((field) => {
+        if (data[field] !== undefined) payload[`data.${field}`] = data[field];
+    });
+    if (data.visitStatus === 'doNotVisit' || (old.visitStatus === 'doNotVisit' && data.visitStatus === 'none')) {
+        payload['data.visitStatus'] = data.visitStatus;
+    }
+    if (Object.keys(payload).length === 0) return;
+    try {
+        const snaps = await getDocs(query(
+            collection(db, 'shared_list_snapshots'),
+            where('congregationId', '==', congregationId),
+            where('itemId', '==', id)
+        ));
+        if (snaps.empty) return;
+        const batch = writeBatch(db);
+        snaps.docs.forEach((s) => batch.update(s.ref, payload));
+        await batch.commit();
+    } catch (err) {
+        console.warn('[saveAddress] Falha ao sincronizar marcações no snapshot:', err);
+    }
+}
 
 export async function getAddresses(congregationId: string, cityId?: string | null, territoryId?: string | null) {
     try {
@@ -76,8 +142,12 @@ export async function saveAddress(id: string | null, data: any) {
                 throw new Error('Endereço não encontrado');
             }
             const oldData = oldSnap.data();
-            const wasActive = oldData.isActive !== false;
-            const isActive = data.isActive !== false;
+            data = exclusiveMarks(data, oldData);
+            // O contador do bairro inclui estudantes: a marcação também é feita por quem não pode
+            // escrever no bairro, e assim nenhum caminho o desalinha
+            const after = { ...oldData, ...data };
+            const wasCounted = oldData.isActive !== false || oldData.isStudent === true;
+            const isCounted = after.isActive !== false || after.isStudent === true;
 
             const batch = writeBatch(db);
             const addressRef = doc(db, TABLE, id);
@@ -89,11 +159,11 @@ export async function saveAddress(id: string | null, data: any) {
 
             // Se o status de atividade mudou, ajusta a contagem de endereços ativos no bairro
             const effectiveCityId = data.cityId || oldData.cityId;
-            if (wasActive !== isActive && effectiveCityId) {
+            if (wasCounted !== isCounted && effectiveCityId) {
                 const cityRef = doc(db, 'cities', effectiveCityId);
                 batch.set(cityRef, {
                     stats: {
-                        totalAddresses: increment(isActive ? 1 : -1)
+                        totalAddresses: increment(isCounted ? 1 : -1)
                     }
                 }, { merge: true });
             }
@@ -133,11 +203,12 @@ export async function saveAddress(id: string | null, data: any) {
             });
 
             await batch.commit();
+            await syncSnapshotMarks(id, data.congregationId || oldData.congregationId, data, oldData);
 
             // Propaga alterações públicas para snapshots de links compartilhados ativos
             try {
                 const snapSyncPayload: Record<string, any> = {};
-                const syncFields = ['street', 'lat', 'lng', 'googleMapsLink', 'wazeLink', 'gender', 'observations', 'isActive'] as const;
+                const syncFields = ['street', 'lat', 'lng', 'googleMapsLink', 'wazeLink', 'gender', 'observations'] as const;
                 syncFields.forEach((field) => {
                     if (data[field] !== undefined) {
                         snapSyncPayload[`data.${field}`] = data[field];
@@ -176,10 +247,12 @@ export async function saveAddress(id: string | null, data: any) {
             const batch = writeBatch(db);
             const newAddressRef = doc(collection(db, TABLE));
 
-            // Endereço novo é criado ativo por padrão
+            data = exclusiveMarks(data, {});
+
+            // Endereço novo é criado ativo por padrão; o de estudante já nasce desativado
             batch.set(newAddressRef, {
                 ...data,
-                isActive: true,
+                isActive: data.isStudent !== true,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
@@ -271,7 +344,7 @@ export async function deleteAddress(id: string) {
         }
         const addrData = addrSnap.data();
         const cityId = addrData.cityId;
-        const isActive = addrData.isActive !== false;
+        const isCounted = addrData.isActive !== false || addrData.isStudent === true;
 
         await keepAddressOnVisits(id, addrData);
         await deleteAddressHistory(id);
@@ -281,8 +354,8 @@ export async function deleteAddress(id: string) {
         // Deleta o documento do endereço
         batch.delete(doc(db, TABLE, id));
 
-        // Se o endereço estava ativo, decrementa o stats.totalAddresses no bairro correspondente
-        if (isActive && cityId) {
+        // Se o endereço entrava na conta, decrementa o stats.totalAddresses no bairro correspondente
+        if (isCounted && cityId) {
             const cityRef = doc(db, 'cities', cityId);
             batch.set(cityRef, {
                 stats: {

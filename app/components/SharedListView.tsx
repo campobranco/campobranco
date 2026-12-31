@@ -5,8 +5,9 @@ import { useEffect, useState, useRef, Suspense } from 'react';
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/contracts/queries/sharedListQueries';
 import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/sharedListMutations';
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
-import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation, setAddressRevisitingMutation } from '@/lib/contracts/mutations/visitMutations';
+import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation, saveVisitMarksMutation, removeStudentMutation } from '@/lib/contracts/mutations/visitMutations';
 import { cardVisitStatus } from '@/lib/utils/doNotVisit';
+import { marksFeedback, studentSafeStatus } from '@/lib/domain/addressMarks';
 import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
 import { SharePageSkeleton } from '@/app/components/Skeleton';
@@ -24,7 +25,8 @@ import {
     History as HistoryIcon,
     Calendar,
     User,
-    Hand
+    Hand,
+    GraduationCap
 } from 'lucide-react';
 import VisitReportModal from '@/app/components/VisitReportModal';
 import VisitHistoryModal from '@/app/components/VisitHistoryModal';
@@ -93,6 +95,9 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
     const [listCongregationType, setListCongregationType] = useState<'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null>(null);
     const congregationType = listCongregationType || userCongregationType || null;
 
+    // Recarrega o link quando uma marcação muda as contagens
+    const [reloadKey, setReloadKey] = useState(0);
+
     // Stats
     const [addressCounts, setAddressCounts] = useState<Record<string, number>>({});
     const [processedCounts, setProcessedCounts] = useState<Record<string, number>>({});
@@ -139,7 +144,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
 
                 // Show responsibility modal if no one is assigned, list is active, and user IS logged in
                 const hasResponsible = list.assignedTo || list.assignedName;
-                if (!hasResponsible && list.status !== 'completed' && user) {
+                if (!hasResponsible && list.status !== 'completed' && user && reloadKey === 0) {
                     setIsResponsibilityModalOpen(true);
                 }
 
@@ -154,7 +159,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                         const sourceData = item.data || item;
                         const actualId = item.itemId || item.id;
                         const result = latestVisitsByAddress.get(actualId);
-                        const resolvedStatus = cardVisitStatus(sourceData.visitStatus || item.visitStatus, result?.status);
+                        const resolvedStatus = studentSafeStatus(sourceData, cardVisitStatus(sourceData.visitStatus || item.visitStatus, result?.status));
                         return {
                             ...item,
                             ...sourceData,
@@ -268,7 +273,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
         };
 
         if (id) fetchList();
-    }, [id, user, shareToken]);
+    }, [id, user, shareToken, reloadKey]);
 
     const performReturnMapExecution = async () => {
         if (!id || !user) return;
@@ -479,55 +484,63 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
         // Visita já registrada não recebe o nome de quem edita
         const userName = data.publisherName ||
             (visitingItem.publisherName !== undefined ? '' : profileName || t('sharedList.visitorFallback'));
-        setItems(prev => prev.map(item =>
-            item.id === visitingItem.id
-                ? { ...item, completed: data.status === 'contacted', visitStatus: data.status, visitNotes: data.observations || '', publisherName: userName || item.publisherName }
-                : item
-        ));
         const savedItem = visitingItem;
+        // Sem resultado: só a transição de revisita para estudante, sem visita no histórico
+        if (data.status) {
+            setItems(prev => prev.map(item =>
+                item.id === savedItem.id
+                    ? { ...item, completed: data.status === 'contacted', visitStatus: studentSafeStatus(item, data.status), visitNotes: data.observations || '', publisherName: userName || item.publisherName }
+                    : item
+            ));
+        }
         setVisitingItem(null);
         try {
-            const visitDate = new Date().toISOString();
-            const visitData = {
-                addressId: savedItem.id,
-                territoryId: savedItem.territoryId || listData?.territoryId,
-                userId: user?.uid || 'anonymous',
-                userName,
-                status: data.status,
-                notes: data.observations || '',
-                visitDate: visitDate
-            };
-            const resData = await reportVisitMutation({
-                sharedListId: id as string,
-                congregationId: listData?.congregationId || '',
-                territoryId: visitData.territoryId,
-                addressId: visitData.addressId,
-                status: visitData.status,
-                notes: visitData.notes,
-                visitDate: visitData.visitDate,
-                userName: visitData.userName
-            });
-            if (!resData.success) throw new Error(resData.error || t('sharedList.saveVisitError'));
-            if (resData.data?.markHeld) {
-                setItems(prev => prev.map(item =>
-                    item.id === savedItem.id ? { ...item, visitStatus: 'doNotVisit' } : item
-                ));
+            if (data.status) {
+                const resData = await reportVisitMutation({
+                    sharedListId: id as string,
+                    congregationId: listData?.congregationId || '',
+                    territoryId: savedItem.territoryId || listData?.territoryId || '',
+                    addressId: savedItem.id,
+                    status: data.status,
+                    notes: data.observations || '',
+                    visitDate: new Date().toISOString(),
+                    userName
+                });
+                if (!resData.success) throw new Error(resData.error || t('sharedList.saveVisitError'));
+                if (resData.data?.markHeld) {
+                    setItems(prev => prev.map(item =>
+                        item.id === savedItem.id ? { ...item, visitStatus: 'doNotVisit' } : item
+                    ));
+                }
+                if (resData.data?.studentHeld) toast.info(t('student.doNotVisitHeld'));
             }
 
-            if (data.isRevisiting !== undefined) {
-                const revisitResult = await setAddressRevisitingMutation({
+            if (data.isRevisiting !== undefined || data.markStudent) {
+                const marksResult = await saveVisitMarksMutation({
                     addressId: savedItem.id,
                     sharedListId: id as string,
+                    congregationId: listData?.congregationId || '',
                     isRevisiting: data.isRevisiting,
-                    publisherName: data.revisitingName
+                    publisherName: data.revisitingName,
+                    markStudent: data.markStudent
                 });
-                if (revisitResult.success) {
-                    setItems(prev => prev.map(item =>
-                        item.id === savedItem.id ? { ...item, isRevisiting: data.isRevisiting } : item
-                    ));
+                const feedback = marksFeedback({
+                    visitSaved: !!data.status,
+                    markStudent: !!data.markStudent,
+                    failure: marksResult.success ? null : marksResult.message || ''
+                });
+                if (marksResult.success) {
+                    if (feedback.success === 'student') {
+                        toast.success(t('student.marked'));
+                        setReloadKey(key => key + 1);
+                    } else {
+                        setItems(prev => prev.map(item =>
+                            item.id === savedItem.id ? { ...item, isRevisiting: data.isRevisiting } : item
+                        ));
+                    }
                 } else {
-                    console.error("Error saving revisit mark:", revisitResult.message);
-                    toast.error(t('visitReport.revisitingSaveError'));
+                    console.error("Error saving address mark:", marksResult.message);
+                    if (feedback.error) toast.error(t(feedback.error));
                 }
             }
         } catch (e: any) {
@@ -539,6 +552,18 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     : item
             ));
         }
+    };
+
+    const handleRemoveStudent = async () => {
+        if (!visitingItem) return;
+        const result = await removeStudentMutation({ addressId: visitingItem.id });
+        if (!result.success) {
+            toast.error(result.error || t('student.removeError'));
+            return;
+        }
+        toast.success(t('student.removed'));
+        setVisitingItem(null);
+        setReloadKey(key => key + 1);
     };
 
     const handleDeleteVisit = async () => {
@@ -730,7 +755,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                         }
                         return (
                             <div key={item.id} className="block group">
-                                <div className={`bg-surface p-4 rounded-lg border border-surface-border flex items-center gap-4 shadow-sm group-hover:border-primary-light dark:group-hover:border-primary-dark group-hover:shadow-md transition-all relative overflow-hidden ${item.isActive === false ? (item.visitStatus === 'doNotVisit' ? 'opacity-60' : 'opacity-60 grayscale') : ''}`}>
+                                <div className={`bg-surface p-4 rounded-lg border border-surface-border flex items-center gap-4 shadow-sm group-hover:border-primary-light dark:group-hover:border-primary-dark group-hover:shadow-md transition-all relative overflow-hidden ${item.isActive === false && !item.isStudent ? (item.visitStatus === 'doNotVisit' ? 'opacity-60' : 'opacity-60 grayscale') : ''}`}>
                                     <div
                                         onClick={() => {
                                             if (listData?.type === 'address') {
@@ -740,7 +765,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                         className={`absolute inset-0 z-0 ${listData?.type === 'address' ? 'cursor-pointer' : ''}`}
                                     />
                                     <div className={`w-12 h-12 rounded-lg flex items-center justify-center shrink-0 transition-colors shadow-sm ${listData?.type === 'address' ? (
-                                        item.visitStatus && item.visitStatus !== 'none' 
+                                        item.isStudent ? 'bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800' : item.visitStatus && item.visitStatus !== 'none'
                                             ? (item.visitStatus === 'doNotVisit' ? 'bg-red-500 text-white shadow-red-500/30' : congregationType === 'TRADITIONAL' ? (item.visitStatus === 'partial' ? 'bg-yellow-500 text-white shadow-yellow-500/30' : 'bg-[#21832B] text-white') : (item.visitStatus === 'contacted' ? 'bg-[#21832B] text-white' : item.visitStatus === 'notContacted' ? 'bg-orange-500 text-white' : item.visitStatus === 'moved' ? 'bg-blue-500 text-white' : 'bg-primary-light/50 dark:bg-primary-dark/30 text-primary-dark dark:text-primary-light'))
                                             : congregationType !== 'TRADITIONAL' && item.gender
                                                 ? (item.gender === 'HOMEM'
@@ -752,7 +777,8 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                     ) : listData?.type === 'territory' && (addressCounts[item.id] > 0 && addressCounts[item.id] === processedCounts[item.id]) ? 'bg-green-600 text-white shadow-lg shadow-green-500/20' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-100 dark:border-gray-700 group-hover:bg-primary-light/50 dark:group-hover:bg-primary-dark/30 group-hover:text-primary dark:group-hover:text-primary-light'}`}>
                                         {listData?.type === 'city' && <Building2 className="w-6 h-6" />}
                                         {listData?.type === 'territory' && <MapIcon className="w-6 h-6" />}
-                                        {listData?.type === 'address' && (
+                                        {listData?.type === 'address' && item.isStudent && <GraduationCap className="w-6 h-6" />}
+                                        {listData?.type === 'address' && !item.isStudent && (
                                             (!item.visitStatus || item.visitStatus === 'none') && congregationType !== 'TRADITIONAL' && item.gender ? (
                                                 item.gender === 'CASAL' ? (
                                                     <div className="flex -space-x-1.5">
@@ -775,8 +801,9 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                                 </h3>
                                                 <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted">
                                                     {item.visitStatus === 'doNotVisit' && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Hand className="w-3 h-3" />{t('visitReport.doNotVisit')}</span>}
-                                                    {item.isRevisiting && <span className="flex items-center gap-1 text-[10px]"><Repeat className="w-3 h-3" />{t('visitReport.revisiting')}</span>}
-                                                    {item.isActive === false && (item.inactivatedAt) && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Calendar className="w-3 h-3" /> Desativado em: {new Date(item.inactivatedAt).toLocaleDateString('pt-BR')}</span>}
+                                                    {item.isStudent && <span className="flex items-center gap-1 bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-teal-200 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800"><GraduationCap className="w-3 h-3" />{t('student.badge')}</span>}
+                                                    {item.isRevisiting && <span className="flex items-center gap-1 text-[10px] text-sky-700 dark:text-sky-300"><Repeat className="w-3 h-3" />{t('visitReport.revisiting')}</span>}
+                                                    {item.isActive === false && !item.isStudent && (item.inactivatedAt) && <span className="flex items-center gap-1 bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md font-bold text-[10px] uppercase border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"><Calendar className="w-3 h-3" /> Desativado em: {new Date(item.inactivatedAt).toLocaleDateString('pt-BR')}</span>}
                                                 </div>
                                             </>
                                         )}
@@ -879,6 +906,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     onClose={() => setVisitingItem(null)}
                     onSave={handleSaveVisit}
                     onDelete={handleDeleteVisit}
+                    onRemoveStudent={handleRemoveStudent}
                     forcedCongregationType={congregationType || undefined}
                     onViewHistory={() => { setViewingHistoryItem(visitingItem); setVisitingItem(null); }}
                 />

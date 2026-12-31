@@ -23,6 +23,7 @@ import { canAssignTerritory, canReturnTerritory } from '../domain/territoryRules
 import { isClosedCard } from '../rbac';
 import { logActivity } from './audit_logs';
 import { linkToCardCongregation } from './membership';
+import { studentSafeStatus } from '../domain/addressMarks';
 
 const LISTS_TABLE = 'shared_lists';
 const SNAPSHOTS_TABLE = 'shared_list_snapshots';
@@ -116,7 +117,7 @@ function outdatedAddressStatuses<T extends { data: () => any; id: string }>(
 
         const itemId = snapData.itemId || snapDoc.id;
         const current = snapData.data?.visitStatus || 'none';
-        const status = latestByAddress.get(itemId)?.status || (complete ? 'none' : current);
+        const status = studentSafeStatus(snapData.data, latestByAddress.get(itemId)?.status || (complete ? 'none' : current));
         return current === 'doNotVisit' || current === status ? [] : [{ snapDoc, itemId, status }];
     });
 }
@@ -1291,7 +1292,7 @@ export function pickLatestVisitByAddress(visits: any[]): Map<string, any> {
 }
 
 export function resolveAddressStatusForLatestCycle(
-    address: { id: string; visitStatus?: string | null; lastVisitedAt?: any },
+    address: { id: string; visitStatus?: string | null; lastVisitedAt?: any; isStudent?: boolean },
     latestVisitsByAddress: Map<string, any>
 ): { visitStatus: string; lastVisitedAt: any } {
     if (address.visitStatus === 'doNotVisit') {
@@ -1304,7 +1305,7 @@ export function resolveAddressStatusForLatestCycle(
     const latestVisit = latestVisitsByAddress.get(address.id);
     if (latestVisit && latestVisit.status) {
         return {
-            visitStatus: latestVisit.status,
+            visitStatus: studentSafeStatus(address, latestVisit.status),
             lastVisitedAt: latestVisit.visitDate || latestVisit.createdAt || address.lastVisitedAt || null,
         };
     }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar } from 'lucide-react';
+import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar, GraduationCap } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sanitizeUrl } from '@/lib/validation';
 import { attachBaseTileLayer } from '@/lib/map-tiles';
@@ -20,7 +20,7 @@ export interface MapItem {
     lng?: number;
     title: string;          // Nome principal do marcador (normalmente o endereço)
     subtitle?: string;      // Informação complementar exibida no marcador
-    status?: 'LIVRE' | 'OCUPADO' | 'PENDENTE' | 'NAO_VISITAR' | 'MUDOU' | 'NAO_CONTATADO' | 'AGUARDANDO' | 'PARCIAL' | 'partial';
+    status?: 'LIVRE' | 'OCUPADO' | 'PENDENTE' | 'NAO_VISITAR' | 'MUDOU' | 'NAO_CONTATADO' | 'AGUARDANDO' | 'PARCIAL' | 'partial' | 'ESTUDANTE';
     number?: string;        // Número exibido no marcador (quando aplicável)
     residentName?: string;  // Nome do morador para exibição
     fullAddress?: string;   // Endereço completo para geocodificação
@@ -45,7 +45,8 @@ const STATUS_CONFIG = {
     'MUDOU': { color: '#3b82f6', icon: Truck, label: 'Mudou-se' },             // Blue-500
     'PENDENTE': { color: '#eab308', icon: MapPin, label: 'Pendente' },         // Yellow-500
     'partial': { color: '#eab308', icon: MapPin, label: 'Parcial' },           // Yellow-500
-    'PARCIAL': { color: '#eab308', icon: MapPin, label: 'Parcial' }            // Yellow-500
+    'PARCIAL': { color: '#eab308', icon: MapPin, label: 'Parcial' },           // Yellow-500
+    'ESTUDANTE': { color: '#0d9488', icon: GraduationCap, label: 'Estudante' } // Teal-600: calmo, sem alerta
 };
 
 export interface ReferencePointItem {
@@ -428,6 +429,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                 </span>
             ) : isDoNotVisit ? (
                 <Hand size={18} strokeWidth={2.5} />
+            ) : statusKey === 'ESTUDANTE' ? (
+                <GraduationCap size={18} strokeWidth={2.5} />
             ) : isCity ? (
                 <MapIcon size={18} strokeWidth={2.5} />
             ) : isStore ? (
@@ -767,6 +770,10 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                                 <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['NAO_VISITAR'].color }} />
                                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.doNotVisit')}</span>
                             </div>
+                            <div className="flex flex-col items-center gap-1">
+                                <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['ESTUDANTE'].color }} />
+                                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.student')}</span>
+                            </div>
                         </>
                     ) : (
                         Object.entries(STATUS_CONFIG)
@@ -777,7 +784,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                                     AGUARDANDO: 'mapLegend.waiting',
                                     NAO_CONTATADO: 'mapLegend.notFound',
                                     NAO_VISITAR: 'mapLegend.doNotVisit',
-                                    MUDOU: 'mapLegend.moved'
+                                    MUDOU: 'mapLegend.moved',
+                                    ESTUDANTE: 'mapLegend.student'
                                 };
                                 return (
                                     <div key={key} className="flex flex-col items-center gap-1">
@@ -1017,17 +1025,22 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                             <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['NAO_VISITAR'].color }} />
                             <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.doNotVisit')}</span>
                         </div>
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: STATUS_CONFIG['ESTUDANTE'].color }} />
+                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap">{t('mapLegend.student')}</span>
+                        </div>
                     </>
                 ) : (
                     Object.entries(STATUS_CONFIG)
-                        .filter(([key]) => ['OCUPADO', 'AGUARDANDO', 'NAO_CONTATADO', 'NAO_VISITAR', 'MUDOU'].includes(key))
+                        .filter(([key]) => ['OCUPADO', 'AGUARDANDO', 'NAO_CONTATADO', 'NAO_VISITAR', 'MUDOU', 'ESTUDANTE'].includes(key))
                         .map(([key, config]) => {
                             const legendKeyMap: Record<string, string> = {
                                 OCUPADO: 'mapLegend.contacted',
                                 AGUARDANDO: 'mapLegend.waiting',
                                 NAO_CONTATADO: 'mapLegend.notFound',
                                 NAO_VISITAR: 'mapLegend.doNotVisit',
-                                MUDOU: 'mapLegend.moved'
+                                MUDOU: 'mapLegend.moved',
+                                ESTUDANTE: 'mapLegend.student'
                             };
                             return (
                                 <div key={key} className="flex items-center gap-1.5">

@@ -1564,7 +1564,8 @@
     "contacted": "Contacted",
     "waiting": "Waiting",
     "notFound": "Not Found",
-    "moved": "Moved"
+    "moved": "Moved",
+    "student": "Bible student"
   },
   "referencePoints": {
     "searchAddressRequired": "Enter an address to search.",
@@ -1713,5 +1714,24 @@
     "acceptingBtn": "Saving...",
     "logoutBtn": "Sign out",
     "saveError": "Could not save your acceptance. Please try again."
+  },
+  "student": {
+    "badge": "Bible student",
+    "mark": "Mark as Bible student",
+    "remove": "No longer a student",
+    "formHelp": "Already studying: no need to call. Left out of totals.",
+    "revisitingHelp": "Someone keeps calling here. Stays active and can be visited.",
+    "revisitingNameLabel": "Name of who is returning",
+    "onlyCaregivers": "Only those who look after the territories can change this mark.",
+    "visitHelp": "No need to visit. If you do, it is kept in the history and the mark stays.",
+    "markHelp": "Left out of totals. Only those who look after the territories can undo it.",
+    "marked": "Address marked as Bible student.",
+    "markError": "Could not mark as Bible student.",
+    "removed": "Mark removed. The address can be visited normally again.",
+    "removeError": "Could not remove the mark.",
+    "removeConfirm": "The address goes back to normal visits and counts in the totals. History is kept.",
+    "doNotVisitHeld": "Visit recorded. The address is still a Bible student; those who look after the territories must remove that mark before setting Do Not Call.",
+    "conflictsDoNotVisit": "Bible student and Do Not Call cannot be set together.",
+    "blockedByDoNotVisit": "This address is set to Do Not Call. Only those who look after the territories can change that, in the address record."
   }
 }
