@@ -15,6 +15,7 @@ import {
     ArrowLeft,
     Pencil,
     Trash2,
+    Building2,
     X,
     UserCheck,
     User
@@ -315,6 +316,17 @@ export default function AdminCircuitsPage() {
                                         onClose={() => setOpenMenuId(null)}
                                         title={circuit.code}
                                     >
+                                        <DropDownItem
+                                            size="lg"
+                                            icon={Building2}
+                                            label={t('admin.circuits.viewCongregations')}
+                                            variant="primary"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenMenuId(null);
+                                                router.push(`/admin/congregations?circuit=${encodeURIComponent(circuit.code)}`);
+                                            }}
+                                        />
                                         <DropDownItem
                                             size="lg"
                                             icon={Pencil}

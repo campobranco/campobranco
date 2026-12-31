@@ -245,7 +245,8 @@
         "regionPlaceholder": "Ej.: Madrid Centro",
         "save": "Guardar",
         "cancel": "Cancelar"
-      }
+      },
+      "viewCongregations": "Ver congregaciones"
     },
     "congregations": {
       "title": "Administrar Congregaciones",
@@ -289,7 +290,9 @@
       },
       "noCircuitOption": "Sin circuito",
       "circuitFilterBadge": "Circuito {code}",
-      "noCircuitAssigned": "Tu cuenta de Superintendente aún no está vinculada a ningún circuito."
+      "noCircuitAssigned": "Tu cuenta de Superintendente aún no está vinculada a ningún circuito.",
+      "clearCircuitFilter": "Ver todas",
+      "emptyCircuit": "No hay congregaciones disponibles en el circuito {code}."
     },
     "users": {
       "title": "Miembros",

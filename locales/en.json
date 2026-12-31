@@ -245,7 +245,8 @@
         "regionPlaceholder": "e.g., New York Metro",
         "save": "Save",
         "cancel": "Cancel"
-      }
+      },
+      "viewCongregations": "View congregations"
     },
     "congregations": {
       "title": "Manage Congregations",
@@ -289,7 +290,9 @@
       },
       "noCircuitOption": "No circuit",
       "circuitFilterBadge": "Circuit {code}",
-      "noCircuitAssigned": "Your Circuit Overseer account is not linked to any circuit yet."
+      "noCircuitAssigned": "Your Circuit Overseer account is not linked to any circuit yet.",
+      "clearCircuitFilter": "Show all",
+      "emptyCircuit": "No congregations available in circuit {code}."
     },
     "users": {
       "title": "Members",

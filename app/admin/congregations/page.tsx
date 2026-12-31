@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import {
     Plus,
     Search,
@@ -29,7 +29,8 @@ import {
 import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { parseCircuitParam, visibleCongregations } from '@/lib/utils/circuitFilter';
 import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
@@ -65,7 +66,7 @@ const CATEGORY_LABELS: Record<string, string> = {
     'FOREIGN_LANGUAGE': 'Língua estrangeira'
 };
 
-export default function CongregationsPage() {
+function CongregationsContent() {
     const { t } = useTranslation();
     const { user, isAdminRoleGlobal, isCircuitOverseer, circuitId: userCircuitId, loading: authLoading, congregationId: userCongId } = useAuth();
     const [confirmModal, setConfirmModal] = useState<{
@@ -75,6 +76,7 @@ export default function CongregationsPage() {
         variant: 'danger' | 'info';
     } | null>(null);
     const router = useRouter();
+    const circuitFilter = parseCircuitParam(useSearchParams().get('circuit'));
     const [congregations, setCongregations] = useState<Congregation[]>([]);
     const [circuits, setCircuits] = useState<CircuitOption[]>([]);
     const [loading, setLoading] = useState(true);
@@ -315,8 +317,10 @@ export default function CongregationsPage() {
         setShowCircuitDropdown(false);
     };
 
-    const scopedCongregations = congregations.filter(c =>
-        isAdminRoleGlobal || (isCircuitOverseer && !!userCircuitId && c.circuitCode === userCircuitId)
+    const scopedCongregations = visibleCongregations(
+        congregations,
+        { isAdmin: isAdminRoleGlobal, isCircuitOverseer, userCircuitId },
+        circuitFilter
     );
 
     const categories = Array.from(new Set(scopedCongregations.map(c => c.category).filter(Boolean))) as string[];
@@ -342,8 +346,8 @@ export default function CongregationsPage() {
                         <div>
                             <h1 className="text-lg sm:text-xl font-bold text-main tracking-tight">{t('admin.congregations.title')}</h1>
                             <p className="text-xs text-muted font-medium">
-                                {isCircuitOverseer && !isAdminRoleGlobal && userCircuitId
-                                    ? t('admin.congregations.circuitFilterBadge', { code: userCircuitId })
+                                {circuitFilter || (isCircuitOverseer && !isAdminRoleGlobal && userCircuitId)
+                                    ? t('admin.congregations.circuitFilterBadge', { code: (circuitFilter || userCircuitId)! })
                                     : t('admin.congregations.subtitle')}
                             </p>
                         </div>
@@ -406,6 +410,19 @@ export default function CongregationsPage() {
                     />
                 </div>
 
+                {circuitFilter && (
+                    <button
+                        type="button"
+                        onClick={() => router.replace('/admin/congregations')}
+                        className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-bold bg-surface text-main border border-primary-light/500 hover:bg-background transition-colors"
+                    >
+                        <span>{t('admin.congregations.circuitFilterBadge', { code: circuitFilter })}</span>
+                        <span className="flex items-center gap-1 text-muted">
+                            <X className="w-3.5 h-3.5" /> {t('admin.congregations.clearCircuitFilter')}
+                        </span>
+                    </button>
+                )}
+
                 {!loading && categories.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 sm:gap-2">
                         <button
@@ -451,7 +468,9 @@ export default function CongregationsPage() {
                         <p className="text-muted font-medium">
                             {isCircuitOverseer && !isAdminRoleGlobal && !userCircuitId
                                 ? t('admin.congregations.noCircuitAssigned')
-                                : t('admin.congregations.empty')}
+                                : circuitFilter && scopedCongregations.length === 0
+                                    ? t('admin.congregations.emptyCircuit', { code: circuitFilter })
+                                    : t('admin.congregations.empty')}
                         </p>
                     </div>
                 ) : (
@@ -824,5 +843,13 @@ export default function CongregationsPage() {
             />
             <BottomNav />
         </div>
+    );
+}
+
+export default function CongregationsPage() {
+    return (
+        <Suspense fallback={<ListPageSkeleton showBack={true} showBottomNav={true} rightActions={1} headerMaxWidthClass="max-w-5xl mx-auto" contentMaxWidthClass="max-w-5xl mx-auto" cards={6} />}>
+            <CongregationsContent />
+        </Suspense>
     );
 }

@@ -1,3 +1,7 @@
+## 1.1.55 - 2026-12-31
+
+- **Ver congregações do circuito**: o menu do circuito em Gerenciar Circuitos ganha "Ver congregações", que abre Gerenciar Congregações filtrado só pelas congregações daquele circuito (`?circuit=LS-04`), com selo do filtro ativo, botão para ver todas e estado vazio próprio. O filtro só restringe o que o privilégio já mostra: ADMIN vê o circuito pedido e superintendente de circuito continua vendo só o próprio circuito, mesmo com parâmetro de outro na URL. Código inválido na URL é ignorado. Pedido do Paulo.
+
 ## 1.1.54 - 2026-12-31
 
 - **Termo completo dos privilégios onde há espaço**: selos da gestão de membros, menu de designar/remover privilégio, admin global, convite e textos operacionais mostram "Servo de Territórios" e "Superintendente de Serviço" (e equivalentes em inglês/espanhol), sem abreviar para "Servo"/"Ancião". Os selos quebram linha em vez de truncar no celular. Código curto segue só em anotação apertada, como o selo de papel na tabela de logs. Pedido do Paulo.

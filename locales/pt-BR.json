@@ -245,7 +245,8 @@
         "regionPlaceholder": "Ex: Grande São Paulo",
         "save": "Salvar",
         "cancel": "Cancelar"
-      }
+      },
+      "viewCongregations": "Ver congregações"
     },
     "congregations": {
       "title": "Gerenciar Congregações",
@@ -289,7 +290,9 @@
       },
       "noCircuitOption": "Sem circuito",
       "circuitFilterBadge": "Circuito {code}",
-      "noCircuitAssigned": "Sua conta de Superintendente ainda não está vinculada a nenhum circuito."
+      "noCircuitAssigned": "Sua conta de Superintendente ainda não está vinculada a nenhum circuito.",
+      "clearCircuitFilter": "Ver todas",
+      "emptyCircuit": "Nenhuma congregação disponível no circuito {code}."
     },
     "users": {
       "title": "Membros",
