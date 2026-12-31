@@ -1,3 +1,7 @@
+## 1.1.44 - 2026-12-30
+
+- **Tiles do mapa e avatar**: CARTO com maxNativeZoom 18 (zoom 19 dava 403) e fallback automático para OpenStreetMap após erros seguidos de tile, nos três mapas, com invalidateSize/ResizeObserver para cobrir o contêiner; CSP libera tile.openstreetmap.org. Cache-buster de versão aguarda limpar caches e desregistrar service workers antes de recarregar, /sw.js e /sw-kill.js sem cache HTTP e sw-kill limpa os caches; build Android define CAPACITOR_BUILD=true para o service worker não ir embarcado no APK. Avatar: validação de imagem raster até 5 MB na tela (sem SVG) e storage.rules cobre avatars/{uid} só do dono — **as regras de Storage precisam de publicação à parte** (README), não entram no deploy comum.
+
 ## 1.1.43 - 2026-12-30
 
 - **Decisões do Paulo e território devolvido sozinho**: "revisitando" leva o nome do campo; nova passagem pelo mesmo link dias depois edita a visita anterior sem mudar a data; outra pessoa pelo mesmo link tira o "não visitar" editando a visita que marcou. Território devolvido sozinho pelo botão do cartão (cartão segue ativo) não recebe visita nem edição até ser retomado, pelo link, pelo histórico e no "todas trabalhadas" (que pula o território devolvido no mapa inteiro), com ou sem validade no link. Quem cuida dos territórios segue podendo trabalhar, como no lote 2.

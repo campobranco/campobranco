@@ -12,7 +12,7 @@ import {
     initializeTestEnvironment,
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { getBytes, ref, uploadString } from 'firebase/storage';
+import { getBytes, ref, uploadBytes, uploadString } from 'firebase/storage';
 import { buildRules, MASTER_EMAIL } from './helpers/rules';
 
 jest.setTimeout(30000);
@@ -71,8 +71,24 @@ withEmulator('storage.rules', () => {
         await assertFails(write(login('dono', MASTER_EMAIL), 'profiles/u1/a.png'));
     });
 
-    // Evidência do motivo de estas regras não entrarem no deploy comum (README)
-    it('avatars/, usado pela foto de perfil, é negado por este arquivo', async () => {
-        await assertFails(write(login('u1', 'u1@example.com'), 'avatars/u1'));
+    it('avatars/{uid} permite leitura e escrita de imagem válida apenas ao dono', async () => {
+        const owner = login('u1', 'u1@example.com');
+        const other = login('u2', 'u2@example.com');
+        const master = login('dono', MASTER_EMAIL);
+        const pngBytes = new Uint8Array([137, 80, 78, 71]);
+
+        await assertSucceeds(uploadBytes(ref(owner, 'avatars/u1'), pngBytes, { contentType: 'image/png' }));
+        await assertSucceeds(getBytes(ref(owner, 'avatars/u1')));
+
+        await assertFails(getBytes(ref(other, 'avatars/u1')));
+        await assertFails(uploadBytes(ref(other, 'avatars/u1'), pngBytes, { contentType: 'image/png' }));
+        await assertFails(getBytes(ref(master, 'avatars/u1')));
+        await assertFails(uploadBytes(ref(master, 'avatars/u1'), pngBytes, { contentType: 'image/png' }));
+        await assertFails(getBytes(ref(env.unauthenticatedContext().storage(), 'avatars/u1')));
+        await assertFails(uploadBytes(ref(env.unauthenticatedContext().storage(), 'avatars/u1'), pngBytes, { contentType: 'image/png' }));
+
+        await assertFails(uploadString(ref(owner, 'avatars/u1'), 'nao imagem', 'raw', { contentType: 'text/plain' }));
+        await assertFails(uploadString(ref(owner, 'avatars/u1'), '<svg></svg>', 'raw', { contentType: 'image/svg+xml' }));
+        await assertFails(uploadBytes(ref(owner, 'avatars/u1/extra.png'), pngBytes, { contentType: 'image/png' }));
     });
 });

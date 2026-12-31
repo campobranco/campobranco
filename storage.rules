@@ -16,6 +16,20 @@ service firebase.storage {
              request.auth.token.get('email', '').lower() == masterEmail();
     }
 
+    // Foto de perfil (avatar): caminho exato avatars/{userId} usado por app/settings/page.tsx.
+    // Apenas o próprio usuário pode ler via SDK (getDownloadURL), enviar imagem raster (até 5 MB) ou apagar.
+    // Outros usuários exibem a foto pela downloadURL com token salva em users/{uid}.photoURL.
+    match /avatars/{userId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && request.resource != null
+                            && request.resource.size > 0
+                            && request.resource.size <= 5 * 1024 * 1024
+                            && request.resource.contentType != null
+                            && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif|avif|heic|heif)');
+    }
+
     // Perfis de usuário: cada usuário pode ler e escrever apenas no seu próprio diretório
     match /profiles/{userId}/{allPaths=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;

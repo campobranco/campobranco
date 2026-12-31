@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sanitizeUrl } from '@/lib/validation';
-import { getMapTileConfig } from '@/lib/map-tiles';
+import { attachBaseTileLayer } from '@/lib/map-tiles';
 import { extractCoordsFromMapUrl } from '@/lib/map-links';
 import MapAppSelectModal from './MapAppSelectModal';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
@@ -104,6 +104,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     const { t } = useTranslation();
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<any>(null);
+    const leafletRef = useRef<any>(null);
     const markersRef = useRef<any[]>([]); // Keep track of Leaflet markers
     const geocodeCache = useRef<Map<string, { lat: number; lng: number; timestamp?: number }>>(new Map());
     const onMapClickRef = useRef(onMapClick);
@@ -195,12 +196,21 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
     // 2. MAP INITIALIZATION (Leaflet)
     useEffect(() => {
+        let cancelled = false;
+        let resizeObserver: ResizeObserver | null = null;
+        let rafId: number | null = null;
+        let initTimer1: ReturnType<typeof setTimeout> | null = null;
+        let initTimer2: ReturnType<typeof setTimeout> | null = null;
+
         // Wait for Leaflet to load (Next.js SSR handling)
         const init = async () => {
             if (typeof window === 'undefined') return;
 
             try {
                 const L = (await import('leaflet')).default;
+                if (cancelled || !mapContainerRef.current || mapInstanceRef.current) return;
+
+                leafletRef.current = L;
 
                 // Fix Leaflet's default icon paths if needed (though we use divIcons mainly)
                 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -212,8 +222,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
                 if (mapContainerRef.current && !mapInstanceRef.current) {
                     // Determine start center
-                    const startLat = center.lat;
-                    const startLng = center.lng;
+                    const startLat = Number.isFinite(center.lat) ? center.lat : defaultCenter.lat;
+                    const startLng = Number.isFinite(center.lng) ? center.lng : defaultCenter.lng;
 
                     const map = L.map(mapContainerRef.current, {
                         zoomControl: false,
@@ -223,11 +233,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                         touchZoom: false
                     }).setView([startLat, startLng], zoom);
 
-                    const tile = getMapTileConfig();
-                    L.tileLayer(tile.url, {
-                        attribution: tile.attribution,
-                        maxZoom: tile.maxZoom
-                    }).addTo(map);
+                    attachBaseTileLayer(L, map);
 
                     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -273,6 +279,26 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
                     mapInstanceRef.current = map;
                     setIsMapReady(true);
+
+                    // Guarantee tile coverage after async Leaflet import / flex layout stabilization
+                    const safeInvalidate = () => {
+                        if (!cancelled && mapInstanceRef.current === map) {
+                            map.invalidateSize({ animate: false });
+                        }
+                    };
+                    rafId = window.requestAnimationFrame(safeInvalidate);
+                    initTimer1 = setTimeout(safeInvalidate, 150);
+                    initTimer2 = setTimeout(safeInvalidate, 400);
+
+                    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+                        resizeObserver = new ResizeObserver((entries) => {
+                            const rect = entries[0]?.contentRect;
+                            if (rect && rect.width > 0 && rect.height > 0) {
+                                safeInvalidate();
+                            }
+                        });
+                        resizeObserver.observe(mapContainerRef.current);
+                    }
                 }
             } catch (error) {
                 console.error("Failed to load Leaflet:", error);
@@ -282,6 +308,20 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         init();
 
         return () => {
+            cancelled = true;
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver = null;
+            }
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+            if (initTimer1) {
+                clearTimeout(initTimer1);
+            }
+            if (initTimer2) {
+                clearTimeout(initTimer2);
+            }
             if (lockHintTimeoutRef.current) {
                 clearTimeout(lockHintTimeoutRef.current);
             }
@@ -296,6 +336,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     // 2.2. DYNAMIC CENTER & ZOOM SYNC
     useEffect(() => {
         if (!isMapReady || !mapInstanceRef.current || !center) return;
+        if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return;
 
         const map = mapInstanceRef.current;
         
@@ -320,7 +361,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     useEffect(() => {
         if (!isMapReady || !mapInstanceRef.current) return;
 
-        const L = (window as any).L;
+        const L = leafletRef.current || (window as any).L;
+        if (!L) return;
         const map = mapInstanceRef.current;
 
         // Clear existing markers to prevent duplicates during incremental updates
@@ -331,11 +373,14 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         let hasValidMarkers = false;
 
         displayItems.forEach(item => {
-            if (!item.lat || !item.lng) return; // Skip if still waiting for geocode
+            // Sem Number(): lat/lng nulos virariam 0 e o marcador iria para 0,0
+            const itemLat = item.lat;
+            const itemLng = item.lng;
+            if (!itemLat || !itemLng || !Number.isFinite(itemLat) || !Number.isFinite(itemLng)) return; // Skip if still waiting for geocode
 
             if (item.variant !== 'existing') {
                 hasValidMarkers = true;
-                bounds.extend([item.lat, item.lng]);
+                bounds.extend([itemLat, itemLng]);
             }
 
             // Determine Style based on Status
@@ -473,7 +518,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
             });
 
             // Create Marker
-            const marker = L.marker([item.lat, item.lng], {
+            const marker = L.marker([itemLat, itemLng], {
                 icon: displayIcon,
                 draggable: !!onMarkerDragEnd,
                 zIndexOffset: isSelected ? 1000 : isExisting ? -500 : isDoNotVisit ? -1000 : 0
@@ -506,8 +551,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                     setActivePopup({
                         kind: 'item',
                         item,
-                        lat: item.lat!,
-                        lng: item.lng!,
+                        lat: itemLat,
+                        lng: itemLng,
                         displayColor,
                         statusLabel,
                         hasNav
@@ -647,14 +692,14 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         if (mapInstanceRef.current) {
             const map = mapInstanceRef.current;
             // Chamadas múltiplas para garantir que o mapa se ajuste após qualquer mudança de estado
-            const timer1 = setTimeout(() => map.invalidateSize(), 100);
-            const timer2 = setTimeout(() => map.invalidateSize(), 400);
+            const timer1 = setTimeout(() => map.invalidateSize({ animate: false }), 100);
+            const timer2 = setTimeout(() => map.invalidateSize({ animate: false }), 400);
             return () => {
                 clearTimeout(timer1);
                 clearTimeout(timer2);
             };
         }
-    }, [isFullscreen, isInteractionEnabled]);
+    }, [isFullscreen, isInteractionEnabled, isMapReady]);
 
 
 
@@ -677,7 +722,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
             }}
         >
             {/* Map Container - Removed transitions and filters that break Leaflet */}
-            <div ref={mapContainerRef} className="w-full h-full z-0" />
+            <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0" />
 
             {/* Interaction Lock Overlay Hint */}
             {showLockHint && !isInteractionEnabled && (

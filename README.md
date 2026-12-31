@@ -148,10 +148,10 @@ O `storage.rules` segue o mesmo desenho: escrita em `/public/**` só para o e-ma
 
 **Elas não entram no `firebase deploy`.** A publicação é um passo à parte, porque pode mudar o comportamento do app:
 
-- a foto de perfil é gravada em `avatars/{uid}` (`app/settings/page.tsx`), e o `storage.rules` não tem regra para esse caminho: publicado como está, o envio da foto passa a ser negado;
+- o `storage.rules` cobre `avatars/{userId}` (foto de perfil gravada por `app/settings/page.tsx`: imagens raster até 5 MB, acesso somente do dono), `profiles/{userId}/**` (acesso somente do dono) e `public/**` (leitura aberta, escrita só do e-mail master verificado);
 - o `firebase.json` não publica regras de Storage desde março de 2026, então o que está valendo no seu projeto pode ter sido escrito no Console.
 
-Antes de publicar, compare o arquivo gerado com as regras atuais (Console → Storage → Rules) e inclua o que faltar, a começar por `avatars/`. Depois:
+Antes de publicar, compare o arquivo gerado com as regras atuais (Console → Storage → Rules) para não remover nenhuma exceção existente. Depois:
 
 ```bash
 npx firebase-tools deploy --only storage --config firebase.storage.json --project <seu-projeto>

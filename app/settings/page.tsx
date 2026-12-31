@@ -31,6 +31,7 @@ import { isMasterEmail, resolveRole } from '@/lib/rbac';
 import { ensureCongregationInviteToken } from '@/lib/utils/inviteToken';
 import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { AVATAR_INPUT_ACCEPT, getAvatarStoragePath, validateAvatarFile } from '@/lib/avatar-validation';
 import {
     LogOut,
     User,
@@ -781,9 +782,20 @@ const [uploading, setUploading] = useState(false);
 
             // If new avatar selected, upload to Firebase Storage
             if (selectedFile) {
+                const avatarCheck = validateAvatarFile(selectedFile);
+                if (!avatarCheck.valid) {
+                    toast.error(
+                        avatarCheck.reason === 'too-large'
+                            ? 'A foto deve ter no máximo 5 MB.'
+                            : 'Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.'
+                    );
+                    setSaving(false);
+                    setUploading(false);
+                    return;
+                }
                 setUploading(true);
-                const avatarRef = ref(storage, `avatars/${user.uid}`);
-                await uploadBytes(avatarRef, selectedFile);
+                const avatarRef = ref(storage, getAvatarStoragePath(user.uid));
+                await uploadBytes(avatarRef, selectedFile, { contentType: avatarCheck.contentType });
                 const downloadURL = await getDownloadURL(avatarRef);
                 // Update photoURL in Auth and Firestore
                 await updateProfile(user, { photoURL: downloadURL });
@@ -860,9 +872,19 @@ const [uploading, setUploading] = useState(false);
                                     <User className="w-8 h-8" />
                                 )}
                             </div>
-                            <input type="file" accept="image/*" id="avatarInput" className="hidden" onChange={(e) => {
+                            <input type="file" accept={AVATAR_INPUT_ACCEPT} id="avatarInput" className="hidden" onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {
+                                    const avatarCheck = validateAvatarFile(file);
+                                    if (!avatarCheck.valid) {
+                                        toast.error(
+                                            avatarCheck.reason === 'too-large'
+                                                ? 'A foto deve ter no máximo 5 MB.'
+                                                : 'Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.'
+                                        );
+                                        e.target.value = '';
+                                        return;
+                                    }
                                     setSelectedFile(file);
                                     setPreviewUrl(URL.createObjectURL(file));
                                     setEditName(profileName || user.displayName || '');

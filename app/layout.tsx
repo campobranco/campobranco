@@ -98,46 +98,49 @@ export default function RootLayout({
           // Injetando versão do app para o script
           const CURRENT_VERSION = "${appVersion}";
           
-          // Cache Buster Agressivo (v2) - Força atualização se a versão mudar
+          // Cache Buster Agressivo (v4) - Aguarda limpeza de caches/SWs antes de recarregar
           try {
             const lastVersion = localStorage.getItem('appVersion');
             
             if (lastVersion !== CURRENT_VERSION) {
+              window.__CB_VERSION_UPDATING = true;
               console.log('Versão alterada detectada (' + lastVersion + ' -> ' + CURRENT_VERSION + '). Limpando caches...');
-              
+
+              const cleanupTasks = [];
+
               // 1. Limpa todos os caches nomeados
               if ('caches' in window) {
-                caches.keys().then(names => {
-                  Promise.all(names.map(name => caches.delete(name))).then(() => {
-                    console.log('Todos os caches de armazenamento foram removidos.');
-                  });
-                });
+                cleanupTasks.push(
+                  caches.keys().then(names => Promise.all(names.map(name => caches.delete(name))))
+                    .then(() => { console.log('Todos os caches de armazenamento foram removidos.'); })
+                    .catch(err => console.log('Erro ao limpar caches:', err))
+                );
               }
 
-              // 2. Desregistra todos os Service Workers e registra o Kill Switch
+              // 2. Desregistra todos os Service Workers
               if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistrations().then(registrations => {
-                  for (let registration of registrations) {
-                    registration.unregister();
-                  }
-                  console.log('Service Workers desregistrados.');
-                  const isNative = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-                  if (!isNative) {
-                    console.log('Registrando Kill Switch...');
-                    return navigator.serviceWorker.register('/sw-kill.js');
-                  }
-                }).catch(err => console.log('Erro ao limpar SWs:', err));
+                cleanupTasks.push(
+                  navigator.serviceWorker.getRegistrations()
+                    .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+                    .then(() => { console.log('Service Workers desregistrados.'); })
+                    .catch(err => console.log('Erro ao limpar SWs:', err))
+                );
               }
 
-              // 3. Salva a nova versão e força um reload total ignorando o cache (v3)
+              // 3. Salva a nova versão e força reload total após limpeza (com fallback de timeout)
               localStorage.setItem('appVersion', CURRENT_VERSION);
-              
-              // Pequeno delay para garantir que as limpezas acima comecem
-              setTimeout(() => {
+
+              let reloaded = false;
+              const reloadOnce = () => {
+                if (reloaded) return;
+                reloaded = true;
                 const url = new URL(window.location.href);
                 url.searchParams.set('cv', Date.now().toString());
-                window.location.href = url.toString();
-              }, 800);
+                window.location.replace(url.toString());
+              };
+
+              Promise.all(cleanupTasks).finally(reloadOnce);
+              setTimeout(reloadOnce, 1500);
             }
           } catch (e) {
             console.error('Erro no Cache Buster:', e);
@@ -146,11 +149,13 @@ export default function RootLayout({
           // PWA: Registra o Service Worker apenas se NÃO estiver rodando no Capacitor
           if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
+              if (window.__CB_VERSION_UPDATING) return;
               const isNative = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
               if (!isNative) {
-                navigator.serviceWorker.register('/sw.js').then(
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(
                   function (registration) {
                     console.log('ServiceWorker registrado via Web: ', registration.scope);
+                    registration.update().catch(function () {});
                   },
                   function (err) {
                     console.log('Falha ao registrar ServiceWorker: ', err);

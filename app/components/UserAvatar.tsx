@@ -12,6 +12,11 @@ interface UserAvatarProps {
 export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10px]" }: UserAvatarProps) {
     const [photoURL, setPhotoURL] = useState<string | null>(null);
     const [displayName, setDisplayName] = useState(name || '?');
+    const [hasError, setHasError] = useState(false);
+
+    useEffect(() => {
+        setHasError(false);
+    }, [photoURL]);
 
     useEffect(() => {
         if (!userId) return;
@@ -33,7 +38,7 @@ export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10
         return () => { isMounted = false; };
     }, [userId]);
 
-    if (photoURL) {
+    if (photoURL && !hasError) {
         return (
             <img
                 src={photoURL}
@@ -43,6 +48,7 @@ export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10
                 className={`${className} rounded-full object-cover ring-2 ring-white bg-gray-200`}
                 title={displayName}
                 referrerPolicy="no-referrer"
+                onError={() => setHasError(true)}
             />
         );
     }

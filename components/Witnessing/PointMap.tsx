@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { getMapTileConfig } from '@/lib/map-tiles';
+import { attachBaseTileLayer } from '@/lib/map-tiles';
 
 interface WitnessingPoint {
     id: string;
@@ -29,11 +29,18 @@ export default function PointMap({ points }: PointMapProps) {
     }, [points]);
 
     useEffect(() => {
+        let cancelled = false;
+        let resizeObserver: ResizeObserver | null = null;
+        let rafId: number | null = null;
+        let initTimer1: ReturnType<typeof setTimeout> | null = null;
+        let initTimer2: ReturnType<typeof setTimeout> | null = null;
+
         const initMap = async () => {
             if (typeof window === 'undefined' || !mapContainerRef.current) return;
 
             try {
                 const L = (await import('leaflet')).default;
+                if (cancelled || !mapContainerRef.current) return;
                 (window as any).L = L; // Keep it globally for the markers effect
 
                 if (mapContainerRef.current && !mapInstanceRef.current) {
@@ -47,14 +54,29 @@ export default function PointMap({ points }: PointMapProps) {
                         attributionControl: false
                     }).setView(center as any, 14);
 
-                    const tile = getMapTileConfig();
-                    L.tileLayer(tile.url, {
-                        attribution: tile.attribution,
-                        maxZoom: tile.maxZoom
-                    }).addTo(map);
+                    attachBaseTileLayer(L, map);
 
                     mapInstanceRef.current = map;
                     setIsMapReady(true);
+
+                    const safeInvalidate = () => {
+                        if (!cancelled && mapInstanceRef.current === map) {
+                            map.invalidateSize({ animate: false });
+                        }
+                    };
+                    rafId = window.requestAnimationFrame(safeInvalidate);
+                    initTimer1 = setTimeout(safeInvalidate, 150);
+                    initTimer2 = setTimeout(safeInvalidate, 400);
+
+                    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+                        resizeObserver = new ResizeObserver((entries) => {
+                            const rect = entries[0]?.contentRect;
+                            if (rect && rect.width > 0 && rect.height > 0) {
+                                safeInvalidate();
+                            }
+                        });
+                        resizeObserver.observe(mapContainerRef.current);
+                    }
                 }
             } catch (error) {
                 console.error("Failed to load Leaflet in PointMap:", error);
@@ -64,6 +86,20 @@ export default function PointMap({ points }: PointMapProps) {
         initMap();
 
         return () => {
+            cancelled = true;
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver = null;
+            }
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+            if (initTimer1) {
+                clearTimeout(initTimer1);
+            }
+            if (initTimer2) {
+                clearTimeout(initTimer2);
+            }
             if (mapInstanceRef.current) {
                 try {
                     mapInstanceRef.current.remove();

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
 import { Skeleton } from '@/app/components/Skeleton';
-import { getMapTileConfig } from '@/lib/map-tiles';
+import { attachBaseTileLayer } from '@/lib/map-tiles';
 import { ChevronLeft, Printer, MapPin, Building2, Filter, Loader2, LayoutGrid, FileText, Trash2, ImagePlus, Map as MapIcon, Sliders, Hexagon, Download, FolderDown, X, Image as ImageIcon, CheckCircle2 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
@@ -112,61 +112,101 @@ function AddressPinsMap({ pins }: { pins: AddressPinItem[] }) {
     useEffect(() => {
         if (!mapContainerRef.current || pins.length === 0) return;
 
+        let cancelled = false;
+        let resizeObserver: ResizeObserver | null = null;
+        let rafId: number | null = null;
+        let initTimer1: ReturnType<typeof setTimeout> | null = null;
+        let initTimer2: ReturnType<typeof setTimeout> | null = null;
+
         const initMap = async () => {
             if (!mapContainerRef.current) return;
             try {
                 const L = (await import('leaflet')).default;
+                if (cancelled || !mapContainerRef.current) return;
 
                 if (mapInstanceRef.current) {
                     mapInstanceRef.current.remove();
                     mapInstanceRef.current = null;
                 }
-            const map = L.map(mapContainerRef.current, {
-                zoomControl: false,
-                attributionControl: false,
-                dragging: false,
-                scrollWheelZoom: false,
-                doubleClickZoom: false,
-                touchZoom: false
-            });
-
-            const tile = getMapTileConfig();
-            L.tileLayer(tile.url, {
-                maxZoom: tile.maxZoom
-            }).addTo(map);
-
-            const bounds = L.latLngBounds([]);
-            // Alternância direcional (topo, direita, baixo, esquerda) para evitar sobreposição entre cards
-            const directions: Array<'top' | 'right' | 'bottom' | 'left'> = ['top', 'right', 'bottom', 'left'];
-
-            pins.forEach((pin, idx) => {
-                bounds.extend([pin.lat, pin.lng]);
-
-                const customIcon = L.divIcon({
-                    className: 'custom-pin-icon',
-                    html: `<div style="background-color: #059669; color: white; width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.3); font-family: sans-serif;">${idx + 1}</div>`,
-                    iconSize: [22, 22],
-                    iconAnchor: [11, 11]
+                const map = L.map(mapContainerRef.current, {
+                    zoomControl: false,
+                    attributionControl: false,
+                    dragging: false,
+                    scrollWheelZoom: false,
+                    doubleClickZoom: false,
+                    touchZoom: false
                 });
 
-                L.marker([pin.lat, pin.lng], { icon: customIcon }).addTo(map);
-            });
+                attachBaseTileLayer(L, map, {
+                    includeAttribution: false,
+                    crossOrigin: 'anonymous',
+                });
 
-            if (pins.length === 1) {
-                map.setView([pins[0].lat, pins[0].lng], 16);
-            } else {
-                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+                const bounds = L.latLngBounds([]);
+                // Alternância direcional (topo, direita, baixo, esquerda) para evitar sobreposição entre cards
+                const directions: Array<'top' | 'right' | 'bottom' | 'left'> = ['top', 'right', 'bottom', 'left'];
+
+                pins.forEach((pin, idx) => {
+                    bounds.extend([pin.lat, pin.lng]);
+
+                    const customIcon = L.divIcon({
+                        className: 'custom-pin-icon',
+                        html: `<div style="background-color: #059669; color: white; width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.3); font-family: sans-serif;">${idx + 1}</div>`,
+                        iconSize: [22, 22],
+                        iconAnchor: [11, 11]
+                    });
+
+                    L.marker([pin.lat, pin.lng], { icon: customIcon }).addTo(map);
+                });
+
+                if (pins.length === 1) {
+                    map.setView([pins[0].lat, pins[0].lng], 16);
+                } else {
+                    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+                }
+
+                mapInstanceRef.current = map;
+
+                const safeInvalidate = () => {
+                    if (!cancelled && mapInstanceRef.current === map) {
+                        map.invalidateSize({ animate: false });
+                    }
+                };
+                rafId = window.requestAnimationFrame(safeInvalidate);
+                initTimer1 = setTimeout(safeInvalidate, 150);
+                initTimer2 = setTimeout(safeInvalidate, 400);
+
+                if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+                    resizeObserver = new ResizeObserver((entries) => {
+                        const rect = entries[0]?.contentRect;
+                        if (rect && rect.width > 0 && rect.height > 0) {
+                            safeInvalidate();
+                        }
+                    });
+                    resizeObserver.observe(mapContainerRef.current);
+                }
+            } catch (err) {
+                console.error("Erro ao inicializar mapa Leaflet:", err);
             }
-
-            mapInstanceRef.current = map;
-        } catch (err) {
-            console.error("Erro ao inicializar mapa Leaflet:", err);
-        }
         };
 
         initMap();
 
         return () => {
+            cancelled = true;
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver = null;
+            }
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+            if (initTimer1) {
+                clearTimeout(initTimer1);
+            }
+            if (initTimer2) {
+                clearTimeout(initTimer2);
+            }
             if (mapInstanceRef.current) {
                 mapInstanceRef.current.remove();
                 mapInstanceRef.current = null;
