@@ -8,7 +8,7 @@ import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
 import { useAuth } from "@/app/context/AuthContext";
-import { canRemoveResponsible, canDeleteCard } from "@/lib/rbac";
+import { canRemoveResponsible, canDeleteCard, canUseCardLink, hasCardMenuOptions } from "@/lib/rbac";
 import {
     doc,
     getDocs,
@@ -659,13 +659,15 @@ export default function DashboardPage() {
                                         )}
                                     </div>
                                     <div className="relative">
-                                        <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === (list.cardKey || list.id) ? null : (list.cardKey || list.id)); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
+                                        {hasCardMenuOptions({ uid: user?.uid, role, congregationId, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
+                                            <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === (list.cardKey || list.id) ? null : (list.cardKey || list.id)); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
+                                        )}
                                         <ActionSheetModal
                                             isOpen={openMenuId === (list.cardKey || list.id)}
                                             onClose={() => setOpenMenuId(null)}
                                             title={list.title || list.territoryName || t('dashboard.myCards')}
                                         >
-                                            {list.status !== 'archived' && (
+                                            {canUseCardLink(list) && (
                                                 <>
                                                     <DropDownItem
                                                         size="lg"

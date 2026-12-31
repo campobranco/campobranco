@@ -123,3 +123,12 @@ export const canRemoveResponsible = (viewer: CardViewer, card: CardState): boole
         caresForCard(viewer, card) ||
         (!!viewer.uid && card.assignedTo === viewer.uid && card.status === 'active')
     );
+
+// Arquivado não tem link: está morto (410)
+export const canUseCardLink = (card: Pick<CardState, 'status'>): boolean => card.status !== 'archived';
+
+// O menu do cartão só existe se tiver alguma opção
+export const hasCardMenuOptions = (
+    viewer: CardViewer & { canEditMaps?: boolean; canDeleteMaps?: boolean },
+    card: CardState
+): boolean => canUseCardLink(card) || canRemoveResponsible(viewer, card) || canDeleteCard(viewer, card);

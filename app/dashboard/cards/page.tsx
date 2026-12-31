@@ -6,7 +6,7 @@ import { deleteSharedListMutation as deleteSharedList, removeCardResponsibleMuta
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from "@/app/context/AuthContext";
-import { canRemoveResponsible, canDeleteCard } from "@/lib/rbac";
+import { canRemoveResponsible, canDeleteCard, canUseCardLink, hasCardMenuOptions } from "@/lib/rbac";
 import {
     collection,
     query,
@@ -576,7 +576,7 @@ function CardsContent() {
                                     </div>
 
                                     <div className="relative">
-                                        {!isSelectionMode && (
+                                        {!isSelectionMode && hasCardMenuOptions({ uid: user?.uid, role, congregationId, canEditMaps, canDeleteMaps }, list) && (
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
@@ -593,7 +593,7 @@ function CardsContent() {
                                             onClose={() => setOpenMenuId(null)}
                                             title={list.displayTitle}
                                         >
-                                            {list.status !== 'archived' && (
+                                            {canUseCardLink(list) && (
                                                 <>
                                                     <DropDownItem
                                                         size="lg"
