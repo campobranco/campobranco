@@ -50,6 +50,7 @@ import { updateUser, deleteUser, resolveRoleForScope } from '@/lib/services/admi
 import DropDownItem from '@/app/components/DropDownItem';
 import ActionSheetModal from '@/app/components/ActionSheetModal';
 import { isMasterEmail, resolveRole } from '@/lib/rbac';
+import { fetchCircuitMembers } from '@/lib/utils/circuitMembers';
 
 
 
@@ -273,19 +274,23 @@ export default function AdminUsersPage() {
                 setCongsError(true);
             }
         };
-        fetchCongs();
+        const congsLoad = fetchCongs();
 
         let isMounted = true;
 
         const loadUsers = async () => {
             if (isAdminRoleGlobal) return fetchAdminPage(null);
 
-            const filter = isCircuitOverseer
-                ? (userCircuitId ? where('circuitCode', '==', userCircuitId) : null)
-                : (congregationId ? where('congregationId', '==', congregationId) : null);
-            if (!filter) return { items: [], next: null };
+            if (isCircuitOverseer) {
+                if (!userCircuitId) return { items: [], next: null };
+                // A tela filtra pelo circuito das congregações: elas precisam estar carregadas
+                await congsLoad;
+                const members = await fetchCircuitMembers(db, userCircuitId, user.uid);
+                return { items: members as unknown as UserProfile[], next: null };
+            }
+            if (!congregationId) return { items: [], next: null };
 
-            const snap = await getDocs(query(collection(db, 'users'), filter));
+            const snap = await getDocs(query(collection(db, 'users'), where('congregationId', '==', congregationId)));
             return { items: toUsers(snap.docs), next: null };
         };
 

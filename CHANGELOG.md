@@ -1,3 +1,7 @@
+## 1.1.62 - 2026-12-31
+
+- **Membros do circuito aparecem para o superintendente de circuito**: a tela Membros passa a buscar quem é das congregações do circuito, mesmo sem o carimbo de circuito no cadastro ou com carimbo antigo, além dos sem congregação do circuito e do próprio superintendente. Antes a lista ficava vazia. Pedido do Paulo.
+
 ## 1.1.61 - 2026-12-31
 
 - **Seção "O Circuito" soma todas as congregações**: os residentes do circuito passam a ser contados como na congregação (número informado; sem ele, casal conta 2 e os demais 1), em vez de somar só os endereços com número preenchido. A cobertura também passa a usar a mesma regra: considera data manual e última visita além das devoluções, não conta identificador que não é mapa e arredonda para baixo. Pedido do Paulo.
