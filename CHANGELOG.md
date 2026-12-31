@@ -1,3 +1,7 @@
+## 1.1.57 - 2026-12-31
+
+- **Relatórios em cascata circuito → congregação (visão master)**: quem pode selecionar congregação escolhe primeiro o circuito e depois a congregação, filtrada só pelas daquele circuito; trocar de circuito limpa a congregação de outro circuito, e limpar a congregação não volta para a vinculada. Superintendente de circuito fica travado no próprio circuito. A congregação vinculada já abre com o circuito dela selecionado. Pedido do Paulo.
+
 ## 1.1.56 - 2026-12-31
 
 - **Menu vazio em cartão arquivado**: em Cartões Enviados e no painel, o botão ⋮ não aparece mais quando o cartão não tem nenhuma opção para o usuário, como no cartão arquivado, que abria um menu só com título e X. As opções dos demais cartões não mudam, inclusive Excluir no Registro Manual arquivado. Pedido do Paulo.

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { getServiceYear, getServiceYearLabel, getServiceYearRange } from "@/lib/serviceYearUtils";
 import { withoutReleasedOpenCards } from "@/lib/utils/releasedCards";
+import { circuitOptions, congregationsOfCircuit, initialCircuit, congregationAfterCircuitChange } from "@/lib/utils/reportsCascade";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -50,10 +51,14 @@ export default function ReportsPage() {
     const [loading, setLoading] = useState(true);
     const [selectedCongregationId, setSelectedCongregationId] = useState<string | null>(null);
     const [circuitCongregations, setCircuitCongregations] = useState<{ id: string; name: string; startDate?: string; circuitCode?: string; code?: string }[]>([]);
+    const [selectedCircuit, setSelectedCircuit] = useState<string | null>(null);
     const [congSearch, setCongSearch] = useState('');
     const [showCongDropdown, setShowCongDropdown] = useState(false);
 
     const canSelectCongregation = isAdminRoleGlobal || isCircuitOverseer;
+    const effectiveCongregationId = canSelectCongregation ? selectedCongregationId : userCongregationId;
+    const availableCircuits = circuitOptions(circuitCongregations);
+    const visibleCongregations = congregationsOfCircuit(circuitCongregations, selectedCircuit);
 
     useEffect(() => {
         if (!canSelectCongregation) return;
@@ -79,9 +84,7 @@ export default function ReportsPage() {
                     }))
                     .sort((a, b) => a.name.localeCompare(b.name));
                 setCircuitCongregations(list);
-                if (!userCongregationId && !selectedCongregationId) {
-                    setSelectedCongregationId('ALL');
-                }
+                setSelectedCircuit(prev => prev ?? initialCircuit(list, userCongregationId, isAdminRoleGlobal ? null : userCircuitId));
             } catch (err) {
                 console.error('Erro ao carregar congregações:', err);
             }
@@ -155,7 +158,7 @@ export default function ReportsPage() {
 
 
     useEffect(() => {
-        const targetCongId = selectedCongregationId || userCongregationId;
+        const targetCongId = effectiveCongregationId;
         if (!targetCongId || targetCongId === 'ALL' || !canViewReports) {
             setLoading(false);
             return;
@@ -502,7 +505,7 @@ export default function ReportsPage() {
     }, [selectedCongregationId, userCongregationId, isElder, isServant, isAdminRoleGlobal, selectedServiceYear, canViewReports, reloadTrigger]);
 
     const handleConfirmClosure = async () => {
-        const targetCongId = selectedCongregationId || userCongregationId;
+        const targetCongId = effectiveCongregationId;
         if (!targetCongId || !user) return;
         setIsClosingYear(true);
         try {
@@ -733,94 +736,113 @@ export default function ReportsPage() {
 
             <main className="max-w-4xl mx-auto px-3 py-4 sm:p-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 {canSelectCongregation && circuitCongregations.length > 0 && (
-                    <div className="bg-surface border border-surface-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 relative">
-                        <span className="text-xs font-bold text-muted uppercase tracking-wider">
-                            {isAdminRoleGlobal
-                                ? ((selectedCongregationId || userCongregationId || 'ALL') === 'ALL' ? 'Visão Global' : 'Congregação')
-                                : ((selectedCongregationId || userCongregationId || 'ALL') === 'ALL'
-                                    ? `Circuito ${userCircuitId}`
-                                    : `Circuito ${userCircuitId} — Congregação`)}
-                        </span>
-                        <div className="relative w-full sm:w-72">
-                            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                                type="text"
-                                value={showCongDropdown ? congSearch : (
-                                    circuitCongregations.find(c => c.id === (selectedCongregationId || userCongregationId))?.name || ''
-                                )}
+                    <div className="bg-surface border border-surface-border rounded-xl p-3 flex flex-col gap-3 relative">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <span className="text-xs font-bold text-muted uppercase tracking-wider sm:w-28 shrink-0">Circuito</span>
+                            <select
+                                value={selectedCircuit ?? ''}
+                                disabled={!isAdminRoleGlobal}
                                 onChange={(e) => {
-                                    setCongSearch(e.target.value);
-                                    setShowCongDropdown(true);
-                                }}
-                                onFocus={() => {
+                                    const circuit = e.target.value;
+                                    setSelectedCircuit(circuit);
+                                    setSelectedCongregationId(prev => congregationAfterCircuitChange(circuitCongregations, circuit, prev));
                                     setCongSearch('');
-                                    setShowCongDropdown(true);
+                                    setShowCongDropdown(false);
                                 }}
-                                placeholder="Selecione uma congregação..."
-                                className="w-full bg-background border border-surface-border rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-main outline-none focus:ring-2 focus:ring-primary/20"
-                            />
-                            {(selectedCongregationId && selectedCongregationId !== 'ALL') && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSelectedCongregationId('');
-                                        setCongSearch('');
-                                        setShowCongDropdown(false);
+                                aria-label="Selecionar circuito"
+                                className="w-full sm:w-72 bg-background border border-surface-border rounded-lg px-3 py-2 text-xs font-bold text-main outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-70"
+                            >
+                                {selectedCircuit === null && <option value="">Selecione um circuito...</option>}
+                                {availableCircuits.map(code => (
+                                    <option key={code || 'sem-circuito'} value={code}>
+                                        {code || 'Sem circuito'}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <span className="text-xs font-bold text-muted uppercase tracking-wider sm:w-28 shrink-0">Congregação</span>
+                            <div className="relative w-full sm:w-72">
+                                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    disabled={selectedCircuit === null}
+                                    value={showCongDropdown ? congSearch : (
+                                        circuitCongregations.find(c => c.id === effectiveCongregationId)?.name || ''
+                                    )}
+                                    onChange={(e) => {
+                                        setCongSearch(e.target.value);
+                                        setShowCongDropdown(true);
                                     }}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-main p-0.5"
-                                    aria-label="Limpar congregação selecionada"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
-                            )}
-                            {showCongDropdown && congSearch.trim().length >= 3 && (
-                                <>
-                                    <div className="fixed inset-0 z-10" onClick={() => setShowCongDropdown(false)} />
-                                    <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto">
-                                        {circuitCongregations
-                                            .filter(c => {
+                                    onFocus={() => {
+                                        setCongSearch('');
+                                        setShowCongDropdown(true);
+                                    }}
+                                    placeholder={selectedCircuit === null ? 'Selecione o circuito primeiro...' : 'Selecione uma congregação...'}
+                                    className="w-full bg-background border border-surface-border rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-main outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                                />
+                                {selectedCongregationId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedCongregationId(null);
+                                            setCongSearch('');
+                                            setShowCongDropdown(false);
+                                        }}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-main p-0.5"
+                                        aria-label="Limpar congregação selecionada"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                                {showCongDropdown && selectedCircuit !== null && (
+                                    <>
+                                        <div className="fixed inset-0 z-10" onClick={() => setShowCongDropdown(false)} />
+                                        <div className="absolute left-0 right-0 top-full mt-1 bg-surface border border-surface-border rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto">
+                                            {visibleCongregations
+                                                .filter(c => {
+                                                    const term = congSearch.trim().toLowerCase();
+                                                    if (!term) return true;
+                                                    return (
+                                                        c.name.toLowerCase().includes(term) ||
+                                                        String(c.code || '').toLowerCase().includes(term)
+                                                    );
+                                                })
+                                                .map(c => (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedCongregationId(c.id);
+                                                            setCongSearch('');
+                                                            setShowCongDropdown(false);
+                                                        }}
+                                                        className={`w-full text-left px-3 py-2.5 text-xs font-bold hover:bg-background transition-colors ${selectedCongregationId === c.id ? 'text-primary bg-primary/5' : 'text-main'}`}
+                                                    >
+                                                        {c.name}
+                                                    </button>
+                                                ))}
+                                            {visibleCongregations.filter(c => {
                                                 const term = congSearch.trim().toLowerCase();
-                                                if (!term) return true;
-                                                return (
-                                                    c.name.toLowerCase().includes(term) ||
-                                                    (c.circuitCode || '').toLowerCase().includes(term) ||
-                                                    String((c as any).code || '').toLowerCase().includes(term)
-                                                );
-                                            })
-                                            .map(c => (
-                                                <button
-                                                    key={c.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setSelectedCongregationId(c.id);
-                                                        setCongSearch('');
-                                                        setShowCongDropdown(false);
-                                                    }}
-                                                    className={`w-full text-left px-3 py-2.5 text-xs font-bold hover:bg-background transition-colors ${selectedCongregationId === c.id ? 'text-primary bg-primary/5' : 'text-main'}`}
-                                                >
-                                                    {c.name}{isAdminRoleGlobal && c.circuitCode ? ` • ${c.circuitCode}` : ''}
-                                                </button>
-                                            ))}
-                                        {circuitCongregations.filter(c => {
-                                            const term = congSearch.trim().toLowerCase();
-                                            return c.name.toLowerCase().includes(term) || (c.circuitCode || '').toLowerCase().includes(term) || String((c as any).code || '').toLowerCase().includes(term);
-                                        }).length === 0 && (
-                                            <p className="px-3 py-3 text-xs text-muted text-center">Nenhuma congregação encontrada.</p>
-                                        )}
-                                    </div>
-                                </>
-                            )}
+                                                return !term || c.name.toLowerCase().includes(term) || String(c.code || '').toLowerCase().includes(term);
+                                            }).length === 0 && (
+                                                <p className="px-3 py-3 text-xs text-muted text-center">Nenhuma congregação encontrada neste circuito.</p>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
                         </div>
                     </div>
                 )}
-                {(!(selectedCongregationId || userCongregationId) || (selectedCongregationId || userCongregationId) === 'ALL') ? (
+                {!effectiveCongregationId ? (
                     <div className="bg-surface border border-surface-border rounded-xl p-8 text-center">
-                        <p className="text-sm font-bold text-main">Selecione uma congregação</p>
-                        <p className="text-xs text-muted mt-1">Escolha uma congregação acima para visualizar os relatórios.</p>
+                        <p className="text-sm font-bold text-main">{canSelectCongregation && selectedCircuit === null ? 'Selecione um circuito' : 'Selecione uma congregação'}</p>
+                        <p className="text-xs text-muted mt-1">{canSelectCongregation && selectedCircuit === null ? 'Escolha o circuito acima e depois a congregação para visualizar os relatórios.' : 'Escolha uma congregação acima para visualizar os relatórios.'}</p>
                     </div>
                 ) : (
                 <>
-                {!loading && (selectedCongregationId || userCongregationId || 'ALL') !== 'ALL' && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
+                {!loading && effectiveCongregationId && (closedYearData || (selectedServiceYear < getServiceYear() && canCloseServiceYear)) && (
                     <div className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface border-surface-border">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <Lock className="w-4 h-4 shrink-0 text-muted" />
@@ -1099,7 +1121,7 @@ export default function ReportsPage() {
                         </div>
 
                         {/* Registry Section */}
-                        {canViewS13 && (selectedCongregationId || userCongregationId) && selectedCongregationId !== 'ALL' && (
+                        {canViewS13 && effectiveCongregationId && (
                             <div>
                                 <h2 className="font-bold text-main text-lg mb-4 px-1">{t('reports.recordsTitle')}</h2>
                                 <div className="flex flex-col gap-4">
