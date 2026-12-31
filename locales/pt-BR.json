@@ -1724,7 +1724,6 @@
     "revisitingNameLabel": "Nome de quem revisita",
     "onlyCaregivers": "Só quem cuida dos territórios pode mudar esta marcação.",
     "visitHelp": "Não precisa visitar. Se visitar, o registro fica no histórico e a marcação continua.",
-    "markHelp": "Sai das contagens. Só quem cuida dos territórios desfaz.",
     "marked": "Endereço marcado como estudante.",
     "markError": "Não foi possível marcar como estudante.",
     "removed": "Marcação removida. O endereço voltou a ser visitado normalmente.",

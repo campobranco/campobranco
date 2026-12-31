@@ -1,3 +1,7 @@
+## 1.1.53 - 2026-12-31
+
+- **Botão "Marcar como estudante" sem texto auxiliar**: removido "Sai das contagens. Só quem cuida dos territórios desfaz." do botão no modal de visita; fica só o título com ícone. Pedido do Paulo.
+
 ## 1.1.52 - 2026-12-31
 
 - **Estudante e revisitando no endereço**: o cadastro ganha "Estudante" e "Revisitando" ao lado de "Não visitar". Estudante desativa o endereço (fora das contagens, cobertura e "todas trabalhadas"), com visual calmo, e continua aceitando visitas sem reativar; "Não é mais estudante" (quem cuida dos territórios) reativa sem apagar histórico. Revisitando exige o nome, segue ativo e, no modal de visita, permite "Marcar como estudante" a qualquer membro da congregação, com ou sem resultado de visita. Estudante exclui revisita e "não visitar", conferido no formulário, no serviço e nas regras do Firestore. Links ativos refletem estudante, revisita e "não visitar" feitos no cadastro. Pedido do Paulo.

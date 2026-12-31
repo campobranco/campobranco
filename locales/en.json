@@ -1724,7 +1724,6 @@
     "revisitingNameLabel": "Name of who is returning",
     "onlyCaregivers": "Only those who look after the territories can change this mark.",
     "visitHelp": "No need to visit. If you do, it is kept in the history and the mark stays.",
-    "markHelp": "Left out of totals. Only those who look after the territories can undo it.",
     "marked": "Address marked as Bible student.",
     "markError": "Could not mark as Bible student.",
     "removed": "Mark removed. The address can be visited normally again.",

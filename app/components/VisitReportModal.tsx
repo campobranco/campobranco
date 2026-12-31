@@ -461,13 +461,10 @@ export default function VisitReportModal({
                                 type="button"
                                 aria-pressed={markStudent}
                                 onClick={() => setMarkStudent(!markStudent)}
-                                className={`w-full flex items-start gap-2 rounded-lg border p-2.5 text-left text-xs transition-colors ${markStudent ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30' : 'border-surface-border hover:border-teal-300'}`}
+                                className={`w-full flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs transition-colors ${markStudent ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/30' : 'border-surface-border hover:border-teal-300'}`}
                             >
                                 {markStudent ? <CheckCircle className="w-4 h-4 shrink-0 text-teal-600" /> : <GraduationCap className="w-4 h-4 shrink-0 text-teal-600" />}
-                                <span className="flex flex-col">
-                                    <span className="font-bold text-teal-800 dark:text-teal-200">{t('student.mark')}</span>
-                                    <span className="text-muted">{t('student.markHelp')}</span>
-                                </span>
+                                <span className="font-bold text-teal-800 dark:text-teal-200">{t('student.mark')}</span>
                             </button>
                         )}
 
