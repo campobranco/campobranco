@@ -1,3 +1,7 @@
+## 1.1.48 - 2026-12-31
+
+- **Deploy do canário também manual**: workflow de staging ganha `workflow_dispatch`, para disparar o deploy do canário pelo GitHub sem novo commit quando o push não disparar o Actions.
+
 ## 1.1.47 - 2026-12-31
 
 - **Regras de Storage publicadas pelo Actions do canário**: o workflow de staging (`dev` → campobrancodev) passa a publicar também as `storage.rules` geradas com o e-mail master, no mesmo desenho das regras do Firestore, usando a credencial já existente no GitHub Actions. Decisão do Paulo em 2026-12-31: envio pelo GitHub na branch `dev`, nunca deploy direto para o Firebase. Produção (`main`) não muda nesta versão.
