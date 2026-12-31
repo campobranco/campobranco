@@ -142,6 +142,16 @@ Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Ac
 
 > **Instalações que designavam o ADMIN pelo campo `role`:** configure o e-mail master antes de publicar esta versão. Perfis com `role: "ADMIN"` de outras contas passam a valer como PUBLICADOR; o app não altera esse campo, então corrija-o no Console do Firebase.
 
+### Login Google: authDomain no mesmo domínio
+
+Servido pelo Firebase Hosting em `<projeto>.web.app` (ou `.firebaseapp.com`), o app usa o **próprio domínio** como `authDomain`: o helper de login (`/__/auth/handler`) roda no mesmo site e o navegador não particiona o `sessionStorage` dele. Com `authDomain` em outro site, o login Google quebra no celular/PWA com "Unable to process request due to missing initial state". Não custa nada e funciona no Spark.
+
+Pré-requisitos uma única vez no Console do seu projeto:
+1. **Authentication → Settings → Authorized domains**: inclua o domínio que serve o app (ex.: `seu-projeto.web.app`).
+2. **Google Cloud → APIs e serviços → Credenciais → cliente OAuth do provedor Google → URIs de redirecionamento autorizados**: inclua `https://seu-projeto.web.app/__/auth/handler` (e o `.firebaseapp.com`, se for usar os dois).
+
+Domínio personalizado: coloque-o em `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` e autorize `https://<seu-dominio>/__/auth/handler` do mesmo jeito. No PWA instalado o login usa redirect na mesma janela; no navegador, popup com fallback para redirect.
+
 ### Avatar da conta Google
 
 O projeto precisa funcionar inteiro no plano **Spark** (gratuito, sem cartão), para qualquer congregação instalar sozinha. Bucket novo do Firebase Storage exige o plano Blaze, então **o app não usa Storage nem upload de foto**: o avatar é o da conta Google (`photoURL` do Firebase Auth), sincronizado em `users.photoURL` para os outros membros verem. Sem foto no Google, o app mostra as iniciais do nome.

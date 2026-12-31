@@ -1,3 +1,7 @@
+## 1.1.50 - 2026-12-31
+
+- **Login Google no celular/PWA ("missing initial state")**: o app servido em `<projeto>.web.app` usava `authDomain` em `<projeto>.firebaseapp.com`; com storage particionado, o helper de login em outro site perdia o `sessionStorage` e o login quebrava no celular. Agora, servido por `*.web.app` ou `*.firebaseapp.com`, o `authDomain` é o próprio domínio (o Firebase Hosting serve `/__/auth/*` nos dois, sem custo, Spark). PWA instalado usa `signInWithRedirect` na mesma janela (popup vira aba separada e perde o opener), navegador usa popup com fallback para redirect se bloqueado, e a volta do redirect é finalizada com `getRedirectResult`. Pré-requisito no Console: autorizar `https://<dominio>/__/auth/handler` no provedor Google e o domínio em Authentication → Authorized domains (README).
+
 ## 1.1.49 - 2026-12-31
 
 - **Avatar só da conta Google, sem upload nem Firebase Storage**: removida a opção de enviar foto em Configurações; o avatar exibido é o `photoURL` da conta Google, sincronizado em `users.photoURL` para os outros membros, com iniciais do nome quando não há foto. Bucket novo do Storage exige Blaze e o projeto precisa funcionar inteiro no Spark, então saíram também o SDK/configuração de Storage do app, `storage.rules`, `firebase.storage.json` e o passo de Storage do workflow do canário que falhava. Decisão do Paulo em 2026-12-31.

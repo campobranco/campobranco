@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { auth } from '@/lib/firebase';
-import { GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword } from 'firebase/auth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Mail, Lock, Loader2, Globe, ChevronDown } from 'lucide-react';
 import LanguagePickerModal from '@/app/components/LanguagePickerModal';
@@ -30,13 +30,38 @@ export async function performGoogleSignIn(authInstance = auth) {
         const credential = GoogleAuthProvider.credential(idToken, accessToken);
         return await signInWithCredential(authInstance, credential);
     } else {
-        // No navegador Web/PWA, usa o signInWithPopup oficial do Firebase SDK
         const provider = new GoogleAuthProvider();
         provider.addScope('email');
         provider.addScope('profile');
         provider.setCustomParameters({ prompt: 'select_account' });
 
-        return await signInWithPopup(authInstance, provider);
+        // PWA instalado: popup vira aba/Custom Tab separada, perde o
+        // opener e o sessionStorage do helper fica particionado
+        // ("missing initial state"). Redirect na mesma janela, com
+        // authDomain no mesmo domínio (lib/config.ts), funciona.
+        const standalone =
+            typeof window !== 'undefined' &&
+            (window.matchMedia?.('(display-mode: standalone)').matches ||
+                (window.navigator as any)?.standalone === true);
+        if (standalone) {
+            await signInWithRedirect(authInstance, provider);
+            return null;
+        }
+
+        try {
+            return await signInWithPopup(authInstance, provider);
+        } catch (error: any) {
+            // Popup bloqueado/sem suporte neste navegador: redirect
+            // mesmo-domínio como fallback, em vez de falhar o login.
+            if (
+                error?.code === 'auth/popup-blocked' ||
+                error?.code === 'auth/operation-not-supported-in-this-environment'
+            ) {
+                await signInWithRedirect(authInstance, provider);
+                return null;
+            }
+            throw error;
+        }
     }
 }
 
@@ -90,6 +115,17 @@ export default function LoginClient() {
         }
     }, [user, authLoading, router, getRedirectUrl]);
 
+    // Volta do signInWithRedirect (PWA/fallback): finaliza o login e
+    // mostra o erro na tela em vez de deixar o usuário sem resposta.
+    useEffect(() => {
+        getRedirectResult(auth).catch((error: any) => {
+            console.error('Erro no retorno do login com Google:', error);
+            setError(t('login.googleError'));
+            setShowEmailLogin(true);
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     if (authLoading || user) {
         return (
             <div className="min-h-screen bg-primary dark:bg-background flex flex-col items-center justify-center p-6 font-sans">
@@ -107,14 +143,16 @@ export default function LoginClient() {
 
         try {
             const res = await performGoogleSignIn(auth);
+            // Redirect disparado: a página está navegando para o Google.
+            if (!res) return;
 
             logActivity({
                 level: 'INFO',
                 category: 'AUTH',
                 action: 'USER_LOGIN',
-                message: `USER_LOGIN: Login efetuado via Google por ${res.user?.email || 'usuário'}`,
-                user: res.user?.email || undefined,
-                userId: res.user?.uid || undefined,
+                message: `USER_LOGIN: Login efetuado via Google por ${res?.user?.email || 'usuário'}`,
+                user: res?.user?.email || undefined,
+                userId: res?.user?.uid || undefined,
                 details: `Método: Google OAuth | Origem: ${Capacitor.isNativePlatform() ? 'App Nativo' : 'Navegador Web'}`
             });
 

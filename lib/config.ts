@@ -8,10 +8,37 @@
 
 import { APP_VERSION } from './version';
 
+/**
+ * authDomain no MESMO domínio que serve o app.
+ *
+ * Com o app em `<projeto>.web.app` e o authDomain em
+ * `<projeto>.firebaseapp.com`, o helper de login (`/__/auth/handler`)
+ * roda em outro site: navegadores com storage particionado (Chrome,
+ * Safari, PWA instalado) isolam o sessionStorage dele e o login Google
+ * quebra com "Unable to process request due to missing initial state".
+ * O Firebase Hosting serve `/__/auth/*` nos dois domínios do projeto,
+ * então, servido por um deles, o authDomain é o próprio hostname.
+ * Domínio personalizado: configure NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ * com ele (e autorize `https://<dominio>/__/auth/handler` no provedor
+ * Google) — ver README. Localhost/nativo mantêm o valor configurado.
+ */
+export function resolveAuthDomain(
+    configured: string | undefined,
+    hostname: string | undefined
+): string | undefined {
+    if (hostname && (hostname.endsWith('.web.app') || hostname.endsWith('.firebaseapp.com'))) {
+        return hostname;
+    }
+    return configured;
+}
+
 // --- Firebase Public Config ---
 export const FIREBASE_CONFIG = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    authDomain: resolveAuthDomain(
+        process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+        typeof window !== 'undefined' ? window.location?.hostname : undefined
+    ),
     projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
