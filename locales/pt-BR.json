@@ -105,7 +105,8 @@
       },
       "actions": {
         "permissions": "Permissões",
-        "removeElder": "Remover privilégio de Superintendente de Serviço (segue como Servo de Territórios)",
+        "removeElderToPublisher": "Remover privilégio de Superintendente de Serviço (passa a Publicador)",
+        "removeElder": "Remover privilégio de Superintendente de Serviço (passa a Servo de Territórios)",
         "removeServant": "Remover privilégio de Servo de Territórios",
         "assignServant": "Designar privilégio de Servo de Territórios",
         "assignElder": "Designar privilégio de Superintendente de Serviço",

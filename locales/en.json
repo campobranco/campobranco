@@ -105,7 +105,8 @@
       },
       "actions": {
         "permissions": "Permissions",
-        "removeElder": "Remove Service Overseer privilege (stays as Territory Servant)",
+        "removeElderToPublisher": "Remove Service Overseer privilege (becomes a Publisher)",
+        "removeElder": "Remove Service Overseer privilege (becomes a Territory Servant)",
         "removeServant": "Remove Territory Servant privilege",
         "assignServant": "Assign Territory Servant privilege",
         "assignElder": "Assign Service Overseer privilege",

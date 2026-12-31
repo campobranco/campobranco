@@ -105,7 +105,8 @@
       },
       "actions": {
         "permissions": "Permisos",
-        "removeElder": "Quitar el privilegio de Superintendente de Servicio (sigue como Siervo de Territorios)",
+        "removeElderToPublisher": "Quitar el privilegio de Superintendente de Servicio (pasa a Publicador)",
+        "removeElder": "Quitar el privilegio de Superintendente de Servicio (pasa a Siervo de Territorios)",
         "removeServant": "Quitar el privilegio de Siervo de Territorios",
         "assignServant": "Asignar el privilegio de Siervo de Territorios",
         "assignElder": "Asignar el privilegio de Superintendente de Servicio",

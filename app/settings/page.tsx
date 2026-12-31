@@ -85,6 +85,10 @@ import ConfirmationModal from '@/app/components/ConfirmationModal';
 import LanguagePickerModal from '@/app/components/LanguagePickerModal';
 
 
+// Menu de membro: designar privilégio é verde, remover privilégio é laranja.
+const assignPrivilegeClass = 'flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30 rounded-xl transition-colors w-full text-left';
+const removePrivilegeClass = 'flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-xl transition-colors w-full text-left';
+
 export default function SettingsPage() {
     const { 
         user, 
@@ -684,7 +688,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
         });
     };
 
-    const handlePrivilegeChange = async(uid: string, currentRole: string) => {
+    const handlePrivilegeChange = async (uid: string, currentRole: string, targetRole?: string) => {
         setConfirmModal({
             isOpen: true,
             title: t('settings.messages.roleTitle'),
@@ -694,7 +698,8 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                 setConfirmModal(prev => ({ ...prev, isOpen: false }));
                 try {
                     let newRole = '';
-                    if (currentRole === 'ANCIAO') newRole = 'SERVO';
+                    if (targetRole) newRole = targetRole;
+                    else if (currentRole === 'ANCIAO') newRole = 'SERVO';
                     else if (currentRole === 'SERVO') newRole = 'PUBLICADOR';
                     else newRole = 'SERVO';
 
@@ -1303,27 +1308,55 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                                                                 </button>
                                                             )}
 
-                                                            {/* Designar/Remover privilégio (não aplicável a SC ou ADMIN) */}
-                                                            {member.role !== 'SC' && member.role !== 'ADMIN' && (
+                                                            {/* Designar/Remover privilégio (não aplicável a SC ou ADMIN).
+                                                                Designar é verde, remover é laranja. Superintendente de
+                                                                Serviço tem duas opções de remover: passa a Publicador
+                                                                ou passa a Servo de Territórios. */}
+                                                            {member.role === 'ANCIAO' && (
+                                                                <>
+                                                                    <button
+                                                                        onClick={() => handlePrivilegeChange(member.id, member.role, 'PUBLICADOR')}
+                                                                        className={removePrivilegeClass}
+                                                                    >
+                                                                        <Shield className="w-5 h-5 shrink-0" />
+                                                                        {t('settings.admin.actions.removeElderToPublisher')}
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() => handlePrivilegeChange(member.id, member.role, 'SERVO')}
+                                                                        className={removePrivilegeClass}
+                                                                    >
+                                                                        <Shield className="w-5 h-5 shrink-0" />
+                                                                        {t('settings.admin.actions.removeElder')}
+                                                                    </button>
+                                                                </>
+                                                            )}
+                                                            {member.role === 'SERVO' && (
                                                                 <button
                                                                     onClick={() => handlePrivilegeChange(member.id, member.role)}
-                                                                    className={`flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold rounded-xl transition-colors w-full text-left ${member.role === 'SERVO' ? 'text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20' : 'text-primary hover:bg-primary-light/50 dark:hover:bg-primary-dark/30'}`}
+                                                                    className={removePrivilegeClass}
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
-                                                                    {member.role === 'ANCIAO' ? t('settings.admin.actions.removeElder') :
-                                                                        member.role === 'SERVO' ? t('settings.admin.actions.removeServant') :
-                                                                            t('settings.admin.actions.assignServant')}
+                                                                    {t('settings.admin.actions.removeServant')}
+                                                                </button>
+                                                            )}
+                                                            {member.role !== 'SC' && member.role !== 'ADMIN' && member.role !== 'ANCIAO' && member.role !== 'SERVO' && (
+                                                                <button
+                                                                    onClick={() => handlePrivilegeChange(member.id, member.role)}
+                                                                    className={assignPrivilegeClass}
+                                                                >
+                                                                    <Shield className="w-5 h-5 shrink-0" />
+                                                                    {t('settings.admin.actions.assignServant')}
                                                                 </button>
                                                             )}
 
-                                                            {/* Designar privilégio de Ancião (o menu já é restrito a ancião, SC e admin) */}
+                                                            {/* Designar privilégio de Superintendente de Serviço (o menu já é restrito a ancião, SC e admin) */}
                                                             {member.role === 'SERVO' && (
                                                                 <button
                                                                     onClick={() => {
                                                                         handleSetAnciao(member.id);
                                                                         setOpenMenuId(null);
                                                                     }}
-                                                                    className="flex items-center gap-3.5 px-4 py-3.5 text-sm font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-colors w-full text-left"
+                                                                    className={assignPrivilegeClass}
                                                                 >
                                                                     <Shield className="w-5 h-5 shrink-0" />
                                                                     {t('settings.admin.actions.assignElder')}
