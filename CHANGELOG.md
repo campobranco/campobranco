@@ -1,3 +1,7 @@
+## 1.1.54 - 2026-12-31
+
+- **Termo completo dos privilégios onde há espaço**: selos da gestão de membros, menu de designar/remover privilégio, admin global, convite e textos operacionais mostram "Servo de Territórios" e "Superintendente de Serviço" (e equivalentes em inglês/espanhol), sem abreviar para "Servo"/"Ancião". Os selos quebram linha em vez de truncar no celular. Código curto segue só em anotação apertada, como o selo de papel na tabela de logs. Pedido do Paulo.
+
 ## 1.1.53 - 2026-12-31
 
 - **Botão "Marcar como estudante" sem texto auxiliar**: removido "Sai das contagens. Só quem cuida dos territórios desfaz." do botão no modal de visita; fica só o título com ícone. Pedido do Paulo.

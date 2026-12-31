@@ -99,16 +99,16 @@
       "roleBadges": {
         "ADMIN": "ADMIN",
         "SC": "SUPERINTENDENTE DE CIRCUITO",
-        "ANCIAO": "ANCIANO",
-        "SERVO": "SIERVO",
+        "ANCIAO": "SUPERINTENDENTE DE SERVICIO",
+        "SERVO": "SIERVO DE TERRITORIOS",
         "PUBLICADOR": "PUBLICADOR"
       },
       "actions": {
         "permissions": "Permisos",
-        "removeElder": "Quitar el privilegio de Anciano (sigue como Siervo)",
-        "removeServant": "Quitar el privilegio de Siervo",
-        "assignServant": "Asignar el privilegio de Siervo",
-        "assignElder": "Asignar el privilegio de Anciano",
+        "removeElder": "Quitar el privilegio de Superintendente de Servicio (sigue como Siervo de Territorios)",
+        "removeServant": "Quitar el privilegio de Siervo de Territorios",
+        "assignServant": "Asignar el privilegio de Siervo de Territorios",
+        "assignElder": "Asignar el privilegio de Superintendente de Servicio",
         "removeFromCongregation": "Eliminar de la Congregación"
       },
       "global": {
@@ -162,8 +162,8 @@
       "roleSuccess": "Privilegio actualizado",
       "roleError": "Error al cambiar el privilegio",
       "elderTitle": "Asignar Privilegio",
-      "elderMessage": "¿Asignar a este miembro el privilegio de Superintendente de Servicio (Anciano)?",
-      "elderSuccess": "Privilegio de Anciano asignado",
+      "elderMessage": "¿Asignar a este miembro el privilegio de Superintendente de Servicio?",
+      "elderSuccess": "Privilegio de Superintendente de Servicio asignado",
       "elderError": "Error al asignar el privilegio",
       "removeTitle": "Eliminar Miembro",
       "removeMessage": "¿Eliminar a este usuario de la congregación? Perderá el acceso a los datos.",
@@ -299,8 +299,8 @@
       "unnamed": "Sin nombre",
       "roles": {
         "ADMIN": "Admin",
-        "ANCIAO": "Anciano (Superintendente de Servicio)",
-        "SERVO": "Siervo (Siervo de Territorios)",
+        "ANCIAO": "Superintendente de Servicio",
+        "SERVO": "Siervo de Territorios",
         "PUBLICADOR": "Publicador",
         "SC": "Superintendente de Circuito"
       },
@@ -334,7 +334,7 @@
       "searchingAll": "Buscando entre todos los miembros...",
       "searchIncomplete": "No se pudo buscar entre todos. El resultado está incompleto; borra la búsqueda e inténtalo de nuevo.",
       "noCircuit": "Sin circuito",
-      "privilegeNeedsScope": "La persona quedó como publicador: el superintendente de circuito necesita un circuito; ancianos y siervos, una congregación."
+      "privilegeNeedsScope": "La persona quedó como publicador: el superintendente de circuito necesita un circuito; el superintendente de servicio y el siervo de territorios, una congregación."
     },
     "orphanedData": {
       "title": "Datos Huérfanos",
@@ -973,7 +973,7 @@
       "selectCongregationTitle": "Seleccionar Congregación",
       "selectCongregationDesc": "Seleccione una congregación de su circuito para ver y gestionar los territorios.",
       "selectCongregationBtn": "Seleccionar Congregación",
-      "noCongregationDesc": "Su cuenta aún no está vinculada a ninguna congregación. Pida un enlace de invitación a un anciano/siervo o acepte un territorio compartido.",
+      "noCongregationDesc": "Su cuenta aún no está vinculada a ninguna congregación. Pida un enlace de invitación al superintendente de servicio o siervo de territorios o acepte un territorio compartido.",
       "requestCongregationBtn": "Solicitar Congregación",
       "witnessingActiveTitle": "Testimonio Público Activo",
       "witnessingActiveDesc": "Estás en \"{point}\". Recuerda pulsar Check-out cuando salgas."
@@ -1393,7 +1393,7 @@
       "reportsSubtitle": "Totales y Cobertura",
       "reportsItem1": "Gráficos de progreso y cobertura.",
       "reportsItem2": "Estadísticas de direcciones y cobertura territorial.",
-      "reportsItem3": "Control exclusivo para siervos, ancianos y superintendentes de circuito.",
+      "reportsItem3": "Control exclusivo para siervos de territorios, superintendentes de servicio y superintendentes de circuito.",
       "settingsTitle": "Configuración",
       "settingsDesc": "Personalice su experiencia en la aplicación, ajustando temas (Automático/Claro/Oscuro), idioma, tamaño de fuente y editando su información de perfil.",
       "badgePwa": "App Nativa (PWA)",
@@ -1485,7 +1485,7 @@
     "unnamedBrother": "Hermano sin Nombre",
     "returnMapError": "Error al devolver el mapa",
     "returnMapSuccess": "¡Mapa devuelto con éxito! El acceso se cerrará en 24 horas.",
-    "onlyResponsibleCanReturn": "Solo el responsable del mapa, ancianos o siervos pueden devolverlo.",
+    "onlyResponsibleCanReturn": "Solo el responsable del mapa, superintendentes de servicio o siervos de territorios pueden devolverlo.",
     "acceptToReturnError": "Acepte ser el responsable para devolver el mapa.",
     "returnMapTitle": "Devolver Mapa",
     "returnMapConfirm": "¿Confirmar devolución del mapa? El enlace se cerrará pronto.",
@@ -1494,7 +1494,7 @@
     "syncReturnError": "Error al sincronizar devolución. Intente nuevamente.",
     "returnTerritoryTitle": "Devolver Territorio",
     "returnTerritoryConfirm": "¿Confirmar devolución del territorio {name}?",
-    "onlyResponsibleCanUndo": "Solo el responsable del mapa, ancianos o siervos pueden deshacer la devolución.",
+    "onlyResponsibleCanUndo": "Solo el responsable del mapa, superintendentes de servicio o siervos de territorios pueden deshacer la devolución.",
     "undoReturnTitle": "Deshacer Devolución",
     "undoReturnConfirm": "¿Deshacer devolución del territorio {name}?",
     "undoError": "Error al deshacer",
@@ -1688,7 +1688,7 @@
     "greetingEnd": "Su cuenta fue identificada, pero aún no pertenece a ninguna congregación.",
     "howToUnlock": "¿Cómo liberar mi acceso?",
     "askInviteTitle": "Pida una Invitación",
-    "askInviteStart": "Solicite al anciano o siervo de territorios el",
+    "askInviteStart": "Solicite al superintendente de servicio o siervo de territorios el",
     "askInviteBadge": "Enlace de Invitación",
     "acceptTerritoryTitle": "Acepte un Territorio",
     "acceptTerritoryDesc": "Si acepta un enlace de territorio compartido, quedará vinculado automáticamente.",

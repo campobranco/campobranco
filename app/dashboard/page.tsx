@@ -226,12 +226,6 @@ export default function DashboardPage() {
         return () => window.removeEventListener('click', handleClickOutside);
     }, [openMenuId]);
 
-    const roleLabel = role === 'ADMIN' ? 'ADMIN' :
-        role === 'SC' ? t('settings.admin.roleBadges.SC') :
-            role === 'ANCIAO' ? 'Superintendente de Serviço' :
-                role === 'SERVO' ? 'Servo de Territórios' :
-                    'Publicador';
-
     // A permissão de mapas também cuida dos cartões da congregação
     const managesCards = can('maps.edit') || can('maps.delete');
 

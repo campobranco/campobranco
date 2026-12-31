@@ -108,8 +108,8 @@ const toUsers = (docs: QueryDocumentSnapshot[]) => docs.map(d => ({ id: d.id, ..
 
 const ROLE_DEFINITIONS = [
     { label: 'Publicador', value: 'PUBLICADOR', color: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800/30' },
-    { label: 'Servo (Servo de territórios)', value: 'SERVO', color: 'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800/30' },
-    { label: 'Ancião (Superintendente de Serviço)', value: 'ANCIAO', color: 'bg-violet-50 text-violet-700 border-violet-100 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-800/30' },
+    { label: 'Servo de Territórios', value: 'SERVO', color: 'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800/30' },
+    { label: 'Superintendente de Serviço', value: 'ANCIAO', color: 'bg-violet-50 text-violet-700 border-violet-100 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-800/30' },
     { label: 'Superintendente de Circuito', value: 'SC', color: 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800/30' },
 ];
 
@@ -656,11 +656,11 @@ export default function AdminUsersPage() {
                                     </div>
 
                                     <div className="mt-4 pt-4 border-t border-surface-border flex items-center justify-between">
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap gap-2">
                                             {shownRoles(u).map(role => {
                                                 const def = ROLE_DEFINITIONS.find(r => r.value === role);
                                                 return (
-                                                    <span key={role} className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${def?.color || 'bg-background text-muted border-surface-border'}`}>
+                                                    <span key={role} className={`max-w-full break-words px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-center leading-tight border ${def?.color || 'bg-background text-muted border-surface-border'}`}>
                                                         {getRoleLabel(role)}
                                                     </span>
                                                 );

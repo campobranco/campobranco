@@ -20,11 +20,11 @@ export function getInviteBlockReason(
         return 'Sua conta é de superintendente de circuito, que não entra por convite. Use a busca de congregações no seu painel. Se esta congregação não aparecer, peça ao administrador do sistema para conferir o seu circuito.';
     }
     if (role !== 'PUBLICADOR') {
-        const label = role === 'ANCIAO' ? 'ancião' : 'servo';
+        const label = role === 'ANCIAO' ? 'superintendente de serviço' : 'servo de territórios';
         return `Sua conta tem o privilégio de ${label}, e por segurança quem tem privilégio não entra por convite. Peça ao administrador do sistema para vincular sua conta à congregação ${targetName}.`;
     }
     if (userData.congregationId) {
-        return 'Sua conta já está vinculada a outra congregação. Peça a um ancião de lá para remover você e depois abra este link novamente.';
+        return 'Sua conta já está vinculada a outra congregação. Peça ao superintendente de serviço de lá para remover você e depois abra este link novamente.';
     }
     return null;
 }

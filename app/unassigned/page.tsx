@@ -61,7 +61,7 @@ export default function UnassignedPage() {
                             </div>
                             <div>
                                 <span className="font-bold text-main">Peça um Convite</span>
-                                <p className="text-xs mt-1">Solicite ao ancião ou servo de territórios o <span className="font-mono bg-primary-light/50 dark:bg-blue-900/40 text-primary dark:text-blue-300 px-1 rounded">Link de Convite</span> da congregação.</p>
+                                <p className="text-xs mt-1">Solicite ao superintendente de serviço ou servo de territórios o <span className="font-mono bg-primary-light/50 dark:bg-blue-900/40 text-primary dark:text-blue-300 px-1 rounded">Link de Convite</span> da congregação.</p>
                             </div>
                         </li>
                         <li className="flex gap-3">

@@ -10,8 +10,8 @@ describe('getInviteBlockReason', () => {
     });
 
     it.each([
-        ['ANCIAO', 'ancião'],
-        ['SERVO', 'servo'],
+        ['ANCIAO', 'superintendente de serviço'],
+        ['SERVO', 'servo de territórios'],
         ['SC', 'superintendente de circuito'],
         ['ADMIN', 'administrador'],
     ])('explica o bloqueio para %s', (role, label) => {

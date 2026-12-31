@@ -99,16 +99,16 @@
       "roleBadges": {
         "ADMIN": "ADMIN",
         "SC": "SUPERINTENDENTE DE CIRCUITO",
-        "ANCIAO": "ANCIÃO",
-        "SERVO": "SERVO",
+        "ANCIAO": "SUPERINTENDENTE DE SERVIÇO",
+        "SERVO": "SERVO DE TERRITÓRIOS",
         "PUBLICADOR": "PUBLICADOR"
       },
       "actions": {
         "permissions": "Permissões",
-        "removeElder": "Remover privilégio de Ancião (segue como Servo)",
-        "removeServant": "Remover privilégio de Servo",
-        "assignServant": "Designar privilégio de Servo",
-        "assignElder": "Designar privilégio de Ancião",
+        "removeElder": "Remover privilégio de Superintendente de Serviço (segue como Servo de Territórios)",
+        "removeServant": "Remover privilégio de Servo de Territórios",
+        "assignServant": "Designar privilégio de Servo de Territórios",
+        "assignElder": "Designar privilégio de Superintendente de Serviço",
         "removeFromCongregation": "Remover da Congregação"
       },
       "global": {
@@ -162,8 +162,8 @@
       "roleSuccess": "Privilégio atualizado com sucesso",
       "roleError": "Erro ao alterar privilégio",
       "elderTitle": "Designar Privilégio",
-      "elderMessage": "Designar a este membro o privilégio de Superintendente de Serviço (Ancião)?",
-      "elderSuccess": "Privilégio de Ancião designado",
+      "elderMessage": "Designar a este membro o privilégio de Superintendente de Serviço?",
+      "elderSuccess": "Privilégio de Superintendente de Serviço designado",
       "elderError": "Erro ao designar privilégio",
       "removeTitle": "Remover Membro",
       "removeMessage": "Remover este usuário da congregação? Ele perderá acesso aos dados.",
@@ -299,8 +299,8 @@
       "unnamed": "Sem nome",
       "roles": {
         "ADMIN": "Admin",
-        "ANCIAO": "Ancião (Superintendente de Serviço)",
-        "SERVO": "Servo (Servo de Territórios)",
+        "ANCIAO": "Superintendente de Serviço",
+        "SERVO": "Servo de Territórios",
         "PUBLICADOR": "Publicador",
         "SC": "Superintendente de Circuito"
       },
@@ -334,7 +334,7 @@
       "searchingAll": "Buscando entre todos os membros...",
       "searchIncomplete": "Não foi possível buscar entre todos. O resultado está incompleto; limpe a busca e tente novamente.",
       "noCircuit": "Nenhum circuito",
-      "privilegeNeedsScope": "A pessoa ficou como publicador: superintendente de circuito precisa de circuito; ancião e servo, de congregação."
+      "privilegeNeedsScope": "A pessoa ficou como publicador: superintendente de circuito precisa de circuito; superintendente de serviço e servo de territórios, de congregação."
     },
     "orphanedData": {
       "title": "Dados Órfãos",
@@ -973,7 +973,7 @@
       "selectCongregationTitle": "Selecionar Congregação",
       "selectCongregationDesc": "Selecione uma congregação do seu circuito para visualizar e gerenciar os territórios.",
       "selectCongregationBtn": "Selecionar Congregação",
-      "noCongregationDesc": "Sua conta ainda não está vinculada a nenhuma congregação. Peça um link de convite ao ancião/servo ou aceite um território compartilhado.",
+      "noCongregationDesc": "Sua conta ainda não está vinculada a nenhuma congregação. Peça um link de convite ao superintendente de serviço ou servo de territórios ou aceite um território compartilhado.",
       "requestCongregationBtn": "Solicitar Congregação",
       "witnessingActiveTitle": "Testemunho Público Ativo",
       "witnessingActiveDesc": "Você está em \"{point}\". Lembre-se de clicar em Check-out quando sair."
@@ -1393,7 +1393,7 @@
       "reportsSubtitle": "Totais e Cobertura",
       "reportsItem1": "Gráficos de progresso e cobertura.",
       "reportsItem2": "Estatísticas de endereços e cobertura territorial.",
-      "reportsItem3": "Controle exclusivo para servos, anciãos e superintendentes de circuito.",
+      "reportsItem3": "Controle exclusivo para servos de territórios, superintendentes de serviço e superintendentes de circuito.",
       "settingsTitle": "Configurações",
       "settingsDesc": "Personalize sua experiência no aplicativo, ajustando temas (Automático/Claro/Escuro), idioma, tamanho de fonte e editando suas informações de perfil.",
       "badgePwa": "App Nativo (PWA)",
@@ -1485,7 +1485,7 @@
     "unnamedBrother": "Irmão sem Nome",
     "returnMapError": "Erro ao devolver mapa",
     "returnMapSuccess": "Mapa devolvido com sucesso! O acesso será encerrado em 24 horas.",
-    "onlyResponsibleCanReturn": "Apenas o responsável pelo mapa, anciãos ou servos podem devolver.",
+    "onlyResponsibleCanReturn": "Apenas o responsável pelo mapa, superintendentes de serviço ou servos de territórios podem devolver.",
     "acceptToReturnError": "Aceite ser o responsável para devolver o mapa.",
     "returnMapTitle": "Devolver Mapa",
     "returnMapConfirm": "Confirmar devolução do mapa? O link será encerrado em breve.",
@@ -1494,7 +1494,7 @@
     "syncReturnError": "Erro ao sincronizar devolução. Tente novamente.",
     "returnTerritoryTitle": "Devolver Território",
     "returnTerritoryConfirm": "Confirmar devolução do território {name}?",
-    "onlyResponsibleCanUndo": "Apenas o responsável pelo mapa, anciãos ou servos podem desfazer a devolução.",
+    "onlyResponsibleCanUndo": "Apenas o responsável pelo mapa, superintendentes de serviço ou servos de territórios podem desfazer a devolução.",
     "undoReturnTitle": "Desfazer Devolução",
     "undoReturnConfirm": "Desfazer devolução do território {name}?",
     "undoError": "Erro ao desfazer",
@@ -1688,7 +1688,7 @@
     "greetingEnd": "Sua conta foi identificada, mas você ainda não pertence a nenhuma congregação.",
     "howToUnlock": "Como liberar meu acesso?",
     "askInviteTitle": "Peça um Convite",
-    "askInviteStart": "Solicite ao ancião ou servo de territórios o",
+    "askInviteStart": "Solicite ao superintendente de serviço ou servo de territórios o",
     "askInviteBadge": "Link de Convite",
     "acceptTerritoryTitle": "Aceite um Território",
     "acceptTerritoryDesc": "Se você aceitar um link de território compartilhado, será vinculado automaticamente.",

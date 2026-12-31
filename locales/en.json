@@ -99,16 +99,16 @@
       "roleBadges": {
         "ADMIN": "ADMIN",
         "SC": "CIRCUIT OVERSEER",
-        "ANCIAO": "ELDER",
-        "SERVO": "SERVANT",
+        "ANCIAO": "SERVICE OVERSEER",
+        "SERVO": "TERRITORY SERVANT",
         "PUBLICADOR": "PUBLISHER"
       },
       "actions": {
         "permissions": "Permissions",
-        "removeElder": "Remove Elder privilege (stays as Servant)",
-        "removeServant": "Remove Servant privilege",
-        "assignServant": "Assign Servant privilege",
-        "assignElder": "Assign Elder privilege",
+        "removeElder": "Remove Service Overseer privilege (stays as Territory Servant)",
+        "removeServant": "Remove Territory Servant privilege",
+        "assignServant": "Assign Territory Servant privilege",
+        "assignElder": "Assign Service Overseer privilege",
         "removeFromCongregation": "Remove from Congregation"
       },
       "global": {
@@ -162,8 +162,8 @@
       "roleSuccess": "Privilege updated",
       "roleError": "Could not change privilege",
       "elderTitle": "Assign Privilege",
-      "elderMessage": "Assign this member the privilege of Service Overseer (Elder)?",
-      "elderSuccess": "Elder privilege assigned",
+      "elderMessage": "Assign this member the privilege of Service Overseer?",
+      "elderSuccess": "Service Overseer privilege assigned",
       "elderError": "Could not assign privilege",
       "removeTitle": "Remove Member",
       "removeMessage": "Remove this user from the congregation? They will lose access to its data.",
@@ -299,8 +299,8 @@
       "unnamed": "Unnamed",
       "roles": {
         "ADMIN": "Admin",
-        "ANCIAO": "Elder (Service Overseer)",
-        "SERVO": "Servant (Territory Servant)",
+        "ANCIAO": "Service Overseer",
+        "SERVO": "Territory Servant",
         "PUBLICADOR": "Publisher",
         "SC": "Circuit Overseer"
       },
@@ -334,7 +334,7 @@
       "searchingAll": "Searching all members...",
       "searchIncomplete": "Could not search all members. Results are incomplete; clear the search and try again.",
       "noCircuit": "No circuit",
-      "privilegeNeedsScope": "This person is now a publisher: a circuit overseer needs a circuit; elders and ministerial servants need a congregation."
+      "privilegeNeedsScope": "This person is now a publisher: a circuit overseer needs a circuit; service overseers and territory servants need a congregation."
     },
     "orphanedData": {
       "title": "Orphaned Data",
@@ -973,7 +973,7 @@
       "selectCongregationTitle": "Select Congregation",
       "selectCongregationDesc": "Select a congregation from your circuit to view and manage territories.",
       "selectCongregationBtn": "Select Congregation",
-      "noCongregationDesc": "Your account is not linked to any congregation yet. Ask an elder/servant for an invite link or accept a shared territory.",
+      "noCongregationDesc": "Your account is not linked to any congregation yet. Ask a service overseer or territory servant for an invite link or accept a shared territory.",
       "requestCongregationBtn": "Request Congregation",
       "witnessingActiveTitle": "Active Public Witnessing",
       "witnessingActiveDesc": "You are at \"{point}\". Remember to tap Check-out when you leave."
@@ -1393,7 +1393,7 @@
       "reportsSubtitle": "Totals and Coverage",
       "reportsItem1": "Progress and coverage charts.",
       "reportsItem2": "Address and territorial coverage statistics.",
-      "reportsItem3": "Exclusive control for servants, elders, and circuit overseers.",
+      "reportsItem3": "Exclusive control for territory servants, service overseers, and circuit overseers.",
       "settingsTitle": "Settings",
       "settingsDesc": "Customize your app experience by adjusting themes (Auto/Light/Dark), language, font size, and editing your profile information.",
       "badgePwa": "Native App (PWA)",
@@ -1485,7 +1485,7 @@
     "unnamedBrother": "Unnamed Brother",
     "returnMapError": "Error returning map",
     "returnMapSuccess": "Map returned successfully! Access will close in 24 hours.",
-    "onlyResponsibleCanReturn": "Only the map's assignee, elders, or servants can return it.",
+    "onlyResponsibleCanReturn": "Only the map's assignee, service overseers, or territory servants can return it.",
     "acceptToReturnError": "Accept responsibility to return the map.",
     "returnMapTitle": "Return Map",
     "returnMapConfirm": "Confirm returning the map? The link will close shortly.",
@@ -1494,7 +1494,7 @@
     "syncReturnError": "Error syncing return. Please try again.",
     "returnTerritoryTitle": "Return Territory",
     "returnTerritoryConfirm": "Confirm returning territory {name}?",
-    "onlyResponsibleCanUndo": "Only the map's assignee, elders, or servants can undo the return.",
+    "onlyResponsibleCanUndo": "Only the map's assignee, service overseers, or territory servants can undo the return.",
     "undoReturnTitle": "Undo Return",
     "undoReturnConfirm": "Undo return of territory {name}?",
     "undoError": "Error undoing",
@@ -1688,7 +1688,7 @@
     "greetingEnd": "Your account has been identified, but you do not belong to any congregation yet.",
     "howToUnlock": "How do I unlock my access?",
     "askInviteTitle": "Ask for an Invite",
-    "askInviteStart": "Ask an elder or territory servant for the",
+    "askInviteStart": "Ask the service overseer or territory servant for the",
     "askInviteBadge": "Invite Link",
     "acceptTerritoryTitle": "Accept a Territory",
     "acceptTerritoryDesc": "If you accept a shared territory link, you will be linked automatically.",

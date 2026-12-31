@@ -1266,7 +1266,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                                                     <div className="min-w-0 flex-1">
                                                         <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>
                                                         <div className="flex flex-col items-start gap-1 mt-0.5 min-w-0">
-                                                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full truncate bg-surface-border text-muted dark:bg-surface-border">
+                                                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md max-w-full break-words leading-tight bg-surface-border text-muted dark:bg-surface-border">
                                                                 {t(`settings.admin.roleBadges.${resolveRole(member.role, isMasterEmail(member.email))}`)}
                                                             </span>
                                                             <span className="text-[11px] text-muted truncate w-full" title={member.email || ''}>{member.email}</span>

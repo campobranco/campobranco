@@ -53,3 +53,21 @@ describe('i18n (resolveLocale e translate)', () => {
         expect(translate('en', 'chave.inexistente.teste')).toBe('chave.inexistente.teste');
     });
 });
+
+describe('terminologia dos privilégios', () => {
+    it.each([
+        ['pt-BR', 'SUPERINTENDENTE DE SERVIÇO', 'SERVO DE TERRITÓRIOS', 'Superintendente de Serviço', 'Servo de Territórios'],
+        ['en', 'SERVICE OVERSEER', 'TERRITORY SERVANT', 'Service Overseer', 'Territory Servant'],
+        ['es', 'SUPERINTENDENTE DE SERVICIO', 'SIERVO DE TERRITORIOS', 'Superintendente de Servicio', 'Siervo de Territorios'],
+    ] as const)('%s usa o termo completo onde há espaço', (locale, elderBadge, servantBadge, elder, servant) => {
+        expect(translate(locale, 'settings.admin.roleBadges.ANCIAO')).toBe(elderBadge);
+        expect(translate(locale, 'settings.admin.roleBadges.SERVO')).toBe(servantBadge);
+        expect(translate(locale, 'admin.users.roles.ANCIAO')).toBe(elder);
+        expect(translate(locale, 'admin.users.roles.SERVO')).toBe(servant);
+        expect(translate(locale, 'settings.admin.actions.assignElder')).toContain(elder);
+        expect(translate(locale, 'settings.admin.actions.assignServant')).toContain(servant);
+        expect(translate(locale, 'settings.admin.actions.removeElder')).toContain(elder);
+        expect(translate(locale, 'settings.admin.actions.removeElder')).toContain(servant);
+        expect(translate(locale, 'settings.admin.actions.removeServant')).toContain(servant);
+    });
+});
