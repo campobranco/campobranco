@@ -224,10 +224,10 @@ const server = http.createServer(async (req, res) => {
             case 'deploy-dev': 
                 tasks = [
                     { cmd: 'npm', args: ['run', 'build'] },
-                    { cmd: 'npx', args: ['firebase', 'deploy', '--project', projDev, '--except', 'storage'] }
+                    { cmd: 'npx', args: ['firebase', 'deploy', '--project', projDev, '--only', 'hosting,firestore:rules'] }
                 ]; break;
             case 'sync-rules-prod': 
-                tasks = [{ cmd: 'npx', args: ['firebase', 'deploy', '--project', projProd, '--only', 'firestore:rules,storage:rules'] }]; break;
+                tasks = [{ cmd: 'npx', args: ['firebase', 'deploy', '--project', projProd, '--only', 'firestore:rules'] }]; break;
             case 'sync-rules-dev': 
                 tasks = [{ cmd: 'npx', args: ['firebase', 'deploy', '--project', projDev, '--only', 'firestore:rules'] }]; break;
             default:
@@ -284,7 +284,6 @@ NEXT_PUBLIC_LEGACY_HOST=""
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=""
 NEXT_PUBLIC_FIREBASE_API_KEY=""
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=""
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=""
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=""
 NEXT_PUBLIC_FIREBASE_APP_ID=""
 NEXT_PUBLIC_FIREBASE_DATABASE_ID="default"

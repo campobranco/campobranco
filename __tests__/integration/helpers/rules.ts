@@ -8,11 +8,11 @@ import { join } from 'path';
 
 export const MASTER_EMAIL = 'master@example.com';
 
-export function buildRules(email = MASTER_EMAIL, rules: 'firestore' | 'storage' = 'firestore'): string {
+export function buildRules(email = MASTER_EMAIL): string {
     const dir = mkdtempSync(join(tmpdir(), 'rules-'));
     const out = join(dir, 'firestore.rules');
     try {
-        const run = spawnSync('node', ['scripts/build-firestore-rules.mjs', `--rules=${rules}`, `--out=${out}`], {
+        const run = spawnSync('node', ['scripts/build-firestore-rules.mjs', `--out=${out}`], {
             encoding: 'utf8',
             env: { ...process.env, NEXT_PUBLIC_MASTER_EMAIL: email },
         });

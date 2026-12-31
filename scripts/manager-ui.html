@@ -144,10 +144,6 @@
                             <label style="font-size: 0.75rem; font-weight: bold; color: var(--text-muted);">SENDER ID</label>
                             <input type="text" name="NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" style="padding: 10px; border-radius: 8px; border: 1px solid var(--primary-light); background: transparent; color: inherit;">
                         </div>
-                        <div style="display: grid; gap: 5px;">
-                            <label style="font-size: 0.75rem; font-weight: bold; color: var(--text-muted);">STORAGE BUCKET</label>
-                            <input type="text" name="NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" style="padding: 10px; border-radius: 8px; border: 1px solid var(--primary-light); background: transparent; color: inherit;">
-                        </div>
                     </div>
                     <button type="submit" class="btn" style="background: var(--primary); color: white; justify-content: center; margin-top: 5px;">
                         Salvar e Continuar <i data-lucide="check" style="margin-left: 10px;"></i>
@@ -260,7 +256,6 @@
             // Adicionar campos calculados comuns
             const projId = config.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
             config.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN = config.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || `${projId}.firebaseapp.com`;
-            config.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = config.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || `${projId}.firebasestorage.app`;
             config.NEXT_PUBLIC_APP_URL = selectedEnv === 'prod' ? `https://${projId}.web.app` : `https://${projId}.web.app`;
             config.NEXT_PUBLIC_API_BASE_URL = `${config.NEXT_PUBLIC_APP_URL}/api`;
 

@@ -1,4 +1,5 @@
 "use client";
+import { avatarInitials } from '@/lib/avatar';
 
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -385,7 +386,7 @@ function ShareSetupContent() {
                                                 />
                                             ) : (
                                                 <div className="w-6 h-6 rounded-full bg-primary-light/50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-                                                    <User className="w-3.5 h-3.5 text-primary dark:text-blue-400" />
+                                                    <span className="text-[10px] font-bold text-primary dark:text-blue-400">{avatarInitials(selectedUser.name)}</span>
                                                 </div>
                                             )}
                                             <span className="flex-1 text-sm font-bold text-main">
@@ -457,7 +458,7 @@ function ShareSetupContent() {
                                                         />
                                                     ) : (
                                                         <div className="w-6 h-6 rounded-full bg-primary-light/50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-                                                            <User className="w-3.5 h-3.5 text-primary dark:text-blue-400" />
+                                                            <span className="text-[10px] font-bold text-primary dark:text-blue-400">{avatarInitials(u.name)}</span>
                                                         </div>
                                                     )}
                                                     <div className="flex flex-col min-w-0">

@@ -1,3 +1,7 @@
+## 1.1.49 - 2026-12-31
+
+- **Avatar só da conta Google, sem upload nem Firebase Storage**: removida a opção de enviar foto em Configurações; o avatar exibido é o `photoURL` da conta Google, sincronizado em `users.photoURL` para os outros membros, com iniciais do nome quando não há foto. Bucket novo do Storage exige Blaze e o projeto precisa funcionar inteiro no Spark, então saíram também o SDK/configuração de Storage do app, `storage.rules`, `firebase.storage.json` e o passo de Storage do workflow do canário que falhava. Decisão do Paulo em 2026-12-31.
+
 ## 1.1.48 - 2026-12-31
 
 - **Deploy do canário também manual**: workflow de staging ganha `workflow_dispatch`, para disparar o deploy do canário pelo GitHub sem novo commit quando o push não disparar o Actions.

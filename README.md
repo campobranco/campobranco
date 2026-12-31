@@ -142,23 +142,12 @@ Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Ac
 
 > **Instalações que designavam o ADMIN pelo campo `role`:** configure o e-mail master antes de publicar esta versão. Perfis com `role: "ADMIN"` de outras contas passam a valer como PUBLICADOR; o app não altera esse campo, então corrija-o no Console do Firebase.
 
-### Regras do Storage
+### Avatar da conta Google
 
-O `storage.rules` segue o mesmo desenho: escrita em `/public/**` só para o e-mail master verificado, com o mesmo marcador e o mesmo script, que gera `storage.generated.rules` (fora do git).
-
-**Elas não entram no `firebase deploy` comum.** No canário deste repositório, o workflow de staging publica as regras de Storage a cada push na `dev`, junto das do Firestore. Nas demais instalações, a publicação é um passo à parte, porque pode mudar o comportamento do app:
-
-- o `storage.rules` cobre `avatars/{userId}` (foto de perfil gravada por `app/settings/page.tsx`: imagens raster até 5 MB, acesso somente do dono), `profiles/{userId}/**` (acesso somente do dono) e `public/**` (leitura aberta, escrita só do e-mail master verificado);
-- o `firebase.json` não publica regras de Storage desde março de 2026, então o que está valendo no seu projeto pode ter sido escrito no Console.
-
-Antes de publicar, compare o arquivo gerado com as regras atuais (Console → Storage → Rules) para não remover nenhuma exceção existente. Depois:
-
-```bash
-npx firebase-tools deploy --only storage --config firebase.storage.json --project <seu-projeto>
-```
+O projeto precisa funcionar inteiro no plano **Spark** (gratuito, sem cartão), para qualquer congregação instalar sozinha. Bucket novo do Firebase Storage exige o plano Blaze, então **o app não usa Storage nem upload de foto**: o avatar é o da conta Google (`photoURL` do Firebase Auth), sincronizado em `users.photoURL` para os outros membros verem. Sem foto no Google, o app mostra as iniciais do nome.
 
 ### Comandos de Deploy
-- Fazer deploy de regras do Firestore e hospedagem (sem as do Storage): `firebase deploy`
+- Fazer deploy de regras do Firestore e hospedagem: `firebase deploy`
 - Fazer deploy apenas das regras do Firestore: `npm run deploy:rules`
 - Fazer deploy apenas da hospedagem estática: `npm run deploy:hosting`
 

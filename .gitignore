@@ -111,7 +111,6 @@ firebase-debug.log*
 firestore-debug.log*
 # Gerado por scripts/build-firestore-rules.mjs: contém o e-mail master
 firestore.generated.rules
-storage.generated.rules
 ui-debug.log*
 
 # =====================

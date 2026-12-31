@@ -1,14 +1,13 @@
 /**
- * Gera `firestore.generated.rules` e `storage.generated.rules` a partir das regras versionadas,
+ * Gera `firestore.generated.rules` a partir das regras versionadas,
  * gravando o e-mail master desta instalação (NEXT_PUBLIC_MASTER_EMAIL, do ambiente ou dos
  * arquivos .env do Next).
  *
- * O `firebase deploy` roda este script sozinho (predeploy em firebase.json e firebase.storage.json).
+ * O `firebase deploy` roda este script sozinho (predeploy em firebase.json).
  *   node scripts/build-firestore-rules.mjs              # deploy: falha sem um e-mail válido
  *   node scripts/build-firestore-rules.mjs --emulator   # local: sem e-mail, não existe master
  *
- * --rules=<firestore|storage>   gera só essas regras
- * --out=<arquivo>               destino alternativo de um único arquivo (testes); sem --rules, firestore
+ * --out=<arquivo>               destino alternativo (testes)
  */
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,15 +19,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const emulator = process.argv.includes('--emulator');
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const out = option('out');
-const only = option('rules') ?? (out ? 'firestore' : undefined);
-if (only && !['firestore', 'storage'].includes(only)) {
-    console.error('--rules deve ser firestore ou storage.');
-    process.exit(1);
-}
-const builds = (only ? [only] : ['firestore', 'storage']).map(name => ({
-    source: `${name}.rules`,
-    target: resolve(root, out ?? `${name}.generated.rules`),
-}));
+const builds = [{ source: 'firestore.rules', target: resolve(root, out ?? 'firestore.generated.rules') }];
 
 // Mesma precedência de arquivos .env que o build do app usa, para tela e regras concordarem
 nextEnv.loadEnvConfig(root, emulator, { info: () => {}, error: console.error });

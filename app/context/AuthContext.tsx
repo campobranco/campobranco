@@ -12,7 +12,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { auth, db } from "@/lib/firebase";
 import { UserPermissions, getRoleFlags, checkPermission, isMasterEmail, resolveRole } from "@/lib/rbac";
 import { isAccountBeingDeleted } from "@/lib/contracts/mutations/accountMutations";
-import { ensureUserProfileMutation, updateUserNotificationsMutation } from "@/lib/contracts/mutations/authMutations";
+import { ensureUserProfileMutation, syncGoogleAvatarMutation, updateUserNotificationsMutation } from "@/lib/contracts/mutations/authMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
 
 // Tipagem do contexto de autenticação
@@ -157,6 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [notificationsEnabled, setNotificationsEnabledInternal] = useState(true);
     // Amarrado ao uid: a comprovação de um usuário nunca vale para outro
     const [termsCheck, setTermsCheck] = useState<{ uid: string; accepted: boolean } | null>(null);
+    const [avatarSyncKey, setAvatarSyncKey] = useState<string | null>(null);
     const termsAccepted = user && termsCheck?.uid === user.uid ? termsCheck.accepted : null;
 
     // Timeout de segurança para evitar loading infinito
@@ -266,6 +267,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     }
 
                     setProfileName(data.name || user.displayName || user.email);
+                    // Avatar só da conta Google: sincroniza no perfil para os
+                    // outros membros e limpa qualquer foto antiga de upload.
+                    const googlePhotoURL = user.photoURL || null;
+                    const syncKey = `${user.uid}:${googlePhotoURL || ''}`;
+                    if ((data.photoURL || null) !== googlePhotoURL && avatarSyncKey !== syncKey) {
+                        setAvatarSyncKey(syncKey);
+                        void syncGoogleAvatarMutation(user.uid, googlePhotoURL);
+                    }
                     setNotificationsEnabledInternal(data.notificationsEnabled ?? true);
                 } else {
                     // Cache sem o documento não prova que ele não existe: confirma no servidor antes de criar
@@ -288,7 +297,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     const res = await ensureUserProfileMutation({
                         uid: user.uid,
                         email: user.email,
-                        displayName: user.displayName
+                        displayName: user.displayName,
+                        photoURL: user.photoURL
                     });
 
                     if (!res.success) {

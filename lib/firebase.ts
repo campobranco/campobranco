@@ -49,9 +49,6 @@ if (process.env.NODE_ENV !== 'production' && firestoreEmulatorHost) {
     connectFirestoreEmulator(db, host, parseInt(port, 10));
 }
 
-import { getStorage, FirebaseStorage } from 'firebase/storage';
-
-// Initialize Firebase Storage
-const storage: FirebaseStorage = getStorage(app);
-
-export { app, auth, db, storage };
+// Sem Firebase Storage: bucket novo exige Blaze e o projeto precisa rodar no Spark.
+// O avatar é só o da conta Google (photoURL do Auth), sem upload.
+export { app, auth, db };

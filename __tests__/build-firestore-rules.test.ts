@@ -57,24 +57,10 @@ it('o arquivo versionado não tem e-mail e o deploy usa o gerado', () => {
     expect(firestore.predeploy).toBe('node scripts/build-firestore-rules.mjs');
 });
 
-it('gera as regras do Storage com o mesmo e-mail', () => {
-    expect(build('Master@Example.com', '--rules=storage').status).toBe(0);
-    const rules = readFileSync(out, 'utf8');
-    expect(rules).toContain('service firebase.storage');
-    expect(rules).toContain("return 'master@example.com';");
-    expect(rules).not.toContain('__MASTER_EMAIL__');
-});
-
-it('sem a variável, o Storage também falha e não deixa arquivo para publicar', () => {
-    writeFileSync(out, 'geração anterior');
-    expect(build('', '--rules=storage').status).toBe(1);
-    expect(existsSync(out)).toBe(false);
-});
-
-it('o Storage só publica por configuração à parte, nunca no deploy comum', () => {
-    expect(readFileSync('storage.rules', 'utf8')).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
-    const { storage } = JSON.parse(readFileSync('firebase.storage.json', 'utf8'));
-    expect(storage.rules).toBe('storage.generated.rules');
-    expect(storage.predeploy).toBe('node scripts/build-firestore-rules.mjs');
+it('o projeto não depende de Firebase Storage (bucket novo exige Blaze; o app roda no Spark)', () => {
+    expect(existsSync('storage.rules')).toBe(false);
+    expect(existsSync('firebase.storage.json')).toBe(false);
     expect(JSON.parse(readFileSync('firebase.json', 'utf8')).storage).toBeUndefined();
+    expect(readFileSync('.github/workflows/staging.yml', 'utf8')).not.toContain('storage');
+    expect(readFileSync('lib/firebase.ts', 'utf8')).not.toContain('firebase/storage');
 });

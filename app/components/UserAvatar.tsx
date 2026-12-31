@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getCachedUserSummary } from '@/lib/utils/userCache';
+import { avatarInitials, isGoogleAvatarUrl } from '@/lib/avatar';
 
 interface UserAvatarProps {
     userId?: string;
@@ -28,7 +29,7 @@ export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10
         const fetchUser = async () => {
             const data = await getCachedUserSummary(userId);
             if (isMounted && data) {
-                if (data.photoURL) setPhotoURL(data.photoURL);
+                if (isGoogleAvatarUrl(data.photoURL)) setPhotoURL(data.photoURL);
                 if (data.name) setDisplayName(data.name);
             }
         };
@@ -58,7 +59,7 @@ export default function UserAvatar({ userId, name, className = "w-6 h-6 text-[10
             className={`${className} rounded-full ring-2 ring-white bg-gray-200 flex items-center justify-center font-bold text-gray-600`}
             title={displayName}
         >
-            {displayName.charAt(0).toUpperCase()}
+            {avatarInitials(displayName)}
         </div>
     );
 }

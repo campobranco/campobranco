@@ -25,13 +25,12 @@ import {
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
     writeBatch
 } from 'firebase/firestore';
-import { db, auth, storage } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { getAppBaseUrl } from '@/lib/config';
 import { isMasterEmail, resolveRole } from '@/lib/rbac';
 import { ensureCongregationInviteToken } from '@/lib/utils/inviteToken';
 import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { AVATAR_INPUT_ACCEPT, getAvatarStoragePath, validateAvatarFile } from '@/lib/avatar-validation';
+import { avatarInitials, isGoogleAvatarUrl } from '@/lib/avatar';
 import {
     LogOut,
     User,
@@ -139,12 +138,9 @@ export default function SettingsPage() {
     const [generatingToken, setGeneratingToken] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showDangerZone, setShowDangerZone] = useState(false);
-const [selectedFile, setSelectedFile] = useState<File | null>(null);
-const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 const [avatarError, setAvatarError] = useState(false);
 const [brokenMemberAvatars, setBrokenMemberAvatars] = useState<Record<string, boolean>>({});
 useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
-const [uploading, setUploading] = useState(false);
 
     // Custom Permissions States
     const [selectedMemberForPermissions, setSelectedMemberForPermissions] = useState<any | null>(null);
@@ -780,30 +776,6 @@ const [uploading, setUploading] = useState(false);
             // Update display name in Auth
             await updateProfile(user, { displayName: editName });
 
-            // If new avatar selected, upload to Firebase Storage
-            if (selectedFile) {
-                const avatarCheck = validateAvatarFile(selectedFile);
-                if (!avatarCheck.valid) {
-                    toast.error(
-                        avatarCheck.reason === 'too-large'
-                            ? 'A foto deve ter no máximo 5 MB.'
-                            : 'Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.'
-                    );
-                    setSaving(false);
-                    setUploading(false);
-                    return;
-                }
-                setUploading(true);
-                const avatarRef = ref(storage, getAvatarStoragePath(user.uid));
-                await uploadBytes(avatarRef, selectedFile, { contentType: avatarCheck.contentType });
-                const downloadURL = await getDownloadURL(avatarRef);
-                // Update photoURL in Auth and Firestore
-                await updateProfile(user, { photoURL: downloadURL });
-                await updateDoc(userRef, { photoURL: downloadURL });
-                setSelectedFile(null);
-                setPreviewUrl(null);
-            }
-
             setShowEditModal(false);
             toast.success(t('settings.messages.profileSaved'));
             // Reload to reflect changes
@@ -815,7 +787,6 @@ const [uploading, setUploading] = useState(false);
             toast.error(t('settings.messages.profileError', { error: error.message || t('settings.messages.tryAgain') }));
         } finally {
             setSaving(false);
-            setUploading(false);
         }
     };
 
@@ -863,35 +834,13 @@ const [uploading, setUploading] = useState(false);
                     <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest pl-1">{t('settings.account.title')}</h2>
                     <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
                         <div className="flex items-center gap-3 sm:gap-4 w-full md:w-auto min-w-0 flex-1">
-                            <div className="w-16 h-16 shrink-0 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border cursor-pointer" onClick={() => document.getElementById('avatarInput')?.click()}>
-                                {previewUrl ? (
-                                    <img src={previewUrl} alt="Preview" width={64} height={64} className="rounded-full object-cover w-16 h-16" />
-                                ) : user.photoURL && !avatarError ? (
+                            <div className="w-16 h-16 shrink-0 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border">
+                                {isGoogleAvatarUrl(user.photoURL) && !avatarError ? (
                                     <img src={user.photoURL} alt="Avatar" width={64} height={64} className="rounded-full object-cover w-16 h-16" referrerPolicy="no-referrer" onError={() => setAvatarError(true)} />
                                 ) : (
-                                    <User className="w-8 h-8" />
+                                    <span>{avatarInitials(profileName || user.displayName || user.email)}</span>
                                 )}
                             </div>
-                            <input type="file" accept={AVATAR_INPUT_ACCEPT} id="avatarInput" className="hidden" onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                    const avatarCheck = validateAvatarFile(file);
-                                    if (!avatarCheck.valid) {
-                                        toast.error(
-                                            avatarCheck.reason === 'too-large'
-                                                ? 'A foto deve ter no máximo 5 MB.'
-                                                : 'Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.'
-                                        );
-                                        e.target.value = '';
-                                        return;
-                                    }
-                                    setSelectedFile(file);
-                                    setPreviewUrl(URL.createObjectURL(file));
-                                    setEditName(profileName || user.displayName || '');
-                                    setShowEditModal(true);
-                                    e.target.value = '';
-                                }
-                            }} />
                             <div className="min-w-0 flex-1">
                                 <h3 className="text-lg font-bold text-main">{profileName || user.displayName || t('settings.account.defaultUser')}</h3>
                                 <p className="text-muted text-[11px] sm:text-sm truncate" title={user.email || ''}>{user.email}</p>
@@ -1076,15 +1025,12 @@ const [uploading, setUploading] = useState(false);
                                         <h2 className="text-2xl font-bold text-main tracking-tight">{t('settings.account.editModal.title')}</h2>
                                         <p className="text-sm text-muted font-medium tracking-tight">{t('settings.account.editModal.subtitle')}</p>
                                     </div>
-                                    <button onClick={() => { setShowEditModal(false); setSelectedFile(null); setPreviewUrl(null); }} className="p-2 hover:bg-background rounded-full transition-colors">
+                                    <button onClick={() => setShowEditModal(false)} className="p-2 hover:bg-background rounded-full transition-colors">
                                         <X className="w-6 h-6 text-muted" />
                                     </button>
                                 </div>
 
                                 <div className="space-y-6">
-                                    {previewUrl && (
-                                        <img src={previewUrl} alt="" width={96} height={96} className="mx-auto rounded-full object-cover w-24 h-24" />
-                                    )}
                                     <div className="space-y-1.5">
                                         <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('settings.account.editModal.displayNameLabel')}</label>
                                         <input
@@ -1315,7 +1261,7 @@ const [uploading, setUploading] = useState(false);
                                             <div key={member.id} className="flex items-center justify-between gap-2 p-3 bg-background rounded-lg border border-surface-border">
                                                 <div className="flex items-center gap-3 min-w-0 flex-1">
                                                     <div className="w-10 h-10 shrink-0 bg-surface rounded-full flex items-center justify-center text-muted font-bold border border-surface-border shadow-sm">
-                                                        {member.photoURL && !brokenMemberAvatars[member.id] ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" onError={() => setBrokenMemberAvatars(prev => ({ ...prev, [member.id]: true }))} /> : <User className="w-5 h-5" />}
+                                                        {isGoogleAvatarUrl(member.photoURL) && !brokenMemberAvatars[member.id] ? <img src={member.photoURL} alt={member.name || 'Avatar'} width={40} height={40} className="rounded-full object-cover w-10 h-10" referrerPolicy="no-referrer" onError={() => setBrokenMemberAvatars(prev => ({ ...prev, [member.id]: true }))} /> : <span className="text-xs font-bold">{avatarInitials(member.name || member.email)}</span>}
                                                     </div>
                                                     <div className="min-w-0 flex-1">
                                                         <h4 className="font-bold text-sm text-main">{member.name || member.email?.split('@')[0]}</h4>

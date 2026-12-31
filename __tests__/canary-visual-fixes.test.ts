@@ -39,9 +39,9 @@ describe('correções visuais do canário v1.1.36', () => {
 
     it('app/settings/page.tsx tem fallback onError para avatar do perfil e da lista de membros', () => {
         const settings = source('app/settings/page.tsx');
-        expect(settings).toContain('user.photoURL && !avatarError');
+        expect(settings).toContain('isGoogleAvatarUrl(user.photoURL) && !avatarError');
         expect(settings).toContain('onError={() => setAvatarError(true)}');
-        expect(settings).toContain('member.photoURL && !brokenMemberAvatars[member.id]');
+        expect(settings).toContain('isGoogleAvatarUrl(member.photoURL) && !brokenMemberAvatars[member.id]');
         expect(settings).toContain('onError={() => setBrokenMemberAvatars');
     });
 

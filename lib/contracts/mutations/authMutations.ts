@@ -1,4 +1,4 @@
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, getDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, getDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { MutationResult } from './types';
 import { logActivity } from '@/lib/services/audit_logs';
@@ -7,6 +7,7 @@ export interface EnsureUserProfileInput {
     uid: string;
     email: string | null;
     displayName: string | null;
+    photoURL?: string | null;
     existingData?: any; // Se null, perfil não existe
 }
 
@@ -76,6 +77,7 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
                 circuitId: preCreatedData?.circuitId || null,
                 circuitCode: finalCircuitCode,
                 permissions: finalPermissions,
+                photoURL: input.photoURL || null,
                 updatedAt: serverTimestamp(),
                 createdAt: preCreatedData?.createdAt || serverTimestamp(),
             });
@@ -111,6 +113,18 @@ export async function ensureUserProfileMutation(input: EnsureUserProfileInput): 
 export interface UpdateUserNotificationsInput {
     uid: string;
     enabled: boolean;
+}
+
+/** Mantém users.photoURL igual ao avatar da conta Google, para os outros membros. */
+export async function syncGoogleAvatarMutation(uid: string, photoURL: string | null): Promise<MutationResult> {
+    if (!uid) return { success: false, message: 'UID do usuário obrigatório.' };
+    try {
+        await updateDoc(doc(db, 'users', uid), { photoURL: photoURL || null, updatedAt: serverTimestamp() });
+        return { success: true };
+    } catch (error: any) {
+        console.error('[AUTH MUTATION] Erro ao sincronizar avatar do Google:', error);
+        return { success: false, message: error.message };
+    }
 }
 
 export async function updateUserNotificationsMutation(input: UpdateUserNotificationsInput): Promise<MutationResult> {

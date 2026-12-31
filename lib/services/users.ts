@@ -12,6 +12,7 @@ import {
     deleteDoc
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isGoogleAvatarUrl } from '@/lib/avatar';
 
 const TABLE = 'users';
 
@@ -34,7 +35,7 @@ export async function getCongregationUsers(congregationId: string) {
                 name: data.name || data.displayName || 'Sem Nome',
                 email: data.email,
                 role: data.role || 'PUBLICADOR',
-                avatarUrl: data.photoURL || null
+                avatarUrl: isGoogleAvatarUrl(data.photoURL) ? data.photoURL : null
             };
         });
 

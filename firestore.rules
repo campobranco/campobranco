@@ -344,6 +344,17 @@ service cloud.firestore {
       );
     }
 
+    // Avatar é só o da conta Google: photoURL do Auth sincronizado em
+    // users.photoURL. Sem upload e sem Firebase Storage (bucket novo exige
+    // Blaze; o projeto precisa rodar no Spark).
+    function validPhotoURL(data) {
+      let photo = data.get('photoURL', null);
+      return photo == null || (
+        photo is string && photo.size() <= 2048 &&
+        photo.matches('https://[A-Za-z0-9-]+\\.googleusercontent\\.com/[^\\s]+')
+      );
+    }
+
     // --- ATUALIZAÇÃO DE USUÁRIOS ---
     // Separada em "próprio perfil" e "perfil de outra pessoa" para que cada requisição avalie
     // só o necessário. Uma sequência única de condições estourava o limite de expressões.
@@ -566,7 +577,7 @@ service cloud.firestore {
         // SC: também pelo circuito da congregação do membro
         isSameCircuit(resource.data.get('congregationId', null))
       );
-      allow create: if isAuthenticated() && createsNoAdmin(request.resource.data) &&
+      allow create: if isAuthenticated() && validPhotoURL(request.resource.data) && createsNoAdmin(request.resource.data) &&
         !claimsMasterEmail(request.resource.data) &&
         hasScopeForRole(request.resource.data) && inheritsCircuit(request.resource.data) && (
         isAdmin() ||
@@ -583,7 +594,7 @@ service cloud.firestore {
         ))
       );
       // O master entra e sai de congregação pelo painel sem gravar circuitCode: o escopo não vale para o próprio perfil
-      allow update: if isAuthenticated() && keepsAdminUntouched() &&
+      allow update: if isAuthenticated() && (!('photoURL' in request.resource.data.diff(resource.data).affectedKeys()) || validPhotoURL(request.resource.data)) && keepsAdminUntouched() &&
         (keepsScope() || (request.auth.uid == userId && isMaster())) &&
         (!('email' in request.resource.data.diff(resource.data).affectedKeys()) || !claimsMasterEmail(request.resource.data)) && (
         isAdmin() ||
