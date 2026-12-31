@@ -1,3 +1,7 @@
+## 1.1.61 - 2026-12-31
+
+- **Seção "O Circuito" soma todas as congregações**: os residentes do circuito passam a ser contados como na congregação (número informado; sem ele, casal conta 2 e os demais 1), em vez de somar só os endereços com número preenchido. A cobertura também passa a usar a mesma regra: considera data manual e última visita além das devoluções, não conta identificador que não é mapa e arredonda para baixo. Pedido do Paulo.
+
 ## 1.1.60 - 2026-12-31
 
 - **Menu de membro: cores e duas opções ao remover Superintendente de Serviço**: designar privilégio aparece verde e remover privilégio laranja (remover Superintendente de Serviço estava verde e designar Superintendente de Serviço estava âmbar). Quem é Superintendente de Serviço agora tem exatamente duas opções de remover, ambas laranja: "passa a Publicador" e "passa a Servo de Territórios", gravando o papel de destino escolhido. Pedido do Paulo.

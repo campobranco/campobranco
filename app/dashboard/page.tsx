@@ -7,6 +7,9 @@ import { removeCardResponsibleMutation as removeCardResponsible } from "@/lib/co
 import { formatExpirationTime } from "@/lib/utils/formatters";
 import { expandSharedListCards } from "@/lib/utils/cardDisplay";
 import { fetchTerritorySummaries } from "@/lib/utils/territorySummaries";
+import { fetchCircuitStats } from "@/lib/utils/circuitStats";
+import { totalResidents } from "@/lib/utils/residents";
+import { isWithin, lastWorkMs } from "@/lib/utils/coverage";
 import { useAuth } from "@/app/context/AuthContext";
 import { canRemoveResponsible, canDeleteCard, canUseCardLink, hasCardMenuOptions } from "@/lib/rbac";
 import {
@@ -18,8 +21,6 @@ import {
     and,
     limit,
     getCountFromServer,
-    getAggregateFromServer,
-    sum,
     serverTimestamp,
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -291,81 +292,15 @@ export default function DashboardPage() {
                         setStats(prev => ({ ...prev, cities: 0, maps: 0, addresses: 0, visits: 0, coverage: 0 }));
                         return;
                     }
-                    const [congsSnap, circuitSnap] = await Promise.all([
-                        getDocs(query(collection(db, 'congregations'), where('circuitCode', '==', circuitId))),
-                        getDocs(query(collection(db, 'circuits'), where('code', '==', circuitId), limit(1))),
-                    ]);
-                    const circuitData = circuitSnap.docs[0]?.data() as any;
-                    const circuitCat = circuitData?.category || null;
+                    const circuitSnap = await getDocs(query(collection(db, 'circuits'), where('code', '==', circuitId), limit(1)));
+                    const circuitCat = (circuitSnap.docs[0]?.data() as any)?.category || null;
                     setCircuitCategory(circuitCat);
-                    const congIds = congsSnap.docs.map(d => d.id);
-                    const hasNonTraditional = circuitCat === 'SIGN_LANGUAGE' || circuitCat === 'FOREIGN_LANGUAGE';
-                    if (congIds.length === 0) {
-                        setStats(prev => ({ ...prev, cities: 0, maps: 0, addresses: 0, visits: 0, residents: 0, coverage: 0 }));
-                        return;
-                    }
-
-                    let citiesCount = 0;
-                    let territoriesCount = 0;
-                    let addressesCount = 0;
-                    let visitsCount = 0;
-                    let residentsCount = 0;
-                    const coveredTerritoryIds = new Set<string>();
-                    const { start: syStart, end: syEnd } = getServiceYearRange(getServiceYear());
-                    const syStartMs = syStart.getTime();
-                    const syEndMs = syEnd.getTime();
-
-                    // Lotes de 8: para o SC sem congregação as regras leem cada congregação do `in`,
-                    // e uma consulta permite no máximo 10 leituras nas regras.
-                    for (let i = 0; i < congIds.length; i += 8) {
-                        const chunk = congIds.slice(i, i + 8);
-                        const activeAddrQ = query(collection(db, 'addresses'), where('congregationId', 'in', chunk), where('isActive', '==', true));
-                        const [cCount, tCount, aCount, vCount, historySnap, resAgg] = await Promise.all([
-                            getCountFromServer(query(collection(db, 'cities'), where('congregationId', 'in', chunk))),
-                            getCountFromServer(query(collection(db, 'territories'), where('congregationId', 'in', chunk))),
-                            getCountFromServer(activeAddrQ),
-                            getCountFromServer(query(collection(db, 'visits'), where('congregationId', 'in', chunk))),
-                            getDocs(query(collection(db, 'shared_lists'), where('congregationId', 'in', chunk), where('status', 'in', ['completed', 'archived']))),
-                            hasNonTraditional ? getAggregateFromServer(activeAddrQ, { totalResidents: sum('residentsCount') }) : Promise.resolve(null),
-                        ]);
-                        citiesCount += cCount.data().count;
-                        territoriesCount += tCount.data().count;
-                        addressesCount += aCount.data().count;
-                        visitsCount += vCount.data().count;
-                        if (resAgg) {
-                            residentsCount += resAgg.data().totalResidents || 0;
-                        }
-                        historySnap.docs.forEach(d => {
-                            const data = d.data() as any;
-                            const retMs = data.returnedAt?.toDate ? data.returnedAt.toDate().getTime() : (data.returnedAt ? new Date(data.returnedAt).getTime() : 0);
-                            if (retMs >= syStartMs && retMs <= syEndMs) {
-                                if (data.territoryId) coveredTerritoryIds.add(data.territoryId);
-                                if (Array.isArray(data.items)) {
-                                    data.items.forEach((id: string) => id && coveredTerritoryIds.add(id));
-                                }
-                            }
-                        });
-                    }
-
-                    const coveragePct = territoriesCount > 0
-                        ? Math.min(100, Math.round((coveredTerritoryIds.size / territoriesCount) * 100))
-                        : 0;
-
-                    setStats(prev => ({
-                        ...prev,
-                        cities: citiesCount,
-                        maps: territoriesCount,
-                        addresses: addressesCount,
-                        visits: visitsCount,
-                        residents: residentsCount,
-                        coverage: coveragePct,
-                    }));
-                    setScCongregations(
-                        congsSnap.docs.map(d => {
-                            const data = d.data() as any;
-                            return { id: d.id, name: data.name || d.id, code: data.code };
-                        })
-                    );
+                    const { congregations: circuitCongs, ...totals } = await fetchCircuitStats(db, circuitId, {
+                        includeResidents: circuitCat === 'SIGN_LANGUAGE' || circuitCat === 'FOREIGN_LANGUAGE',
+                        serviceYear: getServiceYearRange(getServiceYear()),
+                    });
+                    setStats(prev => ({ ...prev, ...totals }));
+                    setScCongregations(circuitCongs);
                     return;
                 }
                 const pointsRef = collection(db, 'witnessing_points');
@@ -438,13 +373,9 @@ export default function DashboardPage() {
                 let coveredCount = 0;
 
                 validTerritories.forEach((t: any) => {
-                    let lastWork = 0;
-                    if (t.manualLastCompletedDate) lastWork = t.manualLastCompletedDate.toDate ? t.manualLastCompletedDate.toDate().getTime() : new Date(t.manualLastCompletedDate).getTime();
-                    else if (t.lastVisit) lastWork = t.lastVisit.toDate ? t.lastVisit.toDate().getTime() : new Date(t.lastVisit).getTime();
-                    const hWork = latestWorkMap.get(t.id) || 0;
-                    if (hWork > lastWork) lastWork = hWork;
+                    const lastWork = lastWorkMs(t, latestWorkMap.get(t.id) || 0);
                     const lwDate = lastWork > 0 ? new Date(lastWork) : null;
-                    if (lwDate && lwDate >= syStart && lwDate <= syEnd) coveredCount++;
+                    if (isWithin(lastWork, syStart, syEnd)) coveredCount++;
 
                     let lastAny = lastWork;
                     const hAny = latestAnyMap.get(t.id) || 0;
@@ -507,20 +438,11 @@ export default function DashboardPage() {
                     }));
                 setActiveWitnessingPoints(activePoints);
 
-                const totalResidents = addressesSnap.docs.reduce((sum, docSnap) => {
-                    const d = docSnap.data() as any;
-                    if (typeof d.residentsCount === 'number' && d.residentsCount > 0) {
-                        return sum + d.residentsCount;
-                    }
-                    if (String(d.gender || '').toUpperCase() === 'CASAL') {
-                        return sum + 2;
-                    }
-                    return sum + 1;
-                }, 0);
+                const residents = totalResidents(addressesSnap.docs.map(d => d.data()));
 
                 setStats({
                     congregations: congregationId ? 1 : 0, cities: citiesData.length, maps: validTerritories.length,
-                    visits: visitsCountSnap.data().count, addresses: addressesSnap.size, residents: totalResidents, publicWitnessing: pointsSnap.size,
+                    visits: visitsCountSnap.data().count, addresses: addressesSnap.size, residents, publicWitnessing: pointsSnap.size,
                     revisits: 0, pubs: 0, coverage: validTerritories.length > 0 ? Math.floor((coveredCount / validTerritories.length) * 100) : 0
                 });
             } catch (e) {
