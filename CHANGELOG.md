@@ -1,3 +1,7 @@
+## 1.1.51 - 2026-12-31
+
+- **Link compartilhado sem cobertura fantasma**: um link recém-gerado mostrava cobertura (ex.: 50%, 1 de 2) sem nenhuma visita, porque o status antigo gravado no retrato contava mesmo sem visita no ciclo atual. Agora, endereço sem visita no ciclo volta a não trabalhado, ao gerar de novo e ao abrir o link com login; o progresso do cartão é recalculado junto na geração. Visitas do ciclo, "não visitar" e o histórico ficam, e nada é zerado se as visitas não puderem ser lidas do servidor. As regras do Firestore passam a aceitar o progresso na troca do link de cartão ativo.
+
 ## 1.1.50 - 2026-12-31
 
 - **Login Google no celular/PWA ("missing initial state")**: o app servido em `<projeto>.web.app` usava `authDomain` em `<projeto>.firebaseapp.com`; com storage particionado, o helper de login em outro site perdia o `sessionStorage` e o login quebrava no celular. Agora, servido por `*.web.app` ou `*.firebaseapp.com`, o `authDomain` é o próprio domínio (o Firebase Hosting serve `/__/auth/*` nos dois, sem custo, Spark). PWA instalado usa `signInWithRedirect` na mesma janela (popup vira aba separada e perde o opener), navegador usa popup com fallback para redirect se bloqueado, e a volta do redirect é finalizada com `getRedirectResult`. Pré-requisito no Console: autorizar `https://<dominio>/__/auth/handler` no provedor Google e o domínio em Authentication → Authorized domains (README).

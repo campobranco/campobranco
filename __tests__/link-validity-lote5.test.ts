@@ -116,13 +116,14 @@ describe('gerar de novo substitui o link do cartão ativo', () => {
 
     it('o trabalho continua: responsável, ciclo, progresso e andamento', async () => {
         await generate();
-        list().progress = 40;
+        list().progress = 100;
         list().assignedAt = 'ANTES';
         addressSnapshot().data.visitStatus = 'contacted';
+        mockDocs.set('visits/v1', { sharedListId: 'terrA', addressId: 'addrA', status: 'contacted' });
 
         await generate();
 
-        expect(list()).toMatchObject({ status: 'active', assignedTo: 'pubA', progress: 40, assignedAt: 'ANTES' });
+        expect(list()).toMatchObject({ status: 'active', assignedTo: 'pubA', progress: 100, assignedAt: 'ANTES' });
         expect(addressSnapshot().data.visitStatus).toBe('contacted');
     });
 

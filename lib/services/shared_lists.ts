@@ -88,6 +88,49 @@ function getTimestampMs(val: any): number {
     return 0;
 }
 
+// O cartão é reaproveitado (mesmo ID) a cada designação: só contam as visitas a partir da atual
+function visitsOfCurrentCycle<T extends { createdAt?: any }>(visits: T[], list: any): T[] {
+    const assignedTime = getTimestampMs(list.assignedAt || list.createdAt);
+    if (assignedTime <= 0) return visits;
+    // Tolerância de 5 segundos para eventuais diferenças no relógio de atribuição do servidor
+    return visits.filter(v => {
+        const vTime = getTimestampMs(v.createdAt);
+        return vTime === 0 || vTime >= assignedTime - 5000;
+    });
+}
+
+/**
+ * Retratos de endereço cujo status não bate com as visitas do ciclo atual. Sem visita no ciclo,
+ * volta a 'none'. "Não visitar" é marcação do endereço e fica. Com \`complete\` falso (visitas
+ * vindas do cache, possivelmente parciais) nada é zerado.
+ */
+function outdatedAddressStatuses<T extends { data: () => any; id: string }>(
+    snapshotDocs: T[],
+    cycleVisits: any[],
+    complete: boolean
+): { snapDoc: T; itemId: string; status: string }[] {
+    const latestByAddress = pickLatestVisitByAddress(cycleVisits.filter(v => v.status));
+    return snapshotDocs.flatMap((snapDoc) => {
+        const snapData = snapDoc.data() as any;
+        if (snapData.type !== 'address' && snapData.data?.street === undefined) return [];
+
+        const itemId = snapData.itemId || snapDoc.id;
+        const current = snapData.data?.visitStatus || 'none';
+        const status = latestByAddress.get(itemId)?.status || (complete ? 'none' : current);
+        return current === 'doNotVisit' || current === status ? [] : [{ snapDoc, itemId, status }];
+    });
+}
+
+// Mesma conta da tela de cobertura: endereços ativos do cartão, e todo status além de 'none'
+// (inclusive "não visitar") conta. Sem endereço, undefined: o progresso gravado não muda.
+function coverageProgress(addresses: Map<string, any>, territoryIds: string[]): number | undefined {
+    const active = Array.from(addresses.values())
+        .filter(a => a.isActive !== false && territoryIds.includes(a.territoryId));
+    if (active.length === 0) return undefined;
+    const processed = active.filter(a => a.visitStatus && a.visitStatus !== 'none').length;
+    return Math.round((processed / active.length) * 100);
+}
+
 function coerceToArrays(territory: any): {
     activeLinkIds: string[];
     assignedToUsers: string[];
@@ -182,9 +225,36 @@ export async function createSharedList(data: {
 
         // Cartão já ativo: os retratos existentes guardam o andamento, só o prazo muda
         const listSnapshotIds = new Set<string>();
-        if ((await getDoc(listRef)).data()?.status === 'active') {
-            (await getDocs(query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', businessKey))))
-                .docs.forEach(d => listSnapshotIds.add(d.id));
+        // Status sem visita no ciclo atual não é andamento: sai junto com o link antigo
+        const outdatedStatuses = new Map<string, string>();
+        // Sai dos status que sobram; sem as visitas, fica como está
+        let progress: number | undefined;
+        const currentList = (await getDoc(listRef)).data();
+        if (currentList?.status === 'active') {
+            const snapshots = (await getDocs(query(collection(db, SNAPSHOTS_TABLE), where('sharedListId', '==', businessKey)))).docs;
+            snapshots.forEach(d => listSnapshotIds.add(d.id));
+            try {
+                const visitsSnap = await getDocs(query(collection(db, VISITS_TABLE), where('sharedListId', '==', businessKey)));
+                const cycleVisits = visitsOfCurrentCycle(visitsSnap.docs.map(d => d.data() as any), currentList);
+                const complete = !visitsSnap.metadata?.fromCache;
+                outdatedAddressStatuses(snapshots, cycleVisits, complete)
+                    .forEach(({ snapDoc, status }) => outdatedStatuses.set(snapDoc.id, status));
+
+                if (complete) {
+                    // Endereços cadastrados depois entram neste link; o retrato existente prevalece
+                    const addresses = new Map<string, any>(snapshotItems
+                        .filter(item => item.type === 'address')
+                        .map(item => [`${businessKey}_${item.itemId}`, item.data]));
+                    snapshots.forEach(d => {
+                        const status = outdatedStatuses.get(d.id);
+                        addresses.set(d.id, { ...d.data().data, ...(status ? { visitStatus: status } : {}) });
+                    });
+                    progress = coverageProgress(addresses, data.items);
+                }
+            } catch (err) {
+                // Sem ler as visitas não se mexe no andamento; a leitura autenticada do link corrige depois
+                console.warn('[createSharedList] Visitas não lidas, status dos retratos mantido:', err);
+            }
         }
 
         let resultLink: any = null;
@@ -227,6 +297,7 @@ export async function createSharedList(data: {
                         expiresAt: ttlTimestamp,
                         updatedAt: serverTimestamp(),
                         ...(assigns ? { assignedTo: data.assignedTo, assignedName: data.assignedName } : {}),
+                        ...(progress !== undefined ? { progress } : {}),
                     };
                     transaction.update(listRef, replacement);
 
@@ -244,7 +315,11 @@ export async function createSharedList(data: {
                         if (!listSnapshotIds.has(snapDocId)) writeSnapshot(transaction, item);
                     });
                     listSnapshotIds.forEach(snapDocId => {
-                        transaction.update(doc(db, SNAPSHOTS_TABLE, snapDocId), { ttlExpiresAt: ttlTimestamp });
+                        const status = outdatedStatuses.get(snapDocId);
+                        transaction.update(doc(db, SNAPSHOTS_TABLE, snapDocId), {
+                            ttlExpiresAt: ttlTimestamp,
+                            ...(status ? { 'data.visitStatus': status } : {})
+                        });
                     });
 
                     resultLink = {
@@ -581,60 +656,21 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
             const rawVisits: any[] = visitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
             // Filtrar visitas para considerar apenas as realizadas no ciclo da designação ATUAL (a partir de assignedAt / createdAt)
-            const rawAssignedAt = list.assignedAt || list.createdAt;
-            const assignedTime = getTimestampMs(rawAssignedAt);
+            visits = visitsOfCurrentCycle(rawVisits, list);
 
-            if (assignedTime > 0) {
-                // Tolerância de 5 segundos para eventuais diferenças no relógio de atribuição do servidor
-                const threshold = assignedTime - 5000;
-                visits = rawVisits.filter(v => {
-                    const vTime = getTimestampMs(v.createdAt);
-                    return vTime === 0 || vTime >= threshold;
-                });
-            } else {
-                visits = rawVisits;
-            }
-
-            // Auto-sincroniza snapshots legados quando o usuário autenticado lê as visitas
-            if (visits.length > 0 && snapshotsSnap.docs.length > 0) {
-                const latestStatusByAddress = new Map<string, { status: string; time: number }>();
-                for (const v of visits) {
-                    if (!v.addressId || !v.status) continue;
-                    const vTime = getTimestampMs(v.createdAt);
-                    const prev = latestStatusByAddress.get(v.addressId);
-                    if (!prev || vTime >= prev.time) {
-                        latestStatusByAddress.set(v.addressId, { status: v.status, time: vTime });
-                    }
-                }
-
+            // Auto-sincroniza os retratos com as visitas do ciclo quando o usuário autenticado as lê:
+            // a tela e quem abre sem login passam a ver o mesmo
+            const outdated = outdatedAddressStatuses(snapshotsSnap.docs, visits, !visitsSnap.metadata?.fromCache);
+            if (outdated.length > 0) {
                 const syncBatch = writeBatch(db);
-                let syncCount = 0;
-
-                snapshotsSnap.docs.forEach((snapDoc) => {
-                    const snapData = snapDoc.data() as any;
-                    const itemId = snapData.itemId || snapDoc.id;
-                    const isAddressSnap = snapData.type === 'address' || snapData.data?.street !== undefined;
-                    if (!isAddressSnap) return;
-
-                    const latest = latestStatusByAddress.get(itemId);
-                    if (!latest) return;
-
-                    const currentSnapStatus = snapData.data?.visitStatus || 'none';
-                    if (currentSnapStatus !== 'doNotVisit' && currentSnapStatus !== latest.status) {
-                        syncBatch.update(snapDoc.ref, { 'data.visitStatus': latest.status });
-                        syncCount++;
-                        const memItem = itemsMap.get(itemId);
-                        if (memItem?.data) {
-                            memItem.data.visitStatus = latest.status;
-                        }
-                    }
+                outdated.forEach(({ snapDoc, itemId, status }) => {
+                    syncBatch.update(snapDoc.ref, { 'data.visitStatus': status });
+                    const memItem = itemsMap.get(itemId);
+                    if (memItem?.data) memItem.data.visitStatus = status;
                 });
-
-                if (syncCount > 0) {
-                    syncBatch.commit().catch((syncErr) => {
-                        console.warn('[getSharedListWithData] Falha ao auto-sincronizar snapshots:', syncErr);
-                    });
-                }
+                syncBatch.commit().catch((syncErr) => {
+                    console.warn('[getSharedListWithData] Falha ao auto-sincronizar snapshots:', syncErr);
+                });
             }
 
             // Auto-sincroniza coordenadas/links faltantes de snapshots legados para usuários autenticados

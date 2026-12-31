@@ -1041,14 +1041,14 @@ service cloud.firestore {
           request.resource.data.get('status', '') == 'active' &&
           request.resource.data.get('createdAt', null) == request.time &&
           canGenerateLink(resource.data.get('congregationId', null))) ||
-        // Gerar de novo o link de um cartão ativo: troca token e validade; só designa quem
-        // ainda não tem responsável
+        // Gerar de novo o link de um cartão ativo: troca token e validade e acerta o progresso;
+        // só designa quem ainda não tem responsável
         (resource.data.get('status', '') == 'active' &&
           resource.data.get('title', '') != 'Registro Manual' &&
           request.resource.data.get('status', '') == 'active' &&
           'shareToken' in request.resource.data.diff(resource.data).affectedKeys() &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['shareToken', 'expiresAt', 'version', 'updatedAt', 'assignedTo', 'assignedName']) &&
+            .hasOnly(['shareToken', 'expiresAt', 'version', 'updatedAt', 'assignedTo', 'assignedName', 'progress']) &&
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedTo', 'assignedName']) ||
             (resource.data.get('assignedTo', null) in [null, ''] && resource.data.get('assignedName', null) in [null, ''])) &&
           canGenerateLink(resource.data.get('congregationId', null))) ||
