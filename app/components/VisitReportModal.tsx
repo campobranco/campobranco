@@ -202,9 +202,8 @@ export default function VisitReportModal({
         }
 
         const revisitingChange = revisit && revisit.checked !== revisit.saved ? revisit.checked : undefined;
-        // Quem revisita é quem está marcando, salvo se o nome do campo foi trocado
-        const nameKept = recordedName !== undefined && publisherName.trim() === recordedName.trim();
-        const revisitingName = ((nameKept && myName) || publisherName).trim();
+        // Quem revisita é o nome que está no campo
+        const revisitingName = publisherName.trim();
         if (revisitingChange && !revisitingName) {
             toast.error(t('visitReport.revisitingNameRequired'));
             return;

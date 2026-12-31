@@ -155,6 +155,11 @@ describe('telas', () => {
         expect(modal).toContain('recordedName === undefined && !publisherName');
     });
 
+    it('"revisitando" leva o nome do campo, não o de quem edita', () => {
+        const modal = source('app/components/VisitReportModal.tsx');
+        expect(modal).toContain('const revisitingName = publisherName.trim();');
+    });
+
     it('o histórico não tem campo para mudar a data', () => {
         const history = source('app/components/Dashboard/VisitsHistory.tsx');
         expect(history).not.toContain('datetime-local');

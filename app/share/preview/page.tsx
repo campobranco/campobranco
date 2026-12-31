@@ -101,6 +101,7 @@ function SharedPreviewContent() {
     const [items, setItems] = useState<PreviewItem[]>([]);
     const [pageCongregationId, setPageCongregationId] = useState<string | null>(null);
     const [cardStatus, setCardStatus] = useState<string | null>(null);
+    const [territoryReturned, setTerritoryReturned] = useState(false);
     const [cardCircuit, setCardCircuit] = useState<string | null>(null);
     const [referencePoints, setReferencePoints] = useState<any[]>([]);
     const [visits, setVisits] = useState<any[]>([]);
@@ -158,6 +159,7 @@ function SharedPreviewContent() {
                 return;
             }
             const mainData = { ...(mainDataRaw.data || mainDataRaw), id: mainDataRaw.itemId || mainDataRaw.id };
+            setTerritoryReturned(type === 'territory' && mainData.visitStatus === 'completed');
 
             // 3. Process Addresses
             // Filter snapshots to get only relevant addresses for this territory/city
@@ -668,7 +670,7 @@ function SharedPreviewContent() {
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         setActiveDropdownId(null);
-                                        if (user && cardStatus === 'completed' &&
+                                        if (user && (cardStatus === 'completed' || territoryReturned) &&
                                             !caresForCongregation({ role, congregationId: userCongregationId, circuitId, canEditMaps }, pageCongregationId, cardCircuit)) {
                                             toast.error(RETURNED_CARD_MESSAGE);
                                         } else if (user) {

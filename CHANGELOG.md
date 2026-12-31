@@ -1,3 +1,7 @@
+## 1.1.43 - 2026-12-30
+
+- **Decisões do Paulo e território devolvido sozinho**: "revisitando" leva o nome do campo; nova passagem pelo mesmo link dias depois edita a visita anterior sem mudar a data; outra pessoa pelo mesmo link tira o "não visitar" editando a visita que marcou. Território devolvido sozinho pelo botão do cartão (cartão segue ativo) não recebe visita nem edição até ser retomado, pelo link, pelo histórico e no "todas trabalhadas" (que pula o território devolvido no mapa inteiro), com ou sem validade no link. Quem cuida dos territórios segue podendo trabalhar, como no lote 2.
+
 ## 1.1.42 - 2026-12-30
 
 - **Fixes visuais do canário**: tiles do Leaflet, avatar do perfil em Configurações e navegação inferior em Notificações.

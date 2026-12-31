@@ -38,8 +38,20 @@ function currentCycle<T extends { data: () => any }>(visitDocs: T[], list: any):
     });
 }
 
-async function assertCardNotReturned(list: any) {
-    if (list.status !== 'completed') return;
+// Devolução de um território só (botão do cartão): o cartão segue ativo e a marca fica no
+// snapshot do território, desfeita ao retomar
+async function isTerritoryReturned(shareId: string, territoryId: string | undefined) {
+    if (!territoryId) return false;
+    const snaps = await getDocs(query(
+        collection(db, 'shared_list_snapshots'),
+        where('sharedListId', '==', shareId),
+        where('itemId', '==', territoryId)
+    ));
+    return snaps.docs.some(d => d.data().data?.visitStatus === 'completed');
+}
+
+async function assertCardNotReturned(shareId: string, list: any, territoryId: string | undefined) {
+    if (list.status !== 'completed' && !(await isTerritoryReturned(shareId, territoryId))) return;
     const uid = auth.currentUser?.uid;
     const user = uid ? (await getDoc(doc(db, 'users', uid))).data() : undefined;
     const role = resolveRole(user?.role, isMasterEmail(auth.currentUser?.email));
@@ -56,16 +68,21 @@ async function assertCardNotReturned(list: any) {
 }
 
 /**
- * Edição e exclusão pelo histórico: barra a visita do ciclo atual de um cartão devolvido
- * enquanto correm as 24h. Depois delas, ou em ciclo anterior, nada muda.
+ * Edição e exclusão pelo histórico: barra a visita do ciclo atual de um cartão ou território
+ * devolvido enquanto o link vale. Depois disso, ou em ciclo anterior, nada muda.
  */
 export async function assertVisitNotReturned(visitId: string) {
     const visit = await getDoc(doc(db, TABLE, visitId));
     const listId = visit.data()?.sharedListId;
     if (!listId) return;
     const list = (await getDoc(doc(db, 'shared_lists', listId))).data();
-    if (!list?.expiresAt || getVisitTimestampMs({ createdAt: list.expiresAt }) <= Date.now()) return;
-    if (currentCycle([visit as { data: () => any }], list).length) await assertCardNotReturned(list);
+    if (!list) return;
+    // Devolvido sem validade é registro antigo: não há link a retomar
+    if (!list.expiresAt && list.status === 'completed') return;
+    if (list.expiresAt && getVisitTimestampMs({ createdAt: list.expiresAt }) <= Date.now()) return;
+    if (currentCycle([visit as { data: () => any }], list).length) {
+        await assertCardNotReturned(listId, list, visit.data()?.territoryId);
+    }
 }
 
 // null: não deu para ler, e sem saber se há "não visitar" o endereço não é reescrito
@@ -215,7 +232,7 @@ export async function reportVisit(shareId: string, visitData: any) {
                 throw new Error('Link expirado');
             }
         }
-        await assertCardNotReturned(list);
+        await assertCardNotReturned(shareId, list, visitData?.territoryId);
 
         // 2. Insere a visita vinculada à congregação da lista
         // Extrai tagsSnapshot para não persistir dados sensíveis e sanitiza valores undefined
@@ -334,9 +351,9 @@ export async function deleteVisitByAddressAndShare(addressId: string, shareId: s
             where('sharedListId', '==', shareId)
         );
         const list = (await getDoc(doc(db, 'shared_lists', shareId))).data() || {};
-        await assertCardNotReturned(list);
         const [visitDoc] = currentCycle((await getDocs(q)).docs, list);
         const address = await readAddress(addressId);
+        await assertCardNotReturned(shareId, list, address?.territoryId || visitDoc?.data().territoryId);
         const marked = address?.visitStatus === 'doNotVisit';
         // Already deleted or not found
         if (!visitDoc) return { success: true, markHeld: marked };
@@ -389,12 +406,18 @@ export async function markAllAddressesAsWorked(params: {
         const listSnap = await getDoc(doc(db, 'shared_lists', shareId));
         if (!listSnap.exists()) throw new Error('Lista não encontrada');
         const listData = listSnap.data()!;
-        await assertCardNotReturned(listData);
+        await assertCardNotReturned(shareId, listData, territoryId);
 
         // 2. Busca snapshots de endereço do shared list
         const snapshotsSnap = await getDocs(
             query(collection(db, 'shared_list_snapshots'), where('sharedListId', '==', shareId))
         );
+
+        // No mapa inteiro, território já devolvido avulso fica de fora
+        const returned = new Set<string>(territoryId || listData.status === 'completed' ? [] : snapshotsSnap.docs
+            .map(d => d.data())
+            .filter(data => data.type !== 'address' && data.data?.visitStatus === 'completed')
+            .map(data => data.itemId));
 
         const activeAddresses = snapshotsSnap.docs
             .filter(d => {
@@ -404,6 +427,7 @@ export async function markAllAddressesAsWorked(params: {
                 if (addrData.isActive === false) return false;
                 if (addrData.visitStatus === 'doNotVisit') return false;
                 if (territoryId && addrData.territoryId !== territoryId) return false;
+                if (returned.has(addrData.territoryId)) return false;
                 return true;
             })
             .map(d => {
