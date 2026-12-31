@@ -1,3 +1,7 @@
+## 1.1.46 - 2026-12-31
+
+- **Devolvido bloqueia também nas regras do Firestore**: criar, editar e excluir visita de cartão devolvido sem retomar (e de território devolvido sozinho) negado por escrita direta para qualquer privilégio, inclusive ADMIN master, SC e quem cuida dos territórios. Cascata de exclusão de congregação apaga os cartões antes das visitas, em lotes menores pelo limite de leituras das regras; "todas trabalhadas" divide os lotes por território. Decisão do Paulo em 2026-12-30, lote 13.
+
 ## 1.1.45 - 2026-12-30
 
 - **Cartão devolvido vale para todos**: removida a exceção de quem cuida dos territórios. Devolvido sem retomar, ninguém registra, edita ou exclui visita, nem SERVO, ANCIAO, SC, permissão de mapas ou ADMIN master, pelo link e pelo histórico, cartão inteiro e território devolvido sozinho. Pegar de volta libera. Decisão do Paulo em 2026-12-30.

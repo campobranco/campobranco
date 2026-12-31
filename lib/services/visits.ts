@@ -447,9 +447,23 @@ export async function markAllAddressesAsWorked(params: {
         // 5. Batch de operações (limite Firestore: 500 por batch)
         const visitDate = new Date().toISOString();
         const BATCH_LIMIT = 450;
+        // As regras leem o snapshot de cada território do lote, e um lote tem limite de leituras
+        const TERRITORY_LIMIT = 10;
 
-        for (let i = 0; i < toMark.length; i += BATCH_LIMIT) {
-            const chunk = toMark.slice(i, i + BATCH_LIMIT);
+        const chunks: (typeof toMark)[] = [];
+        const inChunk = new Set<string>();
+        for (const addr of [...toMark].sort((a, b) => String(a.territoryId).localeCompare(String(b.territoryId)))) {
+            const territory = String(addr.territoryId);
+            const full = !inChunk.has(territory) && inChunk.size === TERRITORY_LIMIT;
+            if (!chunks.length || full || chunks[chunks.length - 1].length === BATCH_LIMIT) {
+                chunks.push([]);
+                inChunk.clear();
+            }
+            inChunk.add(territory);
+            chunks[chunks.length - 1].push(addr);
+        }
+
+        for (const chunk of chunks) {
             const batchOp = writeBatch(db);
 
             for (const addr of chunk) {

@@ -794,7 +794,8 @@ service cloud.firestore {
         request.resource.data.get('userId', null) == request.auth.uid &&
         matchesCardCongregation(request.resource.data) &&
         (isValidLink(request.resource.data.get('sharedListId', null)) ||
-          isSameCongregation(request.resource.data));
+          isSameCongregation(request.resource.data)) &&
+        !returnedOnCard(request.resource.data);
       // Antes de excluir o endereço, quem o exclui grava o texto nas visitas que ainda não o têm
       function writesMissingAddress() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['addressText']) &&
@@ -802,9 +803,60 @@ service cloud.firestore {
           hasPermission('maps', 'delete') && isSameCongregation(resource.data);
       }
 
-      allow update: if isAuthenticated() && keepsVisitOwnership() && (canChangeVisit() || writesMissingAddress());
-      allow delete: if isAuthenticated() && (
-        // Primeiro: a cascata da congregação não pode gastar uma leitura de cartão por visita
+      // Excluir a própria conta grava o nome nas visitas que ainda não o têm
+      function writesMissingName() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publisherName', 'userName']) &&
+          resource.data.get('userId', null) == request.auth.uid &&
+          resource.data.get('publisherName', null) == null &&
+          resource.data.get('userName', null) == null;
+      }
+
+      // --- Devolvido sem retomar: sem visita nova, edição nem exclusão, para qualquer privilégio ---
+
+      // Devolução de um território só: o cartão segue ativo e a marca fica no snapshot dele.
+      // O território é o que a visita declara.
+      function territoryReturned(listId, territoryId) {
+        let path = /databases/$(database)/documents/shared_list_snapshots/$(listId + '_' + territoryId);
+        return territoryId is string && territoryId != '' && exists(path) &&
+          get(path).data.get('data', {}).get('visitStatus', null) == 'completed';
+      }
+
+      // Vale enquanto o link vale: vencido, ou cartão devolvido sem validade (registro antigo), não barra
+      function heldBack(listId, list, territoryId) {
+        let until = list.get('expiresAt', null);
+        return list.get('status', '') == 'completed'
+          ? (until is timestamp && until > request.time)
+          : ((until == null || until > request.time) && territoryReturned(listId, territoryId));
+      }
+
+      function returnedOnCard(data) {
+        let listId = data.get('sharedListId', null);
+        return listId is string && listId != '' &&
+          exists(/databases/$(database)/documents/shared_lists/$(listId)) &&
+          heldBack(listId, getList(listId), data.get('territoryId', null));
+      }
+
+      // Visita de designação anterior do mesmo cartão (mesma folga de 5s do app)
+      function fromEarlierCycle(list) {
+        let start = list.get('assignedAt', list.get('createdAt', null));
+        let time = resource.data.get('createdAt', null);
+        return start is timestamp && time is timestamp && time < start - duration.value(5, 's');
+      }
+
+      function lockedByReturn() {
+        return returnedOnCard(resource.data) && !fromEarlierCycle(getList(resource.data.sharedListId));
+      }
+
+      allow update: if isAuthenticated() && keepsVisitOwnership() && (
+        // A edição também não pode levar a visita para um território devolvido
+        (canChangeVisit() && !lockedByReturn() &&
+          (request.resource.data.get('territoryId', null) == resource.data.get('territoryId', null) ||
+            !returnedOnCard(request.resource.data))) ||
+        writesMissingAddress() ||
+        writesMissingName()
+      );
+      // Cartão que já saiu não segura nada: a cascata da congregação apaga os cartões antes
+      allow delete: if isAuthenticated() && !lockedByReturn() && (
         isMaster() ||
         // SC apagando congregação vazia do circuito: o histórico sai junto
         isSameCircuit(resource.data.get('congregationId', null)) ||
@@ -813,9 +865,6 @@ service cloud.firestore {
       );
     }
 
-    // 7. Listas Compartilhadas (Cartões)
-    // Leitura pública mantida (links compartilhados sem login).
-    // Isolamento: Escritas restritas à mesma congregação.
     match /closed_service_years/{docId} {
       allow get: if isAuthenticated() && (
         resource == null ||
@@ -830,6 +879,9 @@ service cloud.firestore {
         (isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data));
     }
 
+    // 7. Listas Compartilhadas (Cartões)
+    // Leitura pública mantida (links compartilhados sem login).
+    // Isolamento: Escritas restritas à mesma congregação.
     match /shared_lists/{id} {
       allow get: if true; // Leitura pública via link
       // Servo e ancião (ou permissão de S-13/relatórios) só listam os da própria congregação;

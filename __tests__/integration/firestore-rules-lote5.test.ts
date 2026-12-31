@@ -250,9 +250,9 @@ describe('5. cartão devolvido: o SC cuida das congregações do circuito', () =
     const edit = (uid: string) => updateDoc(at(uid, 'visits/vReturned'), { status: 'moved' });
     const remove = (uid: string) => deleteDoc(at(uid, 'visits/vReturned'));
 
-    it.each(['sc', 'scInB', 'servantA'])('%s edita e exclui', async (uid) => {
-        await assertSucceeds(edit(uid));
-        await assertSucceeds(remove(uid));
+    it.each(['sc', 'scInB', 'servantA'])('%s não edita nem exclui', async (uid) => {
+        await assertFails(edit(uid));
+        await assertFails(remove(uid));
     });
 
     it.each(['scOther', 'scOtherInA', 'servantB', 'pubB'])('%s não edita nem exclui', async (uid) => {

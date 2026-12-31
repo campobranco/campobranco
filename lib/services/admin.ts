@@ -156,6 +156,9 @@ async function deleteInBatches(refs: DocumentReference[], size = BATCH_LIMIT) {
     }
 }
 
+// As regras leem o cartão de cada visita excluída (até dois documentos) e um lote aceita 20 leituras
+const VISIT_DELETE_LIMIT = 8;
+
 const ofCongregation = (col: string, id: string) => getDocs(query(collection(db, col), where('congregationId', '==', id)));
 
 /** Histórico e anexos: não contam para "vazia" e saem sempre junto com a congregação */
@@ -164,9 +167,10 @@ const HISTORY_COLLECTIONS = ['visits', 'shared_list_snapshots', 'closed_service_
 /** O que impede apagar sem forçar. Os membros são conferidos à parte */
 const BLOCKING_COLLECTIONS = ['territories', 'cities', 'shared_lists', 'addresses', 'witnessing_points'];
 
-/** Cascata forçada: tudo o que pertence à congregação, filhos primeiro */
+/** Cascata forçada: tudo o que pertence à congregação. Os cartões saem antes das visitas: as regras
+ *  não deixam excluir visita de cartão devolvido enquanto ele existe */
 const CASCADE_COLLECTIONS = [
-    'visits', 'shared_list_snapshots', 'shared_lists', 'closed_service_years', 'addresses',
+    'shared_lists', 'visits', 'shared_list_snapshots', 'closed_service_years', 'addresses',
     'territories', 'cities', 'witnessing_points', 'reference_points', 'reports'
 ];
 
@@ -207,7 +211,7 @@ export async function deleteCongregation(id: string, force: boolean = false): Pr
                 for (const ref of refs) await deleteAddressHistory(ref.id);
             }
             // Território um a um: a regra consulta o cartão de cada um, e um lote estouraria o limite
-            await deleteInBatches(refs, col === 'territories' ? 1 : BATCH_LIMIT);
+            await deleteInBatches(refs, col === 'territories' ? 1 : col === 'visits' ? VISIT_DELETE_LIMIT : BATCH_LIMIT);
         }
 
         // Um por um, pelo limite de leituras das regras
@@ -550,6 +554,7 @@ export async function bulkDeleteOrphans(ids: string[], originalCollectionName: s
             throw new Error("IDs e coleção são obrigatórios.");
         }
 
+        const limit = originalCollectionName === 'visits' ? VISIT_DELETE_LIMIT : 400;
         let batch = writeBatch(db);
         let count = 0;
         let total = 0;
@@ -559,7 +564,7 @@ export async function bulkDeleteOrphans(ids: string[], originalCollectionName: s
             count++;
             total++;
 
-            if (count === 400) {
+            if (count === limit) {
                 await batch.commit();
                 batch = writeBatch(db);
                 count = 0;

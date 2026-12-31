@@ -21,7 +21,7 @@ jest.mock('../../lib/firebase', () => ({
 }));
 jest.mock('../../lib/services/audit_logs', () => ({ logActivity: jest.fn(async () => {}) }));
 
-import { deleteCircuit, deleteCongregation, migrateCongregation, saveCircuit, saveCongregation } from '../../lib/services/admin';
+import { bulkDeleteOrphans, deleteCircuit, deleteCongregation, migrateCongregation, saveCircuit, saveCongregation } from '../../lib/services/admin';
 import { deleteAddress } from '../../lib/services/addresses';
 import { deleteCity } from '../../lib/services/cities';
 import { deleteTerritory } from '../../lib/services/territories';
@@ -239,6 +239,36 @@ describe('superintendente e a congregação', () => {
 });
 
 describe('cascata do ADMIN', () => {
+    it('leva as visitas de cartão e território devolvidos, que ninguém exclui com o cartão de pé', async () => {
+        const many: Record<string, object> = {};
+        for (let i = 0; i < 25; i++) {
+            many[`shared_lists/r${i}`] = card([`t${i}`], { status: i % 2 ? 'completed' : 'active' });
+            many[`shared_list_snapshots/r${i}_t${i}`] = {
+                congregationId: 'congA', sharedListId: `r${i}`, itemId: `t${i}`, data: { visitStatus: 'completed' },
+            };
+            many[`visits/r${i}`] = visit(`a${i}`, { sharedListId: `r${i}`, territoryId: `t${i}` });
+        }
+        await seed(many);
+        await assertFails(deleteDoc(doc(as('admin'), 'visits/r0')));
+        await assertFails(deleteDoc(doc(as('admin'), 'visits/r1')));
+
+        login('admin');
+        expect(await deleteCongregation('congA', true)).toEqual({ success: true });
+        for (const path of Object.keys(many)) expect([path, await read(path)]).toEqual([path, undefined]);
+    });
+
+    it('órfãos: exclui em lote visitas de muitos cartões, existentes ou não', async () => {
+        const many: Record<string, object> = {};
+        for (let i = 0; i < 25; i++) {
+            if (i % 2) many[`shared_lists/o${i}`] = card([`t${i}`]);
+            many[`visits/o${i}`] = visit(`a${i}`, { sharedListId: `o${i}`, territoryId: `t${i}` });
+        }
+        await seed(many);
+        login('admin');
+        const ids = Array.from({ length: 25 }, (_, i) => `o${i}`);
+        expect(await bulkDeleteOrphans(ids, 'visits')).toEqual({ success: true, count: 25 });
+    });
+
     it('apaga tudo, com visitas e S-13, e os membros viram publicadores sem vínculo', async () => {
         // Mais de 20 cartões, territórios e endereços distintos: o limite de leituras das regras
         const many: Record<string, object> = {};
