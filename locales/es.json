@@ -290,6 +290,8 @@
         "createButton": "Crear"
       },
       "noCircuitOption": "Sin circuito",
+      "alreadyDeleted": "Esta congregación ya había sido eliminada.",
+      "reloadRequired": "La conexión con la base de datos falló en esta pestaña. Recargue la página y revise la lista.",
       "circuitFilterBadge": "Circuito {code}",
       "noCircuitAssigned": "Tu cuenta de Superintendente aún no está vinculada a ningún circuito.",
       "clearCircuitFilter": "Ver todas",

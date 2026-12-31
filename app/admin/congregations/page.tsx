@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
     Plus,
     Search,
@@ -33,6 +33,7 @@ import { useTranslation } from '@/app/context/I18nContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { categoryForCircuitCode, normalizeCongregationCategory, parseCircuitParam, visibleCongregations } from '@/lib/utils/circuitFilter';
 import { toast } from 'sonner';
+import { isFirestoreAssertionError } from '@/lib/utils/firestoreErrors';
 import BottomNav from '@/app/components/BottomNav';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
 import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
@@ -87,6 +88,7 @@ function CongregationsContent() {
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
     const [editingCongregation, setEditingCongregation] = useState<Congregation | null>(null);
+    const deletingRef = useRef(false);
 
     // Form states
     const [newName, setNewName] = useState('');
@@ -120,11 +122,11 @@ function CongregationsContent() {
             setCongregations(res.congregations || []);
         } catch (error) {
             console.error("Error fetching congregations:", error);
-            toast.error("Erro ao carregar congregações");
+            toast.error(isFirestoreAssertionError(error) ? t('admin.congregations.reloadRequired') : "Erro ao carregar congregações");
         } finally {
             setLoading(false);
         }
-    }, [user, isCircuitOverseer, userCongId, userCircuitId]);
+    }, [user, isCircuitOverseer, userCongId, userCircuitId, t]);
 
     useEffect(() => {
         if (authLoading) return;
@@ -259,14 +261,15 @@ function CongregationsContent() {
             fetchCongregations(); // Recarrega a lista após salvar
         } catch (error: any) {
             console.error("Error saving congregation:", error);
-            toast.error(`Erro: ${error.message || "Erro ao salvar congregação."}`);
+            toast.error(isFirestoreAssertionError(error) ? t('admin.congregations.reloadRequired') : `Erro: ${error.message || "Erro ao salvar congregação."}`);
         } finally {
             setLoading(false);
         }
     };
 
     const handleDelete = async (id: string, force: boolean = false) => {
-        if (!id) return;
+        if (!id || deletingRef.current) return;
+        deletingRef.current = true;
         setConfirmModal(null);
         setLoading(true);
         try {
@@ -286,12 +289,19 @@ function CongregationsContent() {
                 throw new Error(resData.error || 'Erro ao excluir congregação');
             }
 
-            toast.success(force ? "Limpeza total e exclusão concluídas!" : "Congregação excluída com sucesso!");
-            fetchCongregations(); // Recarrega a lista após excluir
+            if (resData.alreadyDeleted) {
+                toast.success(t('admin.congregations.alreadyDeleted'));
+            } else {
+                toast.success(force ? "Limpeza total e exclusão concluídas!" : "Congregação excluída com sucesso!");
+            }
+            // Sai da tela na hora, sem depender do recarregamento
+            setCongregations(prev => prev.filter(c => c.id !== id));
+            await fetchCongregations();
         } catch (error: any) {
             console.error("Error deleting:", error);
-            toast.error(error.message || "Erro ao excluir congregação.");
+            toast.error(isFirestoreAssertionError(error) ? t('admin.congregations.reloadRequired') : error.message || "Erro ao excluir congregação.");
         } finally {
+            deletingRef.current = false;
             setLoading(false);
         }
     };

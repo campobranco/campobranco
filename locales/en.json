@@ -290,6 +290,8 @@
         "createButton": "Create"
       },
       "noCircuitOption": "No circuit",
+      "alreadyDeleted": "This congregation had already been deleted.",
+      "reloadRequired": "The database connection failed in this tab. Reload the page and check the list.",
       "circuitFilterBadge": "Circuit {code}",
       "noCircuitAssigned": "Your Circuit Overseer account is not linked to any circuit yet.",
       "clearCircuitFilter": "Show all",

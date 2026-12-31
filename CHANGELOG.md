@@ -1,3 +1,7 @@
+## 1.1.59 - 2026-12-31
+
+- **Menu de membro: cores e duas opções ao remover Superintendente de Serviço**: designar privilégio aparece verde e remover privilégio laranja (remover Superintendente de Serviço estava verde e designar Superintendente de Serviço estava âmbar). Quem é Superintendente de Serviço agora tem exatamente duas opções de remover, ambas laranja: "passa a Publicador" e "passa a Servo de Territórios", gravando o papel de destino escolhido. Pedido do Paulo.
+
 ## 1.1.58 - 2026-12-31
 
 - **Tipo de congregação segue o circuito**: no cadastro de congregação, o campo "Tipo de congregação" continua bloqueado, mas agora puxa e mostra o tipo do circuito selecionado na criação (inclusive para superintendente de circuito, pelo circuito dele) e na edição, e é esse tipo que salva. Antes a categoria do circuito era descartada na busca, o campo ficava vazio na criação salvando sem tipo, e a edição assumia Tradicional. Circuito sem tipo válido não vira Tradicional silencioso: o campo fica vazio e salvar é barrado com erro pedindo corrigir o tipo do circuito. Pedido do Paulo.

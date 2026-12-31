@@ -32,6 +32,10 @@ jest.mock('firebase/firestore', () => ({
         const data = mockStore[ref.col]?.[ref.id];
         return { exists: () => data !== undefined, data: () => data && { ...data } };
     },
+    getDocFromServer: async (ref: { col: string; id: string }) => {
+        const data = mockStore[ref.col]?.[ref.id];
+        return { exists: () => data !== undefined, data: () => data && { ...data } };
+    },
     getDocs: async (q: { col: string; filters: { field: string; value: unknown }[] }) => {
         const docs = Object.entries(mockStore[q.col] || {})
             .filter(([, data]) => q.filters.every(f => data[f.field] === f.value))
@@ -92,6 +96,11 @@ describe('perda de escopo ao editar o usuário', () => {
 });
 
 describe('excluir congregação', () => {
+    it('segunda exclusão do mesmo id é sucesso', async () => {
+        expect(await deleteCongregation('congA', true)).toEqual({ success: true });
+        expect(await deleteCongregation('congA', true)).toEqual({ success: true, alreadyDeleted: true });
+    });
+
     it('sem force, membro dentro bloqueia', async () => {
         const res = await deleteCongregation('congA');
         expect(res).toMatchObject({ success: false, code: 'HAS_RELATIONS' });

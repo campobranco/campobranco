@@ -1,4 +1,4 @@
-import { collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc, arrayUnion, arrayRemove, type DocumentReference } from 'firebase/firestore';
+import { collection, query, where, getDocs, getDocsFromServer, doc, getDoc, getDocFromServer, setDoc, deleteDoc, writeBatch, updateDoc, arrayUnion, arrayRemove, type DocumentReference } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { logActivity } from './audit_logs';
 import { deleteAddressHistory } from './addresses';
@@ -11,7 +11,8 @@ export async function getCongregations(circuitCode?: string | null) {
     try {
         // SC sem congregação só lista as do próprio circuito (firestore.rules)
         const ref = collection(db, 'congregations');
-        const snapshot = await getDocs(circuitCode ? query(ref, where('circuitCode', '==', circuitCode)) : ref);
+        // Do servidor: cache persistente multi-aba não pode devolver congregação já excluída
+        const snapshot = await getDocsFromServer(circuitCode ? query(ref, where('circuitCode', '==', circuitCode)) : ref);
         const congregations = snapshot.docs.map(doc => ({
             id: doc.id,
             ...(doc.data() as any)
@@ -143,7 +144,7 @@ export async function saveCongregation(data: any) {
 }
 
 type DeleteCongregationResult =
-    | { success: true }
+    | { success: true; alreadyDeleted?: true }
     | { success: false; error: string; code?: 'HAS_RELATIONS' };
 
 const BATCH_LIMIT = 450;
@@ -183,6 +184,11 @@ export async function deleteCongregation(id: string, force: boolean = false): Pr
     try {
         if (force && !(auth.currentUser?.emailVerified && isMasterEmail(auth.currentUser.email))) {
             return { success: false, error: 'Só o ADMIN exclui uma congregação com dados.' };
+        }
+
+        // Já excluída (segunda tentativa, outra aba): nada a fazer. O documento sai por último na cascata
+        if (!(await getDocFromServer(doc(db, 'congregations', id))).exists()) {
+            return { success: true, alreadyDeleted: true };
         }
 
         const members = await ofCongregation('users', id);
