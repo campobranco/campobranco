@@ -146,7 +146,7 @@ Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Ac
 
 O `storage.rules` segue o mesmo desenho: escrita em `/public/**` só para o e-mail master verificado, com o mesmo marcador e o mesmo script, que gera `storage.generated.rules` (fora do git).
 
-**Elas não entram no `firebase deploy`.** A publicação é um passo à parte, porque pode mudar o comportamento do app:
+**Elas não entram no `firebase deploy` comum.** No canário deste repositório, o workflow de staging publica as regras de Storage a cada push na `dev`, junto das do Firestore. Nas demais instalações, a publicação é um passo à parte, porque pode mudar o comportamento do app:
 
 - o `storage.rules` cobre `avatars/{userId}` (foto de perfil gravada por `app/settings/page.tsx`: imagens raster até 5 MB, acesso somente do dono), `profiles/{userId}/**` (acesso somente do dono) e `public/**` (leitura aberta, escrita só do e-mail master verificado);
 - o `firebase.json` não publica regras de Storage desde março de 2026, então o que está valendo no seu projeto pode ter sido escrito no Console.

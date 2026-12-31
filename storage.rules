@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // Versionado só com o marcador: scripts/build-firestore-rules.mjs gera storage.generated.rules.
-// Publicação à parte do deploy comum (firebase.storage.json). Leia o README antes de publicar.
+// No canário, o workflow de staging publica a cada push na dev; nas demais instalações,
+// publicação à parte do deploy comum (firebase.storage.json). Leia o README antes de publicar.
 service firebase.storage {
   match /b/{bucket}/o {
     // E-mail master desta instalação; sem a substituição do marcador, ninguém é ADMIN.

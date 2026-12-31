@@ -1,3 +1,7 @@
+## 1.1.47 - 2026-12-31
+
+- **Regras de Storage publicadas pelo Actions do canário**: o workflow de staging (`dev` → campobrancodev) passa a publicar também as `storage.rules` geradas com o e-mail master, no mesmo desenho das regras do Firestore, usando a credencial já existente no GitHub Actions. Decisão do Paulo em 2026-12-31: envio pelo GitHub na branch `dev`, nunca deploy direto para o Firebase. Produção (`main`) não muda nesta versão.
+
 ## 1.1.46 - 2026-12-31
 
 - **Devolvido bloqueia também nas regras do Firestore**: criar, editar e excluir visita de cartão devolvido sem retomar (e de território devolvido sozinho) negado por escrita direta para qualquer privilégio, inclusive ADMIN master, SC e quem cuida dos territórios. Cascata de exclusão de congregação apaga os cartões antes das visitas, em lotes menores pelo limite de leituras das regras; "todas trabalhadas" divide os lotes por território. Decisão do Paulo em 2026-12-30, lote 13.

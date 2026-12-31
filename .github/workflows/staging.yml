@@ -67,3 +67,16 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-staging.json"
           npx firebase-tools deploy --only firestore:rules --project campobrancodev --non-interactive
           rm -f "$RUNNER_TEMP/sa-staging.json"
+
+      # Regras de Storage do canário: mesmo desenho das do Firestore, geradas com o
+      # e-mail master pelo predeploy do firebase.storage.json. Decisão do Paulo em
+      # 2026-12-31: publicar pelo Actions, nunca deploy direto da máquina local.
+      - name: Deploy Storage Rules (Staging)
+        env:
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
+        run: |
+          echo "$SA_JSON" > "$RUNNER_TEMP/sa-staging.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-staging.json"
+          npx firebase-tools deploy --only storage --config firebase.storage.json --project campobrancodev --non-interactive
+          rm -f "$RUNNER_TEMP/sa-staging.json"
