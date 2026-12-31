@@ -1,5 +1,5 @@
 // Cartão devolvido é trabalho acabado: para registrar ou mudar visita é preciso pegar o
-// território de volta. Quem cuida dos territórios segue trabalhando (caresFor, firestore.rules).
+// território de volta. Vale para todos, inclusive quem cuida dos territórios.
 
 export const RETURNED_CARD_MESSAGE =
     'Este território foi devolvido. Para registrar ou mudar visitas, é preciso pegá-lo de volta antes.';

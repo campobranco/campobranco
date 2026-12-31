@@ -150,6 +150,25 @@ describe.each([['com validade', 7 * 24], ['sem validade', undefined]])('territó
         expect(visits().map(([, v]) => (v as any).addressId)).toEqual(['addrB']);
     });
 
+    it.each(['SERVO', 'ANCIAO', 'ADMIN'])('%s da congregação também é bloqueado', async (role) => {
+        const master = 'master@exemplo.test';
+        const previous = process.env.NEXT_PUBLIC_MASTER_EMAIL;
+        process.env.NEXT_PUBLIC_MASTER_EMAIL = master;
+        try {
+            mockDocs.set('users/cuida', { role, congregationId: 'congA' });
+            (auth as any).currentUser = { uid: 'cuida', email: role === 'ADMIN' ? master : undefined };
+            const msg = { success: false, message: RETURNED_CARD_MESSAGE };
+            expect(await reg('A', { status: 'moved' })).toEqual(refused);
+            expect(await deleteVisitByAddressAndShare('addrA', shareId)).toEqual(refused);
+            expect(await updateVisitHistoryMutation({ visitId, notes: '', status: 'moved' })).toEqual(msg);
+            expect(await deleteVisitHistoryMutation({ visitId })).toEqual(msg);
+            expect(mockDocs.get(`visits/${visitId}`).status).toBe('contacted');
+        } finally {
+            if (previous === undefined) delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+            else process.env.NEXT_PUBLIC_MASTER_EMAIL = previous;
+        }
+    });
+
     it('o outro território do cartão segue normal', async () => {
         expect((await reg('B')).success).toBe(true);
     });
@@ -164,7 +183,9 @@ describe.each([['com validade', 7 * 24], ['sem validade', undefined]])('territó
 it('a tela dos endereços trava o território devolvido sozinho', () => {
     const page = readFileSync('app/share/preview/page.tsx', 'utf8');
     expect(page).toContain("setTerritoryReturned(type === 'territory' && mainData.visitStatus === 'completed')");
-    expect(page).toContain("if (user && (cardStatus === 'completed' || territoryReturned) &&");
+    expect(page).toContain("if (user && (cardStatus === 'completed' || territoryReturned)) {");
+    const list = readFileSync('app/components/SharedListView.tsx', 'utf8');
+    expect(list).toContain("const isReturned = listData?.status === 'completed';");
 });
 
 describe('passagem seguinte pelo mesmo link', () => {

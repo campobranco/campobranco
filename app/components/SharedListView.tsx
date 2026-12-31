@@ -6,7 +6,6 @@ import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/contracts
 import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/sharedListMutations';
 import { returnMapMutation, returnTerritoryMutation, acceptResponsibilityMutation } from '@/lib/contracts/mutations/territoryMutations';
 import { reportVisitMutation, deleteVisitMutation, markAllAsWorkedMutation, setAddressRevisitingMutation } from '@/lib/contracts/mutations/visitMutations';
-import { caresForCongregation } from '@/lib/utils/returnedCard';
 import { cardVisitStatus } from '@/lib/utils/doNotVisit';
 import { sanitizeUrl } from '@/lib/validation';
 import { resolveNavigationLinks } from '@/lib/map-links';
@@ -60,7 +59,7 @@ interface SharedListViewProps {
 export default function SharedListView({ id: propId }: SharedListViewProps) {
     const searchParams = useSearchParams();
     const id = propId || searchParams.get('id');
-    const { user, profileName, role, congregationId: userCongregationId, congregationType: userCongregationType, canEditMaps, circuitId } = useAuth();
+    const { user, profileName, role, congregationId: userCongregationId, congregationType: userCongregationType } = useAuth();
     const { t } = useTranslation();
     // Última versão de t para o efeito de carga, sem refazer a busca ao trocar de idioma
     const tRef = useRef(t);
@@ -77,9 +76,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
     const [accepting, setAccepting] = useState(false);
     const isMapCongregationManager = !!listData?.congregationId && userCongregationId === listData.congregationId && (role === 'ANCIAO' || role === 'SERVO' || role === 'SC');
     const canReturn = !!user && (user.uid === listData?.assignedTo || role === 'ADMIN' || isMapCongregationManager);
-    const [listCircuit, setListCircuit] = useState<string | null>(null);
-    const isReturnedToMe = listData?.status === 'completed' &&
-        !caresForCongregation({ role, congregationId: userCongregationId, circuitId, canEditMaps }, listData.congregationId, listCircuit);
+    const isReturned = listData?.status === 'completed';
 
     // Modals State
     const [visitingItem, setVisitingItem] = useState<any | null>(null);
@@ -135,11 +132,10 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                     return;
                 }
 
-                const { list, items: fetchedItems, visits, congregationType: type, congregationCircuit } = resData as any;
+                const { list, items: fetchedItems, visits, congregationType: type } = resData as any;
 
                 setListData(list as any);
                 setListCongregationType(type || null);
-                setListCircuit(congregationCircuit || null);
 
                 // Show responsibility modal if no one is assigned, list is active, and user IS logged in
                 const hasResponsible = list.assignedTo || list.assignedName;
@@ -831,7 +827,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                                     variant="success"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        if (isReturnedToMe) toast.error(t('sharedList.cardReturnedTakeBack'));
+                                                        if (isReturned) toast.error(t('sharedList.cardReturnedTakeBack'));
                                                         else setVisitingItem(item);
                                                         setOpenMenuId(null);
                                                     }}

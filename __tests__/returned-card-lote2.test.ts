@@ -1,6 +1,6 @@
 /**
- * Lote 2 (cartão devolvido nas 24h): devolvido é trabalho acabado. Quem não cuida dos
- * territórios não registra, edita nem exclui visita sem pegar o território de volta.
+ * Lote 2 (cartão devolvido nas 24h): devolvido é trabalho acabado. Ninguém, nem quem cuida
+ * dos territórios, registra, edita ou exclui visita sem pegar o território de volta.
  * Firestore em memória: exercita o código do cliente.
  */
 import { reportVisit, deleteVisitByAddressAndShare, markAllAddressesAsWorked } from '../lib/services/visits';
@@ -163,49 +163,54 @@ describe('devolvido: publicador precisa pegar o território de volta', () => {
     });
 });
 
-describe('quem cuida dos territórios não é travado', () => {
+describe('devolvido vale para todos, inclusive quem cuida dos territórios', () => {
+    const master = 'master@exemplo.test';
+    const previousMaster = process.env.NEXT_PUBLIC_MASTER_EMAIL;
+    beforeAll(() => { process.env.NEXT_PUBLIC_MASTER_EMAIL = master; });
+    afterAll(() => {
+        if (previousMaster === undefined) delete process.env.NEXT_PUBLIC_MASTER_EMAIL;
+        else process.env.NEXT_PUBLIC_MASTER_EMAIL = previousMaster;
+    });
     beforeEach(async () => { await returnMap(); });
 
-    it.each([
-        ['SERVO', {}], ['ANCIAO', {}], ['SC', { circuitId: 'C1' }], ['PUBLICADOR', { permissions: { maps: { edit: true } } }],
-    ])('%s %j da congregação', async (role, extra) => {
-        mockDocs.set('users/cuida', { role, congregationId: 'congA', ...extra });
-        login('cuida');
-        expect((await register({ status: 'moved' })).success).toBe(true);
-        expect((await updateVisitHistoryMutation({ visitId, notes: 'x', status: 'contacted' })).success).toBe(true);
-        expect((await deleteVisitByAddressAndShare('addrA', 'terrA')).success).toBe(true);
-    });
-
-    it('servo de outra congregação tem acesso de publicador', async () => {
-        mockDocs.set('users/fora', { role: 'SERVO', congregationId: 'congB' });
-        login('fora');
-        expect(await register()).toEqual(refused);
-    });
-
-    it.each([
-        ['sem ter entrado em congregação', {}],
-        ['vinculado a outra congregação', { congregationId: 'congB' }],
-    ])('SC do circuito %s cuida do cartão', async (_caso, extra) => {
-        mockDocs.set('users/sc', { role: 'SC', circuitId: 'C1', ...extra });
-        login('sc');
-        expect((await register({ status: 'moved' })).success).toBe(true);
-        expect((await updateVisitHistoryMutation({ visitId, notes: 'x', status: 'contacted' })).success).toBe(true);
-        expect((await deleteVisitByAddressAndShare('addrA', 'terrA')).success).toBe(true);
-        expect((await markAllAddressesAsWorked({ shareId: 'terrA', userId: 'sc', userName: 'SC' })).success).toBe(true);
-    });
-
-    it.each([
-        ['de outro circuito', { circuitId: 'C2' }],
-        ['de outro circuito, mesmo na congregação do cartão', { circuitId: 'C2', congregationId: 'congA' }],
-        ['sem circuito', { congregationId: 'congA' }],
-    ])('SC %s é publicador', async (_caso, extra) => {
-        mockDocs.set('users/sc', { role: 'SC', ...extra });
-        login('sc');
-        expect(await register()).toEqual(refused);
+    const blocked = async () => {
+        const msg = { success: false, message: RETURNED_CARD_MESSAGE };
+        expect(await register({ status: 'moved' })).toEqual(refused);
         expect(await deleteVisitByAddressAndShare('addrA', 'terrA')).toEqual(refused);
-        expect(await deleteVisitHistoryMutation({ visitId })).toEqual({ success: false, message: RETURNED_CARD_MESSAGE });
+        expect(await updateVisitHistoryMutation({ visitId, notes: 'x', status: 'moved' })).toEqual(msg);
+        expect(await deleteVisitHistoryMutation({ visitId })).toEqual(msg);
+        expect(await markAllAddressesAsWorked({ shareId: 'terrA', userId: 'cuida', userName: 'C' }))
+            .toMatchObject(refused);
+        expect(visits()).toHaveLength(1);
+        expect(mockDocs.get(`visits/${visitId}`).status).toBe('contacted');
+    };
+
+    it.each([
+        ['SERVO', { congregationId: 'congA' }],
+        ['ANCIAO', { congregationId: 'congA' }],
+        ['SC', { circuitId: 'C1' }],
+        ['PUBLICADOR', { congregationId: 'congA', permissions: { maps: { edit: true } } }],
+    ])('%s %j é bloqueado', async (role, extra) => {
+        mockDocs.set('users/cuida', { role, ...extra });
+        login('cuida');
+        await blocked();
     });
 
+    it('ADMIN master é bloqueado', async () => {
+        mockDocs.set('users/cuida', { congregationId: 'congA' });
+        (auth as any).currentUser = { uid: 'cuida', email: master };
+        await blocked();
+    });
+
+    it.each(['SERVO', 'ANCIAO'])('%s pegando de volta, volta a registrar', async (role) => {
+        mockDocs.set('users/cuida', { role, congregationId: 'congA' });
+        login('cuida');
+        expect((await takeBack()).success).toBe(true);
+        expect((await register({ status: 'moved' })).success).toBe(true);
+    });
+});
+
+describe('caresForCongregation (não visitar e cadastro)', () => {
     it.each(['SERVO', 'ANCIAO'])('%s não ganha o circuito, só a própria congregação', (role) => {
         expect(caresForCongregation({ role, congregationId: 'congB', circuitId: 'C1' }, 'congA', 'C1')).toBe(false);
     });

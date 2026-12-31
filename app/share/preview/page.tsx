@@ -36,7 +36,7 @@ import MapView from '@/app/components/MapView';
 import BottomNav from '@/app/components/BottomNav';
 import MapAppSelectModal from '@/app/components/MapAppSelectModal';
 import { toast } from 'sonner';
-import { caresForCongregation, RETURNED_CARD_MESSAGE } from '@/lib/utils/returnedCard';
+import { RETURNED_CARD_MESSAGE } from '@/lib/utils/returnedCard';
 import { cardVisitStatus } from '@/lib/utils/doNotVisit';
 
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
@@ -91,7 +91,7 @@ function SharedPreviewContent() {
     const id = searchParams.get('id');
     const shareId = searchParams.get('shareId');
     const shareToken = searchParams.get('t');
-    const { user, loading: authLoading, profileName, congregationType: userCongregationType, role, congregationId: userCongregationId, canEditMaps, circuitId } = useAuth();
+    const { user, loading: authLoading, profileName, congregationType: userCongregationType } = useAuth();
 
     const [loading, setLoading] = useState(true);
     const [title, setTitle] = useState('');
@@ -99,10 +99,8 @@ function SharedPreviewContent() {
     const [cityName, setCityName] = useState('');
     const [cityMapCenter, setCityMapCenter] = useState<{ lat: number; lng: number } | null>(null);
     const [items, setItems] = useState<PreviewItem[]>([]);
-    const [pageCongregationId, setPageCongregationId] = useState<string | null>(null);
     const [cardStatus, setCardStatus] = useState<string | null>(null);
     const [territoryReturned, setTerritoryReturned] = useState(false);
-    const [cardCircuit, setCardCircuit] = useState<string | null>(null);
     const [referencePoints, setReferencePoints] = useState<any[]>([]);
     const [visits, setVisits] = useState<any[]>([]);
     const [error, setError] = useState('');
@@ -141,11 +139,9 @@ function SharedPreviewContent() {
                 return;
             }
 
-            const { list: listData, items: fetchedItems, visits: visitsData, congregationType: fetchedType, congregationCircuit } = res;
+            const { list: listData, items: fetchedItems, visits: visitsData, congregationType: fetchedType } = res;
 
-            setPageCongregationId(listData.congregationId || null);
             setCardStatus(listData.status || null);
-            setCardCircuit(congregationCircuit || null);
             setListCongregationType((fetchedType || null) as any);
             setVisits(visitsData || []);
 
@@ -670,8 +666,7 @@ function SharedPreviewContent() {
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         setActiveDropdownId(null);
-                                        if (user && (cardStatus === 'completed' || territoryReturned) &&
-                                            !caresForCongregation({ role, congregationId: userCongregationId, circuitId, canEditMaps }, pageCongregationId, cardCircuit)) {
+                                        if (user && (cardStatus === 'completed' || territoryReturned)) {
                                             toast.error(RETURNED_CARD_MESSAGE);
                                         } else if (user) {
                                             setSelectedAddressForReport(item);

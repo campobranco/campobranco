@@ -1,3 +1,7 @@
+## 1.1.45 - 2026-12-30
+
+- **Cartão devolvido vale para todos**: removida a exceção de quem cuida dos territórios. Devolvido sem retomar, ninguém registra, edita ou exclui visita, nem SERVO, ANCIAO, SC, permissão de mapas ou ADMIN master, pelo link e pelo histórico, cartão inteiro e território devolvido sozinho. Pegar de volta libera. Decisão do Paulo em 2026-12-30.
+
 ## 1.1.44 - 2026-12-30
 
 - **Tiles do mapa e avatar**: CARTO com maxNativeZoom 18 (zoom 19 dava 403) e fallback automático para OpenStreetMap após erros seguidos de tile, nos três mapas, com invalidateSize/ResizeObserver para cobrir o contêiner; CSP libera tile.openstreetmap.org. Cache-buster de versão aguarda limpar caches e desregistrar service workers antes de recarregar, /sw.js e /sw-kill.js sem cache HTTP e sw-kill limpa os caches; build Android define CAPACITOR_BUILD=true para o service worker não ir embarcado no APK. Avatar: validação de imagem raster até 5 MB na tela (sem SVG) e storage.rules cobre avatars/{uid} só do dono — **as regras de Storage precisam de publicação à parte** (README), não entram no deploy comum.

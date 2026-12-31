@@ -19,8 +19,7 @@ import { auth, db } from '@/lib/firebase';
 import { linkToCardCongregation } from './membership';
 import { getVisitTimestampMs } from './shared_lists';
 import { formatAddressText } from '@/lib/domain/addressText';
-import { isMasterEmail, resolveRole } from '../rbac';
-import { caresForCongregation, RETURNED_CARD_MESSAGE } from '../utils/returnedCard';
+import { RETURNED_CARD_MESSAGE } from '../utils/returnedCard';
 import { madeTheMark } from '../utils/doNotVisit';
 
 const TABLE = 'visits';
@@ -52,19 +51,8 @@ async function isTerritoryReturned(shareId: string, territoryId: string | undefi
 
 async function assertCardNotReturned(shareId: string, list: any, territoryId: string | undefined) {
     if (list.status !== 'completed' && !(await isTerritoryReturned(shareId, territoryId))) return;
-    const uid = auth.currentUser?.uid;
-    const user = uid ? (await getDoc(doc(db, 'users', uid))).data() : undefined;
-    const role = resolveRole(user?.role, isMasterEmail(auth.currentUser?.email));
-    // Formato agrupado ou o antigo, plano
-    const canEditMaps = !!(user?.permissions?.maps?.edit ?? user?.permissions?.mapsEdit);
-    // O circuito do cartão só interessa ao SC
-    const circuitCode = role === 'SC' && list.congregationId
-        ? (await getDoc(doc(db, 'congregations', list.congregationId))).data()?.circuitCode
-        : null;
-    const viewer = { role, congregationId: user?.congregationId, circuitId: user?.circuitId, canEditMaps };
-    if (!caresForCongregation(viewer, list.congregationId, circuitCode)) {
-        throw new Error(RETURNED_CARD_MESSAGE);
-    }
+    // Vale para todos, inclusive quem cuida dos territórios
+    throw new Error(RETURNED_CARD_MESSAGE);
 }
 
 /**
