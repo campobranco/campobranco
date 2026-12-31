@@ -19,6 +19,7 @@ import { db } from '@/lib/firebase';
 import {
     collection,
     doc,
+    getDoc,
     getDocs,
     orderBy,
     query,
@@ -30,7 +31,7 @@ import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { useTranslation } from '@/app/context/I18nContext';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { parseCircuitParam, visibleCongregations } from '@/lib/utils/circuitFilter';
+import { categoryForCircuitCode, normalizeCongregationCategory, parseCircuitParam, visibleCongregations } from '@/lib/utils/circuitFilter';
 import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
 import ConfirmationModal from '@/app/components/ConfirmationModal';
@@ -58,6 +59,7 @@ interface CircuitOption {
     id: string;
     code: string;
     region?: string | null;
+    category?: string | null;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -89,7 +91,6 @@ function CongregationsContent() {
     // Form states
     const [newName, setNewName] = useState('');
     const [newCity, setNewCity] = useState('');
-    const [newCategory, setNewCategory] = useState('');
     const [newTermType, setNewTermType] = useState<'city' | 'neighborhood'>('city');
     const [customId, setCustomId] = useState('');
     const [newCode, setNewCode] = useState('');
@@ -141,12 +142,28 @@ function CongregationsContent() {
                     setCircuits(snap.docs.map(d => ({
                         id: d.id,
                         code: d.data().code || d.id,
-                        region: d.data().region || null
+                        region: d.data().region || null,
+                        category: d.data().category || null
                     })));
                 })
                 .catch(err => console.error('Error fetching circuits:', err));
+        } else if (isCircuitOverseer && userCircuitId) {
+            // SC lê só o próprio circuito (firestore.rules: read se role SC e
+            // resource.code == circuitId dele); query na coleção inteira falharia.
+            // O id do documento é o próprio código (saveCircuit: finalId = code).
+            getDoc(doc(db, 'circuits', userCircuitId))
+                .then(snap => {
+                    if (!snap.exists()) return;
+                    setCircuits([{
+                        id: snap.id,
+                        code: snap.data().code || snap.id,
+                        region: snap.data().region || null,
+                        category: snap.data().category || null
+                    }]);
+                })
+                .catch(err => console.error('Error fetching circuit:', err));
         }
-    }, [authLoading, isAdminRoleGlobal, isCircuitOverseer, router, fetchCongregations]);
+    }, [authLoading, isAdminRoleGlobal, isCircuitOverseer, userCircuitId, router, fetchCongregations]);
 
     const handleCreateCongregation = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -205,12 +222,24 @@ function CongregationsContent() {
                 return;
             }
 
+            // Tipo segue exatamente o circuito; circuito sem categoria válida
+            // não vira Tradicional silencioso: barra com erro claro.
+            let category = categoryForCircuitCode(circuits, trimmedCircuitCode);
+            if (!category) {
+                const circuitSnap = await getDoc(doc(db, 'circuits', trimmedCircuitCode)).catch(() => null);
+                category = normalizeCongregationCategory(circuitSnap?.data()?.category);
+            }
+            if (!category) {
+                toast.error(t('admin.congregations.modal.typeRequired'));
+                return;
+            }
+
             // Chamada para a API client-side
             const result = await saveCongregation({
                 id: editingCongregation?.id,
                 name: newName.trim(),
                 city: newCity.trim() || null,
-                category: newCategory.trim() || null,
+                category,
                 termType: newTermType,
                 customId: customId.trim() || null,
                 code: trimmedCode,
@@ -307,7 +336,6 @@ function CongregationsContent() {
     const resetForm = () => {
         setNewName('');
         setNewCity('');
-        setNewCategory('');
         setNewTermType('city');
         setCustomId('');
         setNewCode('');
@@ -316,6 +344,24 @@ function CongregationsContent() {
         setCircuitSearch('');
         setShowCircuitDropdown(false);
     };
+
+    const openCreateModal = () => {
+        setEditingCongregation(null);
+        resetForm();
+        if (isAdminRoleGlobal && circuitFilter) {
+            const matchedCircuit = circuits.find(c => c.code === circuitFilter);
+            setNewCircuitCode(circuitFilter);
+            setCircuitSearch(matchedCircuit?.region ? `${matchedCircuit.code} — ${matchedCircuit.region}` : circuitFilter);
+        }
+        setIsCreateModalOpen(true);
+    };
+
+    // Tipo exibido (bloqueado) e salvo: exatamente o do circuito selecionado
+    // (o do SC, o escolhido no dropdown ou o da congregação em edição).
+    const selectedCircuitCategory = categoryForCircuitCode(
+        circuits,
+        (!isAdminRoleGlobal && isCircuitOverseer && userCircuitId) ? userCircuitId : newCircuitCode
+    ) || '';
 
     const scopedCongregations = visibleCongregations(
         congregations,
@@ -355,11 +401,7 @@ function CongregationsContent() {
                     {(isAdminRoleGlobal || isCircuitOverseer) && (
                         <>
                             <button
-                                onClick={() => {
-                                    setEditingCongregation(null);
-                                    resetForm();
-                                    setIsCreateModalOpen(true);
-                                }}
+                                onClick={openCreateModal}
                                 className="hidden sm:flex bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded-lg items-center gap-2 text-sm whitespace-nowrap shrink-0 shadow-lg shadow-primary-light/500/30 transition-all active:scale-95"
                             >
                                 <Plus className="w-4 h-4 shrink-0" />
@@ -383,9 +425,7 @@ function CongregationsContent() {
                                         size="lg"
                                         onClick={() => {
                                             setIsHeaderMenuOpen(false);
-                                            setEditingCongregation(null);
-                                            resetForm();
-                                            setIsCreateModalOpen(true);
+                                            openCreateModal();
                                         }}
                                         icon={Plus}
                                         label={t('admin.congregations.newButton')}
@@ -575,7 +615,6 @@ function CongregationsContent() {
                                                     setEditingCongregation(cong);
                                                     setNewName(cong.name);
                                                     setNewCity(cong.city || '');
-                                                    setNewCategory(cong.category || 'TRADITIONAL');
                                                     setNewTermType(cong.termType || 'city');
                                                     setCustomId(cong.id);
                                                     setNewCode(cong.code || '');
@@ -699,9 +738,6 @@ function CongregationsContent() {
                                                             type="button"
                                                             onClick={() => {
                                                                 setNewCircuitCode(c.code);
-                                                            if ((c as any).category) {
-                                                                setNewCategory((c as any).category);
-                                                            }
                                                                 setCircuitSearch(c.region ? `${c.code} — ${c.region}` : c.code);
                                                                 setShowCircuitDropdown(false);
                                                             }}
@@ -749,8 +785,7 @@ function CongregationsContent() {
                                     <label className="text-[10px] font-bold text-muted uppercase tracking-widest ml-1">{t('admin.congregations.modal.typeLabel')}</label>
                                     <select
                                         disabled
-                                        value={newCategory}
-                                        onChange={(e) => setNewCategory(e.target.value)}
+                                        value={selectedCircuitCategory}
                                         className="w-full bg-background border border-surface-border rounded-lg py-3 px-4 text-sm font-bold text-main appearance-none opacity-70 cursor-not-allowed"
                                     >
                                         <option value="" disabled>{t('admin.congregations.modal.typePlaceholder')}</option>

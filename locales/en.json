@@ -281,6 +281,7 @@
         "circuitCodeInvalid": "Circuit code must follow the XX-00 format (e.g., NY-12).",
         "typeLabel": "Congregation Type",
         "typePlaceholder": "Select type...",
+        "typeRequired": "The selected circuit has no valid type. Fix the circuit type before saving the congregation.",
         "orgModeLabel": "Organization Mode",
         "customIdLabel": "Custom ID (optional)",
         "customIdPlaceholder": "e.g., central-congregation",

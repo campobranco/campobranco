@@ -281,6 +281,7 @@
         "circuitCodeInvalid": "O código do circuito deve seguir o padrão XX-00 (ex: SP-12).",
         "typeLabel": "Tipo de congregação",
         "typePlaceholder": "Selecione o tipo...",
+        "typeRequired": "O circuito selecionado não tem tipo válido. Corrija o tipo do circuito antes de salvar a congregação.",
         "orgModeLabel": "Modo de Organização",
         "customIdLabel": "ID Personalizado (opcional)",
         "customIdPlaceholder": "ex: sao-paulo-central",

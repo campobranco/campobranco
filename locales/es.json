@@ -281,6 +281,7 @@
         "circuitCodeInvalid": "El código del circuito debe seguir el formato XX-00 (ej.: MD-12).",
         "typeLabel": "Tipo de congregación",
         "typePlaceholder": "Selecciona el tipo...",
+        "typeRequired": "El circuito seleccionado no tiene un tipo válido. Corrige el tipo del circuito antes de guardar la congregación.",
         "orgModeLabel": "Modo de Organización",
         "customIdLabel": "ID Personalizado (opcional)",
         "customIdPlaceholder": "ej.: congregacion-central",

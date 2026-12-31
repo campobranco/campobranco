@@ -1,3 +1,7 @@
+## 1.1.58 - 2026-12-31
+
+- **Tipo de congregação segue o circuito**: no cadastro de congregação, o campo "Tipo de congregação" continua bloqueado, mas agora puxa e mostra o tipo do circuito selecionado na criação (inclusive para superintendente de circuito, pelo circuito dele) e na edição, e é esse tipo que salva. Antes a categoria do circuito era descartada na busca, o campo ficava vazio na criação salvando sem tipo, e a edição assumia Tradicional. Circuito sem tipo válido não vira Tradicional silencioso: o campo fica vazio e salvar é barrado com erro pedindo corrigir o tipo do circuito. Pedido do Paulo.
+
 ## 1.1.57 - 2026-12-31
 
 - **Relatórios em cascata circuito → congregação (visão master)**: quem pode selecionar congregação escolhe primeiro o circuito e depois a congregação, filtrada só pelas daquele circuito; trocar de circuito limpa a congregação de outro circuito, e limpar a congregação não volta para a vinculada. Superintendente de circuito fica travado no próprio circuito. A congregação vinculada já abre com o circuito dela selecionado. Pedido do Paulo.
