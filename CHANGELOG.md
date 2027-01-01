@@ -1,3 +1,7 @@
+## 1.1.65 - 2026-12-31
+
+- **Prova de geração de link por papel**: o teste de integração passa a rodar a geração real de link para todos os papéis autorizados — superintendente de circuito (sem congregação e com outra do circuito), ancião, servo de territórios e publicador com permissão granular de links na congregação do cartão — em seis cenários cada, com as negações de quem não pode. Ancião, servo e granular já geravam; o erro era só do superintendente fora da congregação do cartão, corrigido na 1.1.64. Pedido do Paulo.
+
 ## 1.1.64 - 2026-12-31
 
 - **Superintendente de circuito gera link nas congregações do circuito**: Abrir, Copiar e Compartilhar na tela Configurar Link davam "Missing or insufficient permissions" para o SC numa congregação do circuito que não é a do perfil dele. A regra de gerar link agora espelha quem cuida dos territórios: servo, ancião ou permissão de links com vínculo na congregação, e o SC nas congregações do próprio circuito. A tela passa a carimbar a congregação do território (não a do perfil) e recusa territórios de congregações diferentes num mesmo cartão. SC de outro circuito e publicador comum continuam sem gerar. Pedido do Paulo.

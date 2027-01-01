@@ -1,8 +1,9 @@
 /**
- * O SC gera link nas congregações do próprio circuito, mesmo sem congregação no perfil
- * ou com outra do circuito — é quem cuida dos territórios delas (caresFor). Roda o
- * serviço real do app (createSharedList) sob as regras: cartão, arquivo do ciclo,
- * retratos e território na mesma transação.
+ * Quem pode gerar link gera de fato, sem erro de permissão: o SC nas congregações do
+ * próprio circuito (mesmo sem congregação no perfil ou com outra do circuito), e na
+ * congregação do cartão o ancião, o servo de territórios e o publicador com a
+ * permissão granular links.create. Roda o serviço real do app (createSharedList) sob
+ * as regras: cartão, arquivo do ciclo, retratos e território na mesma transação.
  *
  * Executar com:
  *   npx firebase emulators:exec --only firestore --project demo-rules "npx jest __tests__/integration/sc-generate-link"
@@ -48,6 +49,9 @@ async function seed(card?: object, territory?: object) {
             'users/scSemCong': { role: 'SC', circuitId: 'LS-04' },
             'users/scOutraCong': { role: 'SC', circuitId: 'LS-04', congregationId: 'congB' },
             'users/scOutroCircuito': { role: 'SC', circuitId: 'SP-56', congregationId: 'congFora' },
+            'users/anciaoA': { role: 'ANCIAO', congregationId: 'congA' },
+            'users/servoA': { role: 'SERVO', congregationId: 'congA' },
+            'users/linksA': { role: 'PUBLICADOR', congregationId: 'congA', permissions: { links: { create: true } } },
             'users/pubA': { role: 'PUBLICADOR', congregationId: 'congA' },
             'users/linksB': { role: 'PUBLICADOR', congregationId: 'congB', permissions: { links: { create: true } } },
             'territories/terrA': {
@@ -99,7 +103,10 @@ const heldTerritory = {
     assignedToUsers: ['pubA'], activeLinkIds: ['terrA'], activeLinkId: 'terrA',
 };
 
-it.each(['scSemCong', 'scOutraCong'])('%s gera o primeiro link, sem membro selecionado', async (uid) => {
+// Todos os papéis que geram link no cartão de congA
+const AUTHORIZED = ['scSemCong', 'scOutraCong', 'anciaoA', 'servoA', 'linksA'];
+
+it.each(AUTHORIZED)('%s gera o primeiro link, sem membro selecionado', async (uid) => {
     await seed();
     const result = await generate(uid);
 
@@ -112,7 +119,7 @@ it.each(['scSemCong', 'scOutraCong'])('%s gera o primeiro link, sem membro selec
     expect(await read('territories/terrA')).toMatchObject({ status: 'Emprestado', activeLinkId: 'terrA' });
 });
 
-it.each(['scSemCong', 'scOutraCong'])('%s gera de novo o link de um cartão ativo', async (uid) => {
+it.each(AUTHORIZED)('%s gera de novo o link de um cartão ativo', async (uid) => {
     await seed(
         { status: 'active', assignedTo: null, assignedName: null },
         { status: 'Emprestado', assignedTo: null, assignedToUsers: [], activeLinkIds: ['terrA'], activeLinkId: 'terrA' },
@@ -128,7 +135,7 @@ it.each(['scSemCong', 'scOutraCong'])('%s gera de novo o link de um cartão ativ
     expect(await read('shared_list_snapshots/terrA_terrA')).toMatchObject({ congregationId: 'congA' });
 });
 
-it.each(['scSemCong', 'scOutraCong'])('%s abre ciclo novo num cartão devolvido, arquivando o anterior', async (uid) => {
+it.each(AUTHORIZED)('%s abre ciclo novo num cartão devolvido, arquivando o anterior', async (uid) => {
     await seed(
         { status: 'completed', assignedTo: 'pubA', assignedName: 'Ana', returnedAt: RETURNED },
         { status: 'Disponível', assignedTo: null, assignedToUsers: [], activeLinkIds: [], activeLinkId: null },
@@ -143,7 +150,7 @@ it.each(['scSemCong', 'scOutraCong'])('%s abre ciclo novo num cartão devolvido,
     expect(await read('territories/terrA')).toMatchObject({ status: 'Emprestado', activeLinkId: 'terrA' });
 });
 
-it.each(['scSemCong', 'scOutraCong'])('%s gera para outra pessoa, encerrando o ciclo atual', async (uid) => {
+it.each(AUTHORIZED)('%s gera para outra pessoa, encerrando o ciclo atual', async (uid) => {
     await seed({ status: 'active', assignedTo: 'pubA', assignedName: 'Ana' }, heldTerritory);
     const result = await generate(uid, 'linksB', 'Lia');
 
@@ -155,6 +162,33 @@ it.each(['scSemCong', 'scOutraCong'])('%s gera para outra pessoa, encerrando o c
         status: 'active', assignedTo: 'linksB', assignedName: 'Lia', version: 2,
     });
     expect(await read('territories/terrA')).toMatchObject({ assignedTo: 'linksB', assignedToUsers: ['linksB'] });
+});
+
+it.each(AUTHORIZED)('%s gera o primeiro link com membro selecionado', async (uid) => {
+    await seed();
+    const result = await generate(uid, 'pubA', 'Ana');
+
+    expect(result).toMatchObject({ success: true });
+    expect(await read('shared_lists/terrA')).toMatchObject({
+        congregationId: 'congA', status: 'active', assignedTo: 'pubA', assignedName: 'Ana', version: 1,
+    });
+    expect(await read('territories/terrA')).toMatchObject({
+        status: 'Emprestado', assignedTo: 'pubA', assignedToUsers: ['pubA'], activeLinkId: 'terrA',
+    });
+});
+
+it.each(AUTHORIZED)('%s gera de novo designando membro em cartão ativo sem responsável', async (uid) => {
+    await seed(
+        { status: 'active', assignedTo: null, assignedName: null },
+        { status: 'Emprestado', assignedTo: null, assignedToUsers: [], activeLinkIds: ['terrA'], activeLinkId: 'terrA' },
+    );
+    const result = await generate(uid, 'pubA', 'Ana');
+
+    expect(result).toMatchObject({ success: true });
+    const current = await read('shared_lists/terrA');
+    expect(current).toMatchObject({ status: 'active', assignedTo: 'pubA', assignedName: 'Ana', version: 2 });
+    expect(current.shareToken).not.toBe('antigo');
+    expect(await read('territories/terrA')).toMatchObject({ assignedTo: 'pubA', assignedToUsers: ['pubA'] });
 });
 
 it.each([
@@ -171,9 +205,13 @@ it.each([
     expect(await read('territories/terrA')).toMatchObject({ status: 'Disponível', activeLinkId: null });
 });
 
-it('SC de outro circuito também não gera de novo um cartão ativo', async () => {
+it.each([
+    ['scOutroCircuito', 'SC de outro circuito'],
+    ['pubA', 'publicador da própria congregação'],
+    ['linksB', 'links.create de outra congregação'],
+])('%s (%s) também não gera de novo um cartão ativo', async (uid) => {
     await seed({ status: 'active', assignedTo: null, assignedName: null }, heldTerritory);
-    const result = await generate('scOutroCircuito');
+    const result = await generate(uid);
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/permission|insufficient/i);
