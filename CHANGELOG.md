@@ -1,3 +1,7 @@
+## 1.1.70 - 2026-12-31
+
+- **Guia self-hosted (`SELF_HOSTED.md`)**: passo a passo de instalar a própria cópia no próprio projeto Firebase Spark — criar projeto, Auth Google, Firestore `default`, `.env` e e-mail master, domínio/handler do login, publicar pelo Actions do fork com inventário de variables/secrets (e o aviso de que os workflows trazem os IDs de projeto do mantenedor e precisam ser trocados) ou pelo instalador visual no próprio projeto, primeiro circuito e congregação, convites, atualizar instalação existente, limites práticos do Spark, backup/exportação sem promessa de um clique e falhas comuns. README aponta para o guia. Plano de documentação aprovado pelo Paulo, lote 2 de 5.
+
 ## 1.1.69 - 2026-12-31
 
 - **README: funcionalidades completas**: seção reescrita com o produto atual — estudante e revisitando, cartão devolvido bloqueando visitas por 24h, convites, solicitar congregação, notificações, relatórios circuito → congregação e registro, testemunho público, idiomas pt-BR/en/es, Android Capacitor e PWA, avatar Google sem Storage no Spark. Sai a promessa de "privacidade (LGPD)" da abertura: conformidade legal não é declarada sem revisão. Plano de documentação aprovado pelo Paulo, lote 1 de 5.

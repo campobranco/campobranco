@@ -25,7 +25,7 @@ Este aplicativo é uma iniciativa **independente e open source**. Ele **não** �
 
 ## ✨ Funcionalidades Principais
 
-Para quem é: congregações que organizam territórios, visitas e testemunho público, do superintendente de circuito ao publicador no campo. Cada congregação pode usar a instalação pública ou instalar a própria cópia (self-hosted).
+Para quem é: congregações que organizam territórios, visitas e testemunho público, do superintendente de circuito ao publicador no campo. Cada congregação pode usar a instalação pública ou instalar a própria cópia (self-hosted, [guia passo a passo](SELF_HOSTED.md)).
 
 ### 🗺️ Territórios, cartões e visitas
 - **Mapas interativos** (Leaflet, OpenStreetMap/CARTO) com status, cobertura e residentes por território, congregação e circuito.
