@@ -39,6 +39,6 @@ describe('ambiente de desenvolvimento isolado', () => {
         expect(android).toContain('app-icon-dev.png');
         expect(android).toContain('secrets.GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64');
         expect(android).not.toContain('bundleRelease');
-        expect(android).toContain('destination_dir: repo-desenvolvimento');
+        expect(android).toContain('destination_dir: repo-desenvolvimento/repo');
     });
 });

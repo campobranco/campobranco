@@ -1,3 +1,7 @@
+## 1.1.102 - 2027-01-01
+
+- **F-Droid: URLs terminam em /repo**: `fdroid update` recusou `repo_url` sem sufixo `/repo`. Canario `https://campobranco.github.io/campobranco/repo-canary/repo`, desenvolvimento `https://campobranco.github.io/campobranco/repo-desenvolvimento/repo`.
+
 ## 1.1.100 - 2027-01-01
 
 - **F-Droid do desenvolvimento e identidade cinza**: revisao dos tres APKs/repositorios pedida por Paulo, com identidade por ambiente — producao verde, canario amarelo, desenvolvimento em escala de cinza (icones `*-dev.png` dessaturados, web e APK). O workflow de desenvolvimento gera `assembleRelease` com a chave unica e publica o APK **release** no repositorio proprio `https://campobranco.github.io/campobranco/repo-desenvolvimento`; o F-Droid do canario (v1.1.99, `repo-canary`) tambem entra nesta branch para a promocao nao reverter. Secret `GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64` validado (projeto `campobrancodev`, pacote `com.campobranco.app.dev`, SHA-1 da chave unica). Teste em `__tests__/fdroid-release.test.ts`.

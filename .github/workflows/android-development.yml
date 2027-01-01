@@ -176,7 +176,7 @@ jobs:
           cp public/icon-512x512-dev.png fdroid/icon.png
           cd fdroid
           cp ../android/app/signing.keystore keystore.keystore
-          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-desenvolvimento" > config.yml
+          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-desenvolvimento/repo" > config.yml
           echo "repo_name: Campo Branco Desenvolvimento" >> config.yml
           echo "repo_description: Repositorio F-Droid do Campo Branco Desenvolvimento (banco dev isolado, APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
@@ -193,5 +193,5 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./fdroid/repo
-          destination_dir: repo-desenvolvimento
+          destination_dir: repo-desenvolvimento/repo
           keep_files: true

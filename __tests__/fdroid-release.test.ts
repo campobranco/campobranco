@@ -33,15 +33,15 @@ describe('F-Droid release', () => {
     expect(canary).toContain('./gradlew assembleRelease bundleRelease');
     expect(canary).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
     expect(canary).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
-    expect(canary).toContain('destination_dir: repo-canary');
-    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary');
+    expect(canary).toContain('destination_dir: repo-canary/repo');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary/repo');
   });
 
   it('desenvolvimento publica APK release no repositorio proprio', () => {
     expect(development).toContain('assembleDebug assembleRelease');
     expect(development).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
     expect(development).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
-    expect(development).toContain('destination_dir: repo-desenvolvimento');
-    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-desenvolvimento');
+    expect(development).toContain('destination_dir: repo-desenvolvimento/repo');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-desenvolvimento/repo');
   });
 });
