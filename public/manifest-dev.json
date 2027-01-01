@@ -4,8 +4,8 @@
   "description": "Aplicativo para gerenciamento de territórios e atividades de campo (Desenvolvimento)",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f5f5",
-  "theme_color": "#525252",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
   "orientation": "portrait",
   "icons": [
     {

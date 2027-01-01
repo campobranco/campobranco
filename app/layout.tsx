@@ -19,11 +19,9 @@ import { Toaster } from 'sonner';
 
 const inter = Inter({ subsets: ['latin'] })
 
-// Identidade por ambiente (Paulo, 2027-01-01): producao verde, canario
-// amarelo, desenvolvimento em escala de cinza. O build de cada ambiente
-// ja nasce com a identidade certa (manifest, icones, theme-color e
-// data-environment para a paleta em globals.css), sem flash da cor de
-// outro ambiente nem depender de effect no cliente.
+// So o logo muda por ambiente (Paulo, 2027-01-01): producao verde,
+// canario amarelo, desenvolvimento cinza, sempre no mesmo estilo.
+// A cor do aplicativo (fundo, botoes, theme-color) e igual nos tres.
 const isDevelopmentEnv = process.env.NEXT_PUBLIC_ENVIRONMENT === 'development'
 
 export const metadata: Metadata = {
@@ -69,7 +67,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: isDevelopmentEnv ? '#525252' : '#16a34a',
+  themeColor: '#16a34a',
 }
 
 export default function RootLayout({
@@ -78,7 +76,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pt-BR" data-environment={process.env.NEXT_PUBLIC_ENVIRONMENT || 'production'} suppressHydrationWarning={true}>
+    <html lang="pt-BR" suppressHydrationWarning={true}>
       <head>
         <meta charSet="utf-8" />
         <script dangerouslySetInnerHTML={{

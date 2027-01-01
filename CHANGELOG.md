@@ -1,3 +1,7 @@
+## 1.1.104 - 2027-01-01
+
+- **Correcao: so o logo muda por ambiente, a cor do aplicativo nao**: Paulo corrigiu a v1.1.103 — producao/canario/desenvolvimento tem o mesmo aplicativo verde (fundo, botoes, theme-color); o que muda e so o logo, no mesmo estilo das versoes normais, mudando a cor (verde/amarelo/cinza). Paleta cinza da tela removida; fica o logo dev cinza `*-dev-gray.png` (nome novo contra o cache do quadrado azul antigo), manifest dev com os icones cinza e theme verde, e estado inicial sem flash. Testes em `__tests__/development-environment.test.ts`.
+
 ## 1.1.103 - 2027-01-01
 
 - **Desenvolvimento cinza na tela inteira, nao so no icone**: print do Paulo no site dev mostrava fundo verde e icone azul (cache da arte azul da v1.1.98, mesmo nome de arquivo). Agora o build de desenvolvimento nasce cinza: paleta primaria em escala de cinza via `data-environment` no layout + `globals.css` (fundo do login, botoes e destaques sem verde, claro e escuro), `manifest-dev.json` proprio com theme `#525252`, icones renomeados para `*-dev-gray.png` (nome novo fura o cache do azul), estado inicial do `AppIconContext` vindo da variavel do build (sem flash) e login com vidro/icone/Google em cinza. Producao verde e canario amarelo intocados. Testes em `__tests__/development-environment.test.ts`.
