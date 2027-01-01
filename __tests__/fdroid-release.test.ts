@@ -1,0 +1,26 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+const workflow = readFileSync(join(process.cwd(), '.github/workflows/android-production.yml'), 'utf8');
+const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
+
+describe('F-Droid release', () => {
+  it('gera APK release junto do AAB com a chave F-Droid', () => {
+    expect(workflow).toContain('./gradlew assembleRelease bundleRelease');
+    expect(workflow).toContain('FDROID_KEYSTORE_PROD_B64');
+    expect(workflow).toContain('check-google-services.mjs android/app/google-services.json');
+    expect(workflow).toContain('"$RELEASE_SHA1"');
+  });
+
+  it('publica no F-Droid o APK release, nunca o debug', () => {
+    expect(workflow).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
+    expect(workflow).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
+  });
+
+  it('gera metadados basicos e documenta a URL do repositorio', () => {
+    expect(workflow).toContain('fdroid/metadata/');
+    expect(workflow).toContain('License: MIT');
+    expect(workflow).toContain('Categories:');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo');
+  });
+});

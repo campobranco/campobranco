@@ -116,14 +116,19 @@ jobs:
           name: CampoBranco-Production-v${{ env.VERSION_NAME }}-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Build AAB (Release - Google Play)
+      - name: Build APK and AAB (Release - F-Droid and Google Play)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
+          test -n "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" || { echo "::error::FDROID_KEYSTORE_PROD_B64 vazio: APK/AAB release sairia sem assinatura."; exit 1; }
           echo "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" | base64 --decode > android/app/release-keystore.p12
+          trap 'rm -f android/app/release-keystore.p12' EXIT
+          RELEASE_SHA1=$(keytool -list -v -keystore android/app/release-keystore.p12 -alias fdroid -storepass "${{ secrets.FDROID_KEYSTORE_PASSWORD }}" 2>/dev/null | awk '/SHA1:/{print $2}')
+          test -n "$RELEASE_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave release/F-Droid."; exit 1; }
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$RELEASE_SHA1"
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease
-          rm -f app/release-keystore.p12
+          ./gradlew assembleRelease bundleRelease
+          test -f app/build/outputs/apk/release/app-release.apk || { echo "::error::APK release nao foi gerado."; exit 1; }
         env:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
@@ -132,6 +137,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: fdroid
           ANDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+
+      - name: Upload APK Artifact (Release - F-Droid)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CampoBranco-Production-v${{ env.VERSION_NAME }}-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload AAB Artifact (Google Play)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
@@ -170,14 +182,31 @@ jobs:
                           with open(p, "w", encoding="utf-8") as fp:
                               fp.write(c)
           ' || true
-          mkdir -p fdroid/repo
-          cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/CampoBranco-v${{ env.VERSION_NAME }}.apk
+          mkdir -p fdroid/repo fdroid/metadata
+          cat > "fdroid/metadata/${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}.yml" <<'EOF'
+          Categories:
+            - Productivity
+          License: MIT
+          AuthorName: Campo Branco
+          SourceCode: https://github.com/${{ github.repository }}
+          IssueTracker: https://github.com/${{ github.repository }}/issues
+          Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md
+          AutoName: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
+          Summary: Gestao de territorios, visitas e testemunho publico
+          Description: |-
+            Aplicativo open source e independente para digitalizar a gestao de
+            territorios, visitas e testemunho publico de congregacoes locais,
+            com cartoes digitais, links compartilhados, mapas, relatorios e
+            controle de acesso por privilegio. Cada congregacao pode usar a
+            instalacao publica ou hospedar a propria copia.
+          EOF
+          cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-v${{ env.VERSION_NAME }}.apk
           cp public/icon-512x512.png fdroid/icon.png
           cd fdroid
           echo "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" | base64 --decode > keystore.p12
           echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo" > config.yml
           echo "repo_name: ${{ vars.CAPACITOR_REPO_NAME_PROD }}" >> config.yml
-          echo "repo_description: Campo Branco" >> config.yml
+          echo "repo_description: Repositorio F-Droid oficial do Campo Branco (APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
           echo "keystore: keystore.p12" >> config.yml
           echo "repo_keyalias: fdroid" >> config.yml

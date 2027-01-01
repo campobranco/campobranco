@@ -14,6 +14,13 @@ O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvi
 > O aplicativo **Campo Branco** já está disponível em versão de **acesso antecipado** na Google Play Store. Interessados podem acessar e baixar diretamente pelo link abaixo:
 >
 > 👉 **[Participar no Android](https://play.google.com/store/apps/details?id=com.campobranco.app)**
+>
+> Tambem ha um **repositorio F-Droid proprio**: adicione
+> `https://campobranco.github.io/campobranco/repo` no cliente F-Droid.
+> Ele publica o APK **release** assinado com a chave F-Droid do projeto.
+> Quem instalou versoes antigas desse repositorio, assinadas com a chave
+> debug, precisa desinstalar e reinstalar uma unica vez na troca de
+> assinatura; depois disso as atualizacoes voltam a ser por cima.
 
 ---
 
