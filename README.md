@@ -2,7 +2,7 @@
 
 [![Secured by GitGuard](https://img.shields.io/badge/Secured%20by-GitGuard-success?style=flat-square)](https://www.gitguard.com.br/paulojacomelli)
 
-O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvida para digitalizar e otimizar a gestão de territórios, visitas e testemunho público para congregações locais. Focada em usabilidade, privacidade (LGPD), performance e resiliência lógica, a aplicação serve desde a administração central da congregação até o uso diário pelos publicadores no campo.
+O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvida para digitalizar e otimizar a gestão de territórios, visitas e testemunho público para congregações locais. Focada em usabilidade, privacidade, performance e resiliência lógica, a aplicação serve desde a administração central da congregação até o uso diário pelos publicadores no campo.
 
 > 🚀 Construído com **Vibe Coding Google Antigravity**
 
@@ -25,29 +25,33 @@ Este aplicativo é uma iniciativa **independente e open source**. Ele **não** �
 
 ## ✨ Funcionalidades Principais
 
-### 🗺️ Gestão de Territórios
-- **Mapas Interativos:** Visualização clara de territórios com indicadores de status integrados com Leaflet/OpenStreetMap.
-- **Cartões Digitais:** Compartilhamento seguro de territórios via links únicos (sem necessidade de login para visualização básica dos publicadores).
-- **Geocodificação:** Integração com APIs de mapas para localização precisa.
-- **Histórico:** Registro detalhado de designações, conclusões e devoluções.
+Para quem é: congregações que organizam territórios, visitas e testemunho público, do superintendente de circuito ao publicador no campo. Cada congregação pode usar a instalação pública ou instalar a própria cópia (self-hosted).
 
-### 🔒 Privacidade e Segurança (LGPD)
-- **Compliance LGPD:** Estrutura desenvolvida com foco na Lei Geral de Proteção de Dados.
-- **Definição de Papéis:** Clara distinção de responsabilidade legal entre o Operador (o software/administrador) e o Controlador (a congregação local).
-- **Minimização de Dados:** Coleta e tratamento estrito apenas das informações necessárias para as atividades pastorais.
+### 🗺️ Territórios, cartões e visitas
+- **Mapas interativos** (Leaflet, OpenStreetMap/CARTO) com status, cobertura e residentes por território, congregação e circuito.
+- **Cartões digitais e links compartilhados**: link único com validade, designado a um membro ou aberto; quem recebe registra visitas sem precisar de conta. Cobertura conta só o ciclo atual do cartão.
+- **Histórico completo** de designações, devoluções, conclusões e visitas, com registro manual e fechamento/reabertura do ano de serviço.
+- **Marcações do endereço**: "não visitar" (desativa, com alerta), **estudante** (desativa fora das contagens, visual calmo, visitas continuam aceitas sem reativar; "não é mais estudante" reativa) e **revisitando** (não desativa, exige o nome de quem revisita, permite marcar como estudante).
+- **Cartão devolvido bloqueia** registro e alteração de visitas por 24h para todo mundo, sem exceção, até ser retomado.
+- **Cidades, territórios e endereços** com geocodificação, pontos de referência e pontos de testemunho público.
 
-### 👥 Controle de Acesso por Privilégio (RBAC)
-Lógica de permissões modularizada e testável puramente via [rbac.ts](lib/rbac.ts):
-- **ADMIN (master):** único por instalação, pelo e-mail master; gestão global do sistema, circuitos e congregações.
-- **Superintendente de circuito (SC):** cuida das congregações do próprio circuito, inclusive gerar link e excluir cartão nelas, mesmo sem pertencer à congregação no perfil. Fora do circuito, negado.
-- **Ancião e superintendente de serviço:** cuidam da congregação: territórios, membros e campanhas.
-- **Servo de territórios:** manutenção e distribuição de territórios da congregação.
-- **Publicador:** acesso aos seus territórios; permissão granular pode liberar ações específicas (ex.: gerar link) na própria congregação.
+### 👥 Pessoas, convites e permissões
+- **Convites** por link para entrar na congregação; **solicitar congregação** para quem ainda não tem vínculo.
+- **Notificações** no app, com opção de ativar/desativar nas configurações.
+- Papéis por extenso e permissão granular: ver [Controle de Acesso](#-controle-de-acesso-por-privilégio-rbac) abaixo.
 
-### 📱 Experiência Mobile (PWA)
-- **Instalável:** Funciona como app nativo em Android e iOS.
-- **Offline First:** Funcionalidades essenciais disponíveis mesmo sem conexão ativa à internet.
-- **Dark Mode:** Tema escuro nativo e fluido.
+### 📊 Relatórios e registro
+- **Relatórios** por circuito → congregação (visão master), com cobertura, visitas e residentes somando o circuito inteiro.
+- **Registro** de cartões enviados, concluídos e arquivados (S-13), com menu só quando há opção para aquele usuário.
+
+### 🌍 Idiomas, Android e PWA
+- **Português, inglês e espanhol** (pt-BR, en, es), conferidos por `npm run i18n:check`.
+- **Android** (Capacitor, acesso antecipado na Play Store) e **PWA instalável** em Android/iOS, com tema escuro.
+- Avatar é o da conta Google; sem foto, iniciais. Sem upload e sem Firebase Storage: funciona inteiro no plano Spark gratuito.
+
+### 🔒 Privacidade e dados
+- Minimização: só os dados necessários à atividade. Páginas legais no app: privacidade, termos, uso de dados, compromisso do usuário e open-source (rotas `/legal/*`).
+- Responsabilidades, limites e o que **não** está prometido: documento legal do repositório. Este projeto não declara conformidade legal revisada.
 
 ---
 

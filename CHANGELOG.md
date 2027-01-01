@@ -1,3 +1,7 @@
+## 1.1.69 - 2026-12-31
+
+- **README: funcionalidades completas**: seção reescrita com o produto atual — estudante e revisitando, cartão devolvido bloqueando visitas por 24h, convites, solicitar congregação, notificações, relatórios circuito → congregação e registro, testemunho público, idiomas pt-BR/en/es, Android Capacitor e PWA, avatar Google sem Storage no Spark. Sai a promessa de "privacidade (LGPD)" da abertura: conformidade legal não é declarada sem revisão. Plano de documentação aprovado pelo Paulo, lote 1 de 5.
+
 ## 1.1.68 - 2026-12-31
 
 - **Revisão da documentação**: README, ARQUITETURA e CONTRIBUTING conferidos contra o estado atual. Produção é `campobranco.web.app` (não `campo-branco.web.app`); deploy só pelo GitHub Actions, sem comandos de deploy direto; sem Firebase Storage, avatar é o da conta Google e o app funciona no Spark; papéis com superintendente de circuito cuidando das congregações do próprio circuito, superintendente de serviço e servo de territórios por extenso; Next.js 16; links locais `file:///C:/...` viraram relativos; lista dos scripts mantidos após a limpeza da 1.1.67 e `npm run dev` documentado como emulador populado com seed. Instalador visual mantido, com deploy direto ainda em revisão. Pedido do Paulo.
