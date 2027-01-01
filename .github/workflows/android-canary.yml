@@ -33,8 +33,11 @@ jobs:
       - name: Build Next.js (Export)
         run: |
           rm -f .env.production
+          # SW residual de build web anterior em public/ seria copiado para out/ mesmo com PWA desativado (#21)
+          rm -f public/sw.js public/sw.js.map public/workbox-*.js public/workbox-*.js.map public/swe-worker-*.js public/swe-worker-*.js.map public/fallback-*.js public/fallback-*.js.map
           test -n "$NEXT_PUBLIC_MASTER_EMAIL" || { echo "::error::Variável MASTER_EMAIL vazia: o APK sairia sem ADMIN."; exit 1; }
           npm run build
+          test ! -e out/sw.js || { echo "::error::out/sw.js presente no build Capacitor: o SW não pode ir para o APK (issue #21)."; exit 1; }
         env:
           CAPACITOR_BUILD: "true"
           NEXT_PUBLIC_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DEV }}
