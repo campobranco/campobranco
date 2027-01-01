@@ -10,7 +10,12 @@ const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     output: 'export',
-    trailingSlash: false,
+    // Issue #11: export em pastas (dashboard/index.html) para o servidor
+    // local do Capacitor resolver reload/restauração em subrota; com
+    // `false` saía dashboard.html e o WebView dava 404. O Firebase Hosting
+    // acompanha (trailingSlash: true): link antigo sem barra (/share?id=...)
+    // recebe 301 para a forma canônica com barra, query preservada.
+    trailingSlash: true,
     typescript: {
         ignoreBuildErrors: false,
     },

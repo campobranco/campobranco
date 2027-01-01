@@ -7,7 +7,10 @@ import { useTranslation } from '@/app/context/I18nContext';
 import { Map as MapIcon, FileText, User, Settings, Home, Store } from "lucide-react";
 
 export default function BottomNav() {
-    const pathname = usePathname();
+    // Com trailingSlash (issue #11) o pathname vem com barra final
+    // (/dashboard/); normaliza para as comparações abaixo.
+    const rawPathname = usePathname();
+    const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, '') : rawPathname;
     const { congregationId, isAdminRoleGlobal, isElder, isServant, canViewReports, canOpenMaps } = useAuth();
     const { t } = useTranslation();
 

@@ -16,11 +16,21 @@ describe('configuração de exportação estática e Firebase Hosting', () => {
         for (const entry of config.hosting) {
             expect(entry.public).toBe('out');
             expect(entry.cleanUrls).toBe(true);
-            expect(entry.trailingSlash).toBe(false);
+            expect(entry.trailingSlash).toBe(true);
             expect(entry.source).toBeUndefined();
             expect(entry.frameworksBackend).toBeUndefined();
             expect(entry.ignore).toContain('!**/.well-known/**');
         }
+    });
+
+    it('next.config.mjs exporta em pastas com trailingSlash (issue #11, reload no APK)', () => {
+        const config = readFileSync('next.config.mjs', 'utf8');
+        // dashboard/index.html em vez de dashboard.html: o servidor local do
+        // Capacitor resolve /dashboard/ no reload/restauração do WebView.
+        // Precisa casar com o trailingSlash: true do firebase.json (acima),
+        // senão o Hosting redireciona para a forma que não existe em out/.
+        expect(config).toContain('trailingSlash: true');
+        expect(config).not.toContain('trailingSlash: false');
     });
 
     it('package.json usa --webpack no build e não tem deploy direto (só via Actions)', () => {

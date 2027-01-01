@@ -1,7 +1,8 @@
-// Caminho de um link compartilhado. O token identifica a designação atual do cartão:
+// Caminho de um link compartilhado, já na forma canônica com barra final
+// (issue #11); links antigos sem barra seguem abrindo via 301 do Hosting. O token identifica a designação atual do cartão:
 // sem ele, o link abre como expirado.
 export function sharePath(id: string, shareToken?: string | null): string {
-    return `/share?id=${id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
+    return `/share/?id=${id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
 }
 
 /** Fim da validade escolhida na geração ('7d', '14d', '30d'); null = nunca expira. */

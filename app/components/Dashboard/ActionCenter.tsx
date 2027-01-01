@@ -239,7 +239,7 @@ export default function ActionCenter({
     // 2. Pending Maps
     if (!noCongregation && pendingMapsCount > 0) {
         items.push(
-            <a key="pending-maps" href="/dashboard#meus-cartoes" className="bg-green-50 dark:bg-green-900/10 rounded-lg p-2.5 md:p-5 border border-green-100 dark:border-green-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
+            <a key="pending-maps" href="/dashboard/#meus-cartoes" className="bg-green-50 dark:bg-green-900/10 rounded-lg p-2.5 md:p-5 border border-green-100 dark:border-green-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
                 <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
                     <div className="bg-white dark:bg-green-900/30 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-green-100 dark:border-green-900/20">
                         <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6 text-green-500 dark:text-green-400" />
@@ -269,7 +269,7 @@ export default function ActionCenter({
     // 3. Expiring Maps Notification
     expiringMaps.forEach(map => {
         items.push(
-            <a key={`expire-${map.id}`} href="/dashboard#meus-cartoes" className="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-2.5 md:p-5 border border-orange-100 dark:border-orange-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
+            <a key={`expire-${map.id}`} href="/dashboard/#meus-cartoes" className="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-2.5 md:p-5 border border-orange-100 dark:border-orange-900/20 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 hover:shadow-sm transition-shadow cursor-pointer">
                 <div className="flex items-start md:items-center gap-2.5 w-full md:w-auto">
                     <div className="bg-white dark:bg-orange-900/30 p-1.5 md:p-3 rounded-full shrink-0 shadow-sm border border-orange-100 dark:border-orange-900/20">
                         <AlertCircle className="w-5 h-5 md:w-6 md:h-6 text-orange-500 dark:text-orange-400" />

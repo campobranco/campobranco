@@ -119,7 +119,7 @@ function InviteContent() {
 
             setSuccess(true);
             // Force refresh to ensure AuthContext picks up the change
-            setTimeout(() => window.location.href = '/dashboard', 2000);
+            setTimeout(() => window.location.href = '/dashboard/', 2000);
 
         } catch (e) {
             console.error("Error accepting invite:", e);
@@ -129,12 +129,12 @@ function InviteContent() {
 
     const handleAccept = async () => {
         if (!user) {
-            const targetUrl = `/invite?token=${token}`;
+            const targetUrl = `/invite/?token=${token}`;
             if (typeof window !== 'undefined') {
                 localStorage.setItem('loginRedirect', targetUrl);
             }
             // Force full page navigation to ensure parameters are not lost by client router
-            window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
+            window.location.href = `/login/?redirect=${encodeURIComponent(targetUrl)}`;
             return;
         }
 
@@ -155,7 +155,7 @@ function InviteContent() {
             if (userData?.congregationId === congregationId) {
                 setSuccess(true);
                 // Force refresh to ensure AuthContext picks up the change
-                setTimeout(() => window.location.href = '/dashboard', 2000);
+                setTimeout(() => window.location.href = '/dashboard/', 2000);
                 return;
             }
 

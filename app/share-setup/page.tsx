@@ -234,7 +234,7 @@ function ShareSetupContent() {
             }
 
             const shareToken = resData.data?.shareData?.shareToken;
-            const link = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share?id=${resData.data?.id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
+            const link = `${getAppBaseUrl(Capacitor.isNativePlatform())}/share/?id=${resData.data?.id}${shareToken ? `&t=${encodeURIComponent(shareToken)}` : ''}`;
             setGeneratedLink(link);
             setLoadError('');
             return link;

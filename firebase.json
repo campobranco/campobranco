@@ -4,7 +4,7 @@
       "target": "prod",
       "public": "out",
       "cleanUrls": true,
-      "trailingSlash": false,
+      "trailingSlash": true,
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -42,7 +42,7 @@
       "target": "dev",
       "public": "out",
       "cleanUrls": true,
-      "trailingSlash": false,
+      "trailingSlash": true,
       "ignore": [
         "firebase.json",
         "**/.*",

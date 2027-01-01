@@ -187,7 +187,7 @@ describe('3. o snapshot público não leva histórico de visita', () => {
 describe('5. link copiado pelo app abre', () => {
     it('leva o token da designação', async () => {
         await generate();
-        expect(sharePath('terrA', list().shareToken)).toBe(`/share?id=terrA&t=${list().shareToken}`);
-        expect(sharePath('antigo')).toBe('/share?id=antigo');
+        expect(sharePath('terrA', list().shareToken)).toBe(`/share/?id=terrA&t=${list().shareToken}`);
+        expect(sharePath('antigo')).toBe('/share/?id=antigo');
     });
 });

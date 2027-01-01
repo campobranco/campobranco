@@ -250,7 +250,7 @@ export default function VisitHistoryModal({
                             <button
                                 onClick={() => {
                                     const currentUrl = encodeURIComponent(window.location.href);
-                                    window.location.href = `/login?callbackUrl=${currentUrl}`;
+                                    window.location.href = `/login/?callbackUrl=${currentUrl}`;
                                 }}
                                 className="w-full bg-primary hover:bg-primary-dark active:scale-95 text-white py-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-all"
                             >

@@ -609,7 +609,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
 
                             if (token) {
                                 const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
-                                setInviteLink(`${baseUrl}/invite?token=${token}`);
+                                setInviteLink(`${baseUrl}/invite/?token=${token}`);
                             } else if (canInviteMembers) {
                                 setInviteLink(`Erro ao carregar link. Contate o suporte: ${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`);
                             }
@@ -677,7 +677,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                     await batch.commit();
 
                     const baseUrl = getAppBaseUrl(Capacitor.isNativePlatform());
-                    setInviteLink(`${baseUrl}/invite?token=${newToken}`);
+                    setInviteLink(`${baseUrl}/invite/?token=${newToken}`);
                     toast.success(t('settings.messages.newLinkSuccess'));
                 } catch (e) {
                     console.error(e);
@@ -802,7 +802,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
             router.push('/login');
         } catch (error) {
             console.error("Logout error:", error);
-            window.location.href = '/login';
+            window.location.href = '/login/';
         }
     };
 
@@ -1729,7 +1729,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
 
                                         await authLogout();
                                         toast.success(t('settings.messages.accountDeleted'));
-                                        window.location.href = '/login';
+                                        window.location.href = '/login/';
                                     } catch (error: any) {
                                         console.error("Delete error:", error);
                                         if (error?.code === 'auth/requires-recent-login') {

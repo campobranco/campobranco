@@ -18,7 +18,7 @@ export default function LoginRequestModal({ onClose, message }: LoginRequestModa
     const handleLogin = () => {
         // Redirect to login with current URL as callback
         const currentUrl = encodeURIComponent(window.location.href);
-        window.location.href = `/login?callbackUrl=${currentUrl}`;
+        window.location.href = `/login/?callbackUrl=${currentUrl}`;
     };
 
     if (!isMounted) return null;

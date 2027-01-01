@@ -50,7 +50,7 @@ export default function LegalConsentPage() {
             });
 
             // Forçar redirecionamento para garantir nova verificação de sessão
-            window.location.href = '/dashboard';
+            window.location.href = '/dashboard/';
         } catch (error) {
             console.error("Error updating consent:", error);
             toast.error("Erro ao salvar confirmação. Tente novamente.");
@@ -98,7 +98,7 @@ export default function LegalConsentPage() {
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                                 Li e concordo com as regras de utilização da plataforma.
-                                <a href="/legal/terms" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/terms', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
+                                <a href="/legal/terms/" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/terms/', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
                             </p>
                         </div>
                     </label>
@@ -120,7 +120,7 @@ export default function LegalConsentPage() {
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                                 Entendo como meus dados são coletados e protegidos.
-                                <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/privacy', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
+                                <a href="/legal/privacy/" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/privacy/', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
                             </p>
                         </div>
                     </label>
@@ -142,7 +142,7 @@ export default function LegalConsentPage() {
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                                 Concordo com as práticas de processamento de dados da congregação.
-                                <a href="/legal/data-usage" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/data-usage', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
+                                <a href="/legal/data-usage/" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/data-usage/', (path) => router.push(path))} className="font-bold text-primary hover:underline ml-1">Ler documento</a>
                             </p>
                         </div>
                     </label>
@@ -169,7 +169,7 @@ export default function LegalConsentPage() {
                             </div>
                             <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                                 Comprometo-me a seguir as diretrizes éticas e de segurança.
-                                <a href="/legal/user-commitment" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/user-commitment', (path) => router.push(path))} className="font-bold text-orange-600 dark:text-orange-400 hover:underline ml-1">Ler documento</a>
+                                <a href="/legal/user-commitment/" target="_blank" rel="noopener noreferrer" onClick={(e) => handleExternalLinkClick(e, '/legal/user-commitment/', (path) => router.push(path))} className="font-bold text-orange-600 dark:text-orange-400 hover:underline ml-1">Ler documento</a>
                             </p>
                         </div>
                     </label>

@@ -48,7 +48,7 @@ export default function TermsConsentModal({ children }: { children: ReactNode })
         } catch (err) {
             console.error('[TermsConsentModal] Erro ao sair:', err);
         } finally {
-            window.location.href = '/login';
+            window.location.href = '/login/';
         }
     };
 
