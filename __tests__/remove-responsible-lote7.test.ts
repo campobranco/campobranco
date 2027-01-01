@@ -46,7 +46,8 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const source = (path: string) => readFileSync(path, 'utf8');
-const viewer = (role: string, uid = 'u2', congregationId: string | null = 'congA') => ({ uid, role, congregationId });
+const viewer = (role: string, uid = 'u2', congregationId: string | null = 'congA') =>
+    ({ uid, role, congregationId, circuitCongregationIds: role === 'SC' ? ['congA'] : [] });
 const baseCard = {
     congregationId: 'congA',
     assignedTo: 'pubA',

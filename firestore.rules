@@ -59,6 +59,12 @@ service cloud.firestore {
       return isServant();
     }
 
+    // Servo ou ancião: quem cuida dos territórios da própria congregação. O SC não entra
+    // aqui: o escopo dele é o circuito (isSameCircuit), mesmo com congregação no perfil.
+    function isTerritoryServant() {
+      return isAuthenticated() && getAuthRole() in ['SERVO', 'ANCIAO'];
+    }
+
     function getUserData() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
              ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data
@@ -103,13 +109,15 @@ service cloud.firestore {
       );
     }
 
+    // Congregação (pelo ID) no circuito deste SC. Uma leitura do perfil só:
+    // repetir getUserData() estoura o limite de expressões nas escritas de território.
     function isSameCircuit(congId) {
-      return isCircuitOverseer() &&
+      let me = isAuthenticated() ? getUserData() : {};
+      return isAuthenticated() && !isMaster() &&
+             me.get('role', '') == 'SC' && me.get('circuitId', null) != null &&
              congId != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             getUserData().get('circuitId', null) != null &&
              exists(/databases/$(database)/documents/congregations/$(congId)) &&
-             get(/databases/$(database)/documents/congregations/$(congId)).data.get('circuitCode', null) == getUserData().get('circuitId', null);
+             get(/databases/$(database)/documents/congregations/$(congId)).data.get('circuitCode', null) == me.get('circuitId', null);
     }
 
     // Congregação (pelos dados dela) no circuito deste SC
@@ -628,12 +636,19 @@ service cloud.firestore {
     // Isolamento: Escritas restritas à mesma congregação do usuário.
     match /cities/{id} {
       allow read: if canReadField(resource.data);
-      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
+      // Quem cuida dos territórios: servo e acima ou permissão de mapas na congregação;
+      // o SC nas congregações do próprio circuito, tenha entrado ou não (vem primeiro
+      // para não pagar as leituras de perfil das outras cláusulas)
+      allow create: if isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data));
       // Quem só exclui ainda precisa baixar o contador na mesma gravação
-      allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit') ||
+      allow update: if (isSameCircuit(resource.data.get('congregationId', null)) &&
+          request.resource.data.get('congregationId', null) == resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'edit') ||
         (hasPermission('maps', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stats']))) &&
-        isSameCongregation(resource.data);
-      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
+        isSameCongregation(resource.data));
+      allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 4. Territórios
@@ -704,7 +719,8 @@ service cloud.firestore {
 
       allow get: if canReadField(resource.data) || linkOpensTerritory(id, resource.data);
       allow list: if canReadField(resource.data);
-      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data);
+      allow create: if isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data));
       allow update: if isAuthenticated() && (
         caresFor(resource.data.get('congregationId', null)) ||
         (changesOnlyAssignment() && keepsAssignees() && canGenerateLink(resource.data.get('congregationId', null))) ||
@@ -713,7 +729,8 @@ service cloud.firestore {
         swapsCardResponsible()
       );
       // Com cartão ativo não se exclui; endereços dentro a regra não tem como consultar
-      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data) &&
+      allow delete: if (isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data))) &&
         !hasActiveCard(id, resource.data);
     }
 
@@ -791,10 +808,12 @@ service cloud.firestore {
       }
 
       allow read: if canReadField(resource.data) || linkOpensAddress(resource.data);
-      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data) &&
+      allow create: if (isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'create')) && isSameCongregation(request.resource.data))) &&
         keepsExclusiveMarks({}, request.resource.data) &&
         (request.resource.data.get('isStudent', false) != true || caresFor(request.resource.data.get('congregationId', null)));
-      allow delete: if (isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data);
+      allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data));
       allow update: if isAuthenticated() && keepsExclusiveMarks(resource.data, request.resource.data) && (
         caresFor(resource.data.get('congregationId', null)) ||
         becomesStudentFromRevisit() ||
@@ -845,12 +864,14 @@ service cloud.firestore {
           : true;
       }
 
-      // Criar: em nome próprio, com link válido do cartão ou vínculo com a congregação
+      // Criar: em nome próprio, com link válido do cartão, vínculo com a congregação
+      // ou o SC numa congregação do próprio circuito
       allow create: if isAuthenticated() &&
         request.resource.data.get('userId', null) == request.auth.uid &&
         matchesCardCongregation(request.resource.data) &&
         (isValidLink(request.resource.data.get('sharedListId', null)) ||
-          isSameCongregation(request.resource.data)) &&
+          isSameCongregation(request.resource.data) ||
+          isSameCircuit(request.resource.data.get('congregationId', null))) &&
         !returnedOnCard(request.resource.data);
       // Antes de excluir o endereço, quem o exclui grava o texto nas visitas que ainda não o têm
       function writesMissingAddress() {
@@ -930,7 +951,12 @@ service cloud.firestore {
       );
       allow list: if isAdmin() || isSameCircuit(resource.data.get('congregationId', null)) ||
         (isSameCongregation(resource.data) && (isServant() || hasPermission('reports', 'view') || hasPermission('s13', 'view')));
-      allow create, update: if isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(request.resource.data);
+      // Fechar o ano: servo e acima na congregação; o SC nas do próprio circuito
+      allow create: if isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        (isAuthenticated() && (isAdmin() || isTerritoryServant()) && isSameCongregation(request.resource.data));
+      allow update: if (isSameCircuit(resource.data.get('congregationId', null)) &&
+          request.resource.data.get('congregationId', null) == resource.data.get('congregationId', null)) ||
+        (isAuthenticated() && (isAdmin() || isTerritoryServant()) && isSameCongregation(request.resource.data));
       allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
         (isAuthenticated() && (isAdmin() || isCircuitOverseer() || isServant()) && isSameCongregation(resource.data));
     }
@@ -978,7 +1004,8 @@ service cloud.firestore {
       allow create: if isAuthenticated() && (
         'releasedFrom' in request.resource.data ? keepsDepartedAssignment() :
         request.resource.data.get('title', '') == 'Registro Manual' ? (
-          (isAdmin() || isServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data)
+          isSameCircuit(request.resource.data.get('congregationId', null)) ||
+          ((isAdmin() || isTerritoryServant() || hasPermission('s13', 'create')) && isSameCongregation(request.resource.data))
         ) : (
           canGenerateLink(request.resource.data.get('congregationId', null))
         )
@@ -1105,13 +1132,15 @@ service cloud.firestore {
           request.resource.data.get('assignedAt', null) == request.time &&
           canGenerateLink(resource.data.get('congregationId', null)) &&
           archivesCurrentCycle()) ||
-        // 1. Regras administrativas / mesma congregação
+        // 1. Quem cuida dos territórios: servo e acima na congregação, o SC nas do
+        // próprio circuito (editar, designar, devolver, arquivar, remover responsável)
+        isSameCircuit(resource.data.get('congregationId', null)) ||
         (isSameCongregation(resource.data) && (
           resource.data.get('title', '') == 'Registro Manual' ? (
-            isAdmin() || isServant() || hasPermission('s13', 'edit') ||
+            isAdmin() || isTerritoryServant() || hasPermission('s13', 'edit') ||
             (resource.data.get('assignedTo', null) == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedName', 'updatedAt', 'progress']) && keepsOwnName())
           ) : (
-            isAdmin() || isServant()
+            isAdmin() || isTerritoryServant()
           )
         )) ||
         // O próprio responsável se remove do cartão ativo (não troca por outra pessoa)
@@ -1157,13 +1186,17 @@ service cloud.firestore {
       );
       // Excluir cartão é de quem cuida dos territórios ou tem permissão de mapas; o responsável
       // devolve ou se remove. Arquivado é o S-13: só o master, na cascata da congregação.
-      // Registro manual: quem cuida ou s13.delete
-      allow delete: if isAuthenticated() && isSameCongregation(resource.data) && (
+      // Registro manual: quem cuida ou s13.delete. Sem isSameCongregation por fora: ele
+      // barraria o SC fora da congregação do perfil, que caresFor já aceita no circuito;
+      // a permissão granular, essa sim, só vale na própria congregação.
+      allow delete: if isAuthenticated() && (
         resource.data.get('title', '') == 'Registro Manual'
-          ? (caresFor(resource.data.get('congregationId', null)) || hasPermission('s13', 'delete'))
+          ? (caresFor(resource.data.get('congregationId', null)) ||
+              (hasPermission('s13', 'delete') && isSameCongregation(resource.data)))
           : (resource.data.get('status', '') == 'archived'
             ? isMaster()
-            : (caresFor(resource.data.get('congregationId', null)) || hasPermission('maps', 'delete')))
+            : (caresFor(resource.data.get('congregationId', null)) ||
+                (hasPermission('maps', 'delete') && isSameCongregation(resource.data))))
       );
     }
 
@@ -1216,7 +1249,7 @@ service cloud.firestore {
       // Sai junto com o cartão, pelas mesmas mãos
       allow delete: if caresFor(resource.data.get('congregationId', null)) ||
         isSameCircuit(resource.data.get('congregationId', null)) ||
-        ((isAdmin() || isServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data));
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 9. Pontos de Testemunho
@@ -1244,19 +1277,30 @@ service cloud.firestore {
       }
 
       allow read: if canReadField(resource.data);
-      allow create: if (isAdmin() || isServant() || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data);
-      allow update: if isAuthenticated() && isSameCongregation(resource.data) && (isModerator() || hasPermission('witnessing', 'edit') || onlyOwnCheckIn());
-      allow delete: if (isModerator() || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data);
+      // Gerenciar ponto: quem cuida dos territórios na congregação; o SC nas do circuito.
+      // Check-in continua de qualquer membro da própria congregação.
+      allow create: if isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data));
+      allow update: if isAuthenticated() && (
+        (isSameCircuit(resource.data.get('congregationId', null)) &&
+          request.resource.data.get('congregationId', null) == resource.data.get('congregationId', null)) ||
+        (isSameCongregation(resource.data) && (isAdmin() || isTerritoryServant() || hasPermission('witnessing', 'edit') || onlyOwnCheckIn()))
+      );
+      allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 9.1. Pontos de Referência
     // Isolamento: Escritas restritas à mesma congregação.
     match /reference_points/{pointId} {
       allow read: if true; // Permitir leitura pública para que apareça em links compartilhados públicos
-      allow create: if (isAdmin() || isServant() || hasPermission('maps', 'create') || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data);
-      allow update: if (isAdmin() || isServant() || hasPermission('maps', 'edit') || hasPermission('witnessing', 'edit')) && isSameCongregation(resource.data);
+      allow create: if isSameCircuit(request.resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'create') || hasPermission('witnessing', 'create')) && isSameCongregation(request.resource.data));
+      allow update: if (isSameCircuit(resource.data.get('congregationId', null)) &&
+          request.resource.data.get('congregationId', null) == resource.data.get('congregationId', null)) ||
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'edit') || hasPermission('witnessing', 'edit')) && isSameCongregation(resource.data));
       allow delete: if isSameCircuit(resource.data.get('congregationId', null)) ||
-        ((isAdmin() || isServant() || hasPermission('maps', 'delete') || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data));
+        ((isAdmin() || isTerritoryServant() || hasPermission('maps', 'delete') || hasPermission('witnessing', 'delete')) && isSameCongregation(resource.data));
     }
 
     // 10. Miscelânea (Logs, Reports, etc)

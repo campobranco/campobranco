@@ -84,6 +84,8 @@ export interface CardViewer {
     uid?: string | null;
     role: string | null;
     congregationId: string | null;
+    // Congregações do circuito do SC: ele cuida dos cartões delas mesmo fora da do perfil
+    circuitCongregationIds?: readonly string[] | null;
 }
 
 export interface CardState {
@@ -93,11 +95,16 @@ export interface CardState {
     title?: string | null;
 }
 
-// Cuida do cartão: ADMIN, ou servo e acima na congregação dona. Exclusão: ver canDeleteCard.
+// Cuida do cartão: ADMIN; servo ou ancião na congregação dona; o SC nas congregações
+// do próprio circuito, tenha entrado ou não. Exclusão: ver canDeleteCard.
 export const caresForCard = (viewer: CardViewer, card: CardState): boolean => {
-    const { isAdminRoleGlobal, isServant } = getRoleFlags(viewer.role);
-    return isAdminRoleGlobal ||
-        (isServant && !!viewer.congregationId && card.congregationId === viewer.congregationId);
+    const { isAdminRoleGlobal, isCircuitOverseer } = getRoleFlags(viewer.role);
+    if (isAdminRoleGlobal) return true;
+    if (isCircuitOverseer) {
+        return !!card.congregationId && !!viewer.circuitCongregationIds?.includes(card.congregationId);
+    }
+    const isTerritoryServant = viewer.role === 'SERVO' || viewer.role === 'ANCIAO';
+    return isTerritoryServant && !!viewer.congregationId && card.congregationId === viewer.congregationId;
 };
 
 // Excluir cartão: quem cuida, ou a permissão de mapas na congregação dona. Arquivado é o S-13 e

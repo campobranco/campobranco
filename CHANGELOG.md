@@ -1,3 +1,7 @@
+## 1.1.66 - 2026-12-31
+
+- **Superintendente de circuito exclui cartão e cuida dos territórios no circuito**: excluir cartão ainda barrava o SC fora da congregação do perfil — a regra exigia a mesma congregação por fora de quem cuida dos territórios, anulando o alcance do SC, e a tela escondia Excluir/remover responsável pelo mesmo desencontro. Auditoria das ações irmãs achou o mesmo defeito em editar/devolver/arquivar cartão e remover responsável, criar registro manual, criar/editar/excluir cidades, territórios e endereços, gerenciar pontos de testemunho público e de referência, fechar o ano de serviço e registrar visita sem link: todas passam a valer para o SC nas congregações do próprio circuito, tenha entrado ou não. SC de outro circuito (inclusive com a congregação no perfil), SC sem circuito, publicador sem permissão e permissão granular de outra congregação continuam negados; cartão arquivado (S-13) continua só do master. Pedido do Paulo.
+
 ## 1.1.65 - 2026-12-31
 
 - **Prova de geração de link por papel**: o teste de integração passa a rodar a geração real de link para todos os papéis autorizados — superintendente de circuito (sem congregação e com outra do circuito), ancião, servo de territórios e publicador com permissão granular de links na congregação do cartão — em seis cenários cada, com as negações de quem não pode. Ancião, servo e granular já geravam; o erro era só do superintendente fora da congregação do cartão, corrigido na 1.1.64. Pedido do Paulo.

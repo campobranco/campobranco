@@ -70,7 +70,8 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const source = (path: string) => readFileSync(path, 'utf8');
-const viewer = (role: string, uid = 'u1', congregationId: string | null = 'congA') => ({ uid, role, congregationId });
+const viewer = (role: string, uid = 'u1', congregationId: string | null = 'congA') =>
+    ({ uid, role, congregationId, circuitCongregationIds: role === 'SC' ? ['congA'] : [] });
 const card = { congregationId: 'congA', assignedTo: 'u1', status: 'active', title: 'Cartão' };
 
 describe('1. excluir cartão', () => {
@@ -78,10 +79,17 @@ describe('1. excluir cartão', () => {
         expect(caresForCard(viewer('PUBLICADOR'), card)).toBe(false);
     });
 
-    it.each(['SERVO', 'ANCIAO', 'SC'])('%s exclui na própria congregação, não em outra', (role) => {
+    it.each(['SERVO', 'ANCIAO'])('%s exclui na própria congregação, não em outra', (role) => {
         expect(caresForCard(viewer(role), card)).toBe(true);
         expect(caresForCard(viewer(role, 'u1', 'congB'), card)).toBe(false);
         expect(caresForCard(viewer(role, 'u1', null), card)).toBe(false);
+    });
+
+    // O escopo do SC é o circuito: cuida mesmo sem congregação no perfil ou com outra dele
+    it('SC exclui nas congregações do circuito', () => {
+        expect(caresForCard(viewer('SC'), card)).toBe(true);
+        expect(caresForCard(viewer('SC', 'u1', 'congB'), card)).toBe(true);
+        expect(caresForCard(viewer('SC', 'u1', null), card)).toBe(true);
     });
 
     it('ADMIN exclui qualquer um', () => {
@@ -109,7 +117,7 @@ describe('1. excluir cartão', () => {
     });
 
     it.each(['app/dashboard/page.tsx', 'app/dashboard/cards/page.tsx'])('%s esconde o Excluir de quem não cuida', (path) => {
-        expect(source(path)).toMatch(/\{canDeleteCard\(\{ role, congregationId, canEditMaps[^}]*\}, list\) && \(\s*<DropDownItem\s+size="lg"\s+icon=\{Trash2\}/);
+        expect(source(path)).toMatch(/\{canDeleteCard\(\{ role, congregationId, circuitCongregationIds, canEditMaps[^}]*\}, list\) && \(\s*<DropDownItem\s+size="lg"\s+icon=\{Trash2\}/);
     });
 
     it('seleção em massa só para quem cuida', () => {
@@ -135,7 +143,7 @@ describe('2. remover responsável', () => {
     });
 
     it.each(['app/dashboard/page.tsx', 'app/dashboard/cards/page.tsx'])('%s usa a mesma condição', (path) => {
-        expect(source(path)).toContain('{canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (');
+        expect(source(path)).toContain('{canRemoveResponsible({ uid: user?.uid, role, congregationId, circuitCongregationIds }, list) && (');
     });
 });
 

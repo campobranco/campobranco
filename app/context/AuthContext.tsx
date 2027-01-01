@@ -5,7 +5,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import { User, signOut } from "firebase/auth";
-import { doc, onSnapshot, getDoc, getDocFromServer } from "firebase/firestore";
+import { collection, doc, onSnapshot, getDoc, getDocFromServer, getDocs, query, where } from "firebase/firestore";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
@@ -27,6 +27,8 @@ interface AuthContextType {
     isAdminRoleGlobal: boolean;
     isCircuitOverseer: boolean;
     circuitId: string | null;
+    // Congregações do circuito do SC (vazio para os demais): ele cuida dos territórios delas
+    circuitCongregationIds: string[];
     isElder: boolean;
     isServant: boolean;
     isAdmin: boolean;
@@ -115,6 +117,7 @@ const AuthContext = createContext<AuthContextType>({
     isAdminRoleGlobal: false,
     isCircuitOverseer: false,
     circuitId: null,
+    circuitCongregationIds: [],
     isElder: false,
     isServant: false,
     isAdmin: false,
@@ -150,6 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [permissions, setPermissions] = useState<UserPermissions | null>(null);
     const [congregationId, setCongregationId] = useState<string | null>(null);
     const [circuitId, setCircuitId] = useState<string | null>(null);
+    const [circuitCongregationIds, setCircuitCongregationIds] = useState<string[]>([]);
     const [congregationName, setCongregationName] = useState<string | null>(null);
     const [profileName, setProfileName] = useState<string | null>(null);
     const [termType, setTermType] = useState<'city' | 'neighborhood'>('city');
@@ -368,6 +372,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return () => { active = false; };
     }, [congregationId]);
 
+    // Congregações do circuito do SC, para as telas oferecerem as ações de quem
+    // cuida dos territórios fora da congregação do perfil
+    useEffect(() => {
+        if (role !== 'SC' || !circuitId) {
+            setCircuitCongregationIds([]);
+            return;
+        }
+        let active = true;
+        getDocs(query(collection(db, 'congregations'), where('circuitCode', '==', circuitId)))
+            .then(snap => { if (active) setCircuitCongregationIds(snap.docs.map(d => d.id)); })
+            .catch(error => console.error("[AUTH] Erro ao buscar congregações do circuito:", error));
+        return () => { active = false; };
+    }, [role, circuitId]);
+
     // --- FLAGS DE PRIVILÉGIO ---
     const roleFlags = getRoleFlags(role);
     const { isAdminRoleGlobal, isCircuitOverseer, isElder, isServant, isAdmin } = roleFlags;
@@ -466,6 +484,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             isAdminRoleGlobal,
             isCircuitOverseer,
             circuitId,
+            circuitCongregationIds,
             isElder,
             isServant,
             isAdmin,

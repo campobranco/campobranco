@@ -71,7 +71,7 @@ const formatDate = (dateValue: any) => {
 
 export default function DashboardPage() {
     const { t } = useTranslation();
-    const { user, role, isElder, isServant, congregationId, congregationName, loading, profileName, isAdminRoleGlobal, isCircuitOverseer, circuitId, congregationType, can } = useAuth();
+    const { user, role, isElder, isServant, congregationId, congregationName, loading, profileName, isAdminRoleGlobal, isCircuitOverseer, circuitId, circuitCongregationIds, congregationType, can } = useAuth();
     const router = useRouter();
     const [sharedHistory, setSharedHistory] = useState<any[]>([]);
     const [myAssignments, setMyAssignments] = useState<any[]>([]);
@@ -581,7 +581,7 @@ export default function DashboardPage() {
                                         )}
                                     </div>
                                     <div className="relative">
-                                        {hasCardMenuOptions({ uid: user?.uid, role, congregationId, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
+                                        {hasCardMenuOptions({ uid: user?.uid, role, congregationId, circuitCongregationIds, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
                                             <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === (list.cardKey || list.id) ? null : (list.cardKey || list.id)); }} className="p-1.5 text-muted hover:text-main hover:bg-gray-100 rounded-lg transition-colors"><MoreVertical className="w-4 h-4" /></button>
                                         )}
                                         <ActionSheetModal
@@ -605,7 +605,7 @@ export default function DashboardPage() {
                                                         variant="neutral"
                                                         onClick={() => { handleCopyLink(list.id, list.shareToken); setOpenMenuId(null); }}
                                                     />
-                                                    {canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (
+                                                    {canRemoveResponsible({ uid: user?.uid, role, congregationId, circuitCongregationIds }, list) && (
                                                         <DropDownItem
                                                             size="lg"
                                                             icon={UserMinus}
@@ -616,7 +616,7 @@ export default function DashboardPage() {
                                                     )}
                                                 </>
                                             )}
-                                            {canDeleteCard({ role, congregationId, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
+                                            {canDeleteCard({ role, congregationId, circuitCongregationIds, canEditMaps: can('maps.edit'), canDeleteMaps: can('maps.delete') }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={Trash2}

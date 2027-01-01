@@ -67,7 +67,7 @@ function CardsContent() {
     const router = useRouter();
     const scope = (searchParams.get('scope') as 'mine' | 'managed') || 'mine';
 
-    const { user, role, isElder, isServant, congregationId, isAdminRoleGlobal, canEditMaps, canDeleteMaps, loading: authLoading } = useAuth();
+    const { user, role, isElder, isServant, congregationId, isAdminRoleGlobal, canEditMaps, canDeleteMaps, circuitCongregationIds, loading: authLoading } = useAuth();
     const [lists, setLists] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -313,7 +313,7 @@ function CardsContent() {
             // Um por um: cada cartão desfaz a própria designação antes de sumir
             // Arquivados (S-13) e os que este usuário não exclui ficam
             const deletable = selectedIds.filter(id => lists.some(list =>
-                list.id === id && canDeleteCard({ role, congregationId, canEditMaps, canDeleteMaps }, list)));
+                list.id === id && canDeleteCard({ role, congregationId, circuitCongregationIds, canEditMaps, canDeleteMaps }, list)));
             for (const id of deletable) {
                 const res = await deleteSharedList(id);
                 if (!res.success) throw new Error(res.error || "Erro ao excluir cartões.");
@@ -338,7 +338,7 @@ function CardsContent() {
         setLoading(true);
         try {
             const removable = selectedIds.filter(id => lists.some(list =>
-                list.id === id && canRemoveResponsible({ uid: user?.uid, role, congregationId }, list)));
+                list.id === id && canRemoveResponsible({ uid: user?.uid, role, congregationId, circuitCongregationIds }, list)));
             let removed = 0;
             for (const id of removable) {
                 const res = await removeCardResponsible(id);
@@ -576,7 +576,7 @@ function CardsContent() {
                                     </div>
 
                                     <div className="relative">
-                                        {!isSelectionMode && hasCardMenuOptions({ uid: user?.uid, role, congregationId, canEditMaps, canDeleteMaps }, list) && (
+                                        {!isSelectionMode && hasCardMenuOptions({ uid: user?.uid, role, congregationId, circuitCongregationIds, canEditMaps, canDeleteMaps }, list) && (
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
@@ -618,7 +618,7 @@ function CardsContent() {
                                                     />
                                                 </>
                                             )}
-                                            {canRemoveResponsible({ uid: user?.uid, role, congregationId }, list) && (
+                                            {canRemoveResponsible({ uid: user?.uid, role, congregationId, circuitCongregationIds }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={UserMinus}
@@ -635,7 +635,7 @@ function CardsContent() {
                                                     }}
                                                 />
                                             )}
-                                            {canDeleteCard({ role, congregationId, canEditMaps, canDeleteMaps }, list) && (
+                                            {canDeleteCard({ role, congregationId, circuitCongregationIds, canEditMaps, canDeleteMaps }, list) && (
                                                 <DropDownItem
                                                     size="lg"
                                                     icon={Trash2}
