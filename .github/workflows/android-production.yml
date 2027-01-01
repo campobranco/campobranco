@@ -152,6 +152,7 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Deploy AAB to Google Play (Internal Testing)
+        continue-on-error: true
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
@@ -162,7 +163,7 @@ jobs:
           status: completed
 
       - name: Setup F-Droid Repo
-        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
         run: |
           sudo add-apt-repository -y ppa:fdroid/fdroidserver
           sudo apt-get update
@@ -215,7 +216,7 @@ jobs:
           fdroid update -c
 
       - name: Deploy F-Droid Repo to GitHub Pages
-        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

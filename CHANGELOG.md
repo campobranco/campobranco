@@ -1,3 +1,7 @@
+## 1.1.96 - 2027-01-01
+
+- **F-Droid nao fica refem do Play**: na publicacao da v1.1.95 o Play recusou o AAB pela upload key nova (esperado ate o reset no Play Console) e os passos do F-Droid foram pulados. Agora o passo do Play e `continue-on-error` e os passos do F-Droid rodam com `always()`, entao a recusa do Play aparece no log sem travar APK/F-Droid.
+
 ## 1.1.95 - 2027-01-01
 
 - **Uma chave so para APK, F-Droid e Play**: decisao de Paulo de nao cadastrar o SHA da antiga chave release/F-Droid nem manter um monte de chaves. A chave nova ja registrada no Firebase (secret `DEBUG_KEYSTORE_B64`, nome historico, alias `androiddebugkey`) agora assina debug, release, APK do F-Droid, indice do repositorio F-Droid e AAB enviado ao Play; workflows e `build.gradle` nao leem mais `FDROID_KEYSTORE_*` nem `release-keystore.p12`, e o build release para sem a chave unica. Variables `ANDROID_SHA256_FINGERPRINTS_DEV/PROD` reduzidas ao SHA-256 dela, entao o `assetlinks.json` gerado lista so essa chave. Impacto: quem instalou pelo F-Droid troca de assinatura uma vez (desinstalar/reinstalar) e o cliente F-Droid pode pedir para readicionar o repositorio pela troca da chave do indice; no Play, AAB com upload key diferente so entra depois do reset da upload key no Play Console (se o Play App Signing estiver ativo, o APK entregue pela loja continua reassinado pelo Google). Testes de invariante atualizados; nada publicado neste lote.
