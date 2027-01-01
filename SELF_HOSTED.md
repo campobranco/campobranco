@@ -56,6 +56,7 @@ Neste repositório, deploy é só pelo GitHub Actions (`dev` → canário, `main
 | Variable | `FIREBASE_HOSTING_SITE_DEV`, `FIREBASE_HOSTING_SITE_PROD` | Site do Hosting de cada ambiente (opcional; dev cai para o projeto, prod para `campobranco`) |
 | Variable | `CAPACITOR_APP_ID_DEV/PROD`, `CAPACITOR_APP_NAME_DEV/PROD`, `CAPACITOR_APP_LINK_HOSTS_DEV/PROD` | Pacote, nome e hosts de App Links do seu Android (opcional; defaults do mantenedor) |
 | Variable | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Sentry da sua instalacao (opcional; sem DSN nada e enviado) |
+| Variable | `ANDROID_SHA256_FINGERPRINTS_DEV/PROD` | SHA-256 de cada chave que assina o seu APK, separados por vírgula; junto com `CAPACITOR_APP_ID_DEV/PROD`, gera o `/.well-known/assetlinks.json` no build (App Links verificados). Sem ela, nenhum assetlinks é publicado |
 | Variable | `SUPPORT_EMAIL` | E-mail de suporte exibido (opcional; cai para o master) |
 | Secret | `FIREBASE_API_KEY_DEV/PROD`, `FIREBASE_AUTH_DOMAIN_DEV/PROD`, `FIREBASE_MESSAGING_SENDER_ID_DEV/PROD`, `FIREBASE_APP_ID_DEV/PROD` | Configuração web do seu projeto |
 | Secret | `FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV`, `FIREBASE_SERVICE_ACCOUNT_CAMPO_BRANCO` | Conta de servico do SEU projeto (dev/prod); os nomes sao os que os workflows leem, o valor e seu |
@@ -102,7 +103,6 @@ Suporte é por issue neste repositório, sem prazo garantido. Vulnerabilidade: v
 
 ## 10. O que continua sendo do mantenedor (troque ou ignore)
 
-- `public/.well-known/assetlinks.json`: fingerprints do app oficial; troque pelos da sua assinatura/pacote ou apague se nao usa App Links verificados.
-- `apphosting.yaml`: configuracao do Firebase App Hosting do mantenedor (projeto, VAPID); o caminho suportado e Hosting estatico via Actions. Nao use como esta num fork.
+- `assetlinks.json` nao fica no repositorio: e gerado no build a partir de `CAPACITOR_APP_ID_*` + `ANDROID_SHA256_FINGERPRINTS_*` (secao 5), entao nenhum fingerprint do mantenedor vai para o seu fork.
 - `.agents/` e `AGENTS.md`: instrucoes internas dos agentes do mantenedor, nao fazem parte do produto.
 - Links para o repositorio oficial, Play Store e GitGuard no README/tela de configuracoes apontam para o projeto upstream.

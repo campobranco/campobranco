@@ -160,7 +160,7 @@ As regras do Firestore não leem variáveis de ambiente. O `firestore.rules` ver
 
 **Deploy pelo GitHub Actions**
 
-Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Actions → *Variables*). Não precisa ser secret: o e-mail master já é público no bundle do app. Com a variável vazia, os workflows de deploy e os do Android param antes de publicar ou gerar qualquer coisa. O Firebase App Hosting não lê variáveis do GitHub: lá o `apphosting.yaml` usa o valor `MASTER_EMAIL` do Secret Manager do projeto.
+Defina a **variável** `MASTER_EMAIL` (Settings → Secrets and variables → Actions → *Variables*). Não precisa ser secret: o e-mail master já é público no bundle do app. Com a variável vazia, os workflows de deploy e os do Android param antes de publicar ou gerar qualquer coisa.
 
 **Trocar o master:** altere o valor configurado e publique de novo as **regras e o app**. O e-mail anterior perde o privilégio; no app Android, é preciso gerar e instalar um novo APK.
 

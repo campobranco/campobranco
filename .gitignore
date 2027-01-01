@@ -23,6 +23,8 @@
 /.next/
 /out/
 
+# Gerado no build a partir de variables (scripts/build-assetlinks.mjs)
+/public/.well-known/assetlinks.json
 # Service worker gerado no build (next-pwa)
 /public/sw.js*
 /public/workbox-*.js*
