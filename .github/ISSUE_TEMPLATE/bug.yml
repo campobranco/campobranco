@@ -1,0 +1,31 @@
+name: Bug
+description: Algo quebrou ou se comporta diferente do esperado
+labels: [bug]
+body:
+  - type: textarea
+    id: o-que-aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Descreva o comportamento observado, sem dados pessoais de moradores ou membros.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Como reproduzir
+      description: Passos, papel do usuário (superintendente de circuito, ancião, superintendente de serviço, servo de territórios, publicador) e tela.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do app e onde roda
+      description: "Ex.: 1.1.70, instalação pública ou self-hosted, navegador/Android/PWA"
+    validations:
+      required: true

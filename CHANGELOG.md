@@ -1,3 +1,7 @@
+## 1.1.71 - 2026-12-31
+
+- **Colaboração completa**: CONTRIBUTING ganha fluxo inteiro (issue → fork/branch a partir da `dev` → commit `tipo(escopo): descrição` → PR para a `dev`, nunca `main` → CI → revisão), versionamento com CHANGELOG e tag, regras que o CI não pega (Spark sem Storage, termos por extenso, cores de designar/remover, segredo nunca no diff, sem fallback silencioso) e governança/suporte; sai o `npm run setup` como "verificação" antes do PR. Novos: templates de issue (bug/recurso), template de pull request, `SECURITY.md` (vulnerabilidade por canal privado, nunca issue pública) e `CODE_OF_CONDUCT.md`. Plano de documentação aprovado pelo Paulo, lote 3 de 5.
+
 ## 1.1.70 - 2026-12-31
 
 - **Guia self-hosted (`SELF_HOSTED.md`)**: passo a passo de instalar a própria cópia no próprio projeto Firebase Spark — criar projeto, Auth Google, Firestore `default`, `.env` e e-mail master, domínio/handler do login, publicar pelo Actions do fork com inventário de variables/secrets (e o aviso de que os workflows trazem os IDs de projeto do mantenedor e precisam ser trocados) ou pelo instalador visual no próprio projeto, primeiro circuito e congregação, convites, atualizar instalação existente, limites práticos do Spark, backup/exportação sem promessa de um clique e falhas comuns. README aponta para o guia. Plano de documentação aprovado pelo Paulo, lote 2 de 5.
