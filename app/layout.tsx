@@ -8,6 +8,7 @@ import { AppIconProvider } from './context/AppIconContext';
 import { I18nProvider } from './context/I18nContext';
 // import FCMManager from './components/FCMManager'; // Removed
 import FloatingReportButton from './components/FloatingReportButton';
+import AndroidBackButton from './components/AndroidBackButton';
 import CookieBanner from './components/CookieBanner';
 import TermsConsentModal from './components/TermsConsentModal';
 import PreviewIndicator from './components/PreviewIndicator';
@@ -173,6 +174,7 @@ export default function RootLayout({
           <I18nProvider>
             <AuthProvider>
               <ThemeProvider>
+                <AndroidBackButton />
                 <PreviewIndicator />
                 <QuotaUnavailableBanner />
                 {/* <FCMManager /> Removed */}
