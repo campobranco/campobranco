@@ -58,7 +58,7 @@ jobs:
         run: node scripts/build-firestore-rules.mjs
 
       - name: Apply Firebase Hosting Target
-        run: npx firebase-tools target:apply hosting dev campobrancodev --project campobrancodev
+        run: npx firebase-tools target:apply hosting dev "${{ vars.FIREBASE_HOSTING_SITE_DEV || vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}" --project "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}"
 
       - name: Build Next.js (Static Export)
         run: |
@@ -79,6 +79,10 @@ jobs:
           NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_DEV }}
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
           NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          NEXT_PUBLIC_ENVIRONMENT: canary
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Deploy to Firebase Hosting (Staging)
@@ -86,7 +90,7 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
-          projectId: campobrancodev
+          projectId: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}
           channelId: live
           target: dev
 
@@ -97,5 +101,5 @@ jobs:
         run: |
           echo "$SA_JSON" > "$RUNNER_TEMP/sa-staging.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-staging.json"
-          npx firebase-tools deploy --only firestore:rules --project campobrancodev --non-interactive
+          npx firebase-tools deploy --only firestore:rules --project "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}" --non-interactive
           rm -f "$RUNNER_TEMP/sa-staging.json"

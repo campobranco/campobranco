@@ -23,9 +23,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="campobranco.web.app" />
-                <data android:scheme="https" android:host="campo-branco.web.app" />
-                <data android:scheme="https" android:host="campobrancodev.web.app" />
+                <data android:scheme="https" android:host="${appLinkHost1}" />
+                <data android:scheme="https" android:host="${appLinkHost2}" />
+                <data android:scheme="https" android:host="${appLinkHost3}" />
             </intent-filter>
         </activity>
 

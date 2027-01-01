@@ -6,7 +6,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
-  dsn: "https://be3945428ebe029c8c8c00e75878fc07@o4511903951486976.ingest.us.sentry.io/4511903955222528",
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
 
   // 100% em dev para debug completo, 10% em produção para economizar cota
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,

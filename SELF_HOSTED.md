@@ -46,20 +46,23 @@ Servido pelo Firebase Hosting, o app usa o próprio domínio como `authDomain`; 
 
 Neste repositório, deploy é só pelo GitHub Actions (`dev` → canário, `main` → produção) e os workflows apontam para os projetos do mantenedor. Num fork, você tem dois caminhos:
 
-**A. GitHub Actions no seu fork (recomendado).** Edite `.github/workflows/staging.yml` e `production.yml` trocando os IDs de projeto fixos (`campobrancodev`, `campo-branco`) pelos seus, e cadastre em *Settings → Secrets and variables → Actions*:
+**A. GitHub Actions no seu fork (recomendado).** Nao edite os workflows: cadastre em *Settings → Secrets and variables → Actions* as variables/secrets abaixo. Projeto e site vem de variables (fallback = projetos do mantenedor, so para o repositorio oficial).
 
 | Tipo | Nome | Para quê |
 |---|---|---|
 | Variable | `MASTER_EMAIL` | E-mail master (público no bundle, não precisa ser secret) |
 | Variable | `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_APP_URL_DEV`, `NEXT_PUBLIC_APP_URL_PROD` | Nome e URLs da instalação |
 | Variable | `NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD`, `NEXT_PUBLIC_FIREBASE_DATABASE_ID_DEV`, `NEXT_PUBLIC_FIREBASE_DATABASE_ID_PROD` | Projeto e banco de cada ambiente |
+| Variable | `FIREBASE_HOSTING_SITE_DEV`, `FIREBASE_HOSTING_SITE_PROD` | Site do Hosting de cada ambiente (opcional; dev cai para o projeto, prod para `campobranco`) |
+| Variable | `CAPACITOR_APP_ID_DEV/PROD`, `CAPACITOR_APP_NAME_DEV/PROD`, `CAPACITOR_APP_LINK_HOSTS_DEV/PROD` | Pacote, nome e hosts de App Links do seu Android (opcional; defaults do mantenedor) |
+| Variable | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Sentry da sua instalacao (opcional; sem DSN nada e enviado) |
 | Variable | `SUPPORT_EMAIL` | E-mail de suporte exibido (opcional; cai para o master) |
 | Secret | `FIREBASE_API_KEY_DEV/PROD`, `FIREBASE_AUTH_DOMAIN_DEV/PROD`, `FIREBASE_MESSAGING_SENDER_ID_DEV/PROD`, `FIREBASE_APP_ID_DEV/PROD` | Configuração web do seu projeto |
-| Secret | `FIREBASE_SERVICE_ACCOUNT_<SEU_PROJETO>` | Conta de serviço que o Actions usa para publicar Hosting e regras (o nome precisa bater com o workflow editado) |
+| Secret | `FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV`, `FIREBASE_SERVICE_ACCOUNT_CAMPO_BRANCO` | Conta de servico do SEU projeto (dev/prod); os nomes sao os que os workflows leem, o valor e seu |
 | Secret | `NEXT_PUBLIC_CARTO_API_KEY` | Opcional: tiles CARTO; sem ela, usa OpenStreetMap |
 | Secret | `SENTRY_AUTH_TOKEN` | Opcional: só se você ligar o Sentry da sua instalação |
 
-Os workflows de Android (`android-*.yml`) e os secrets de Play Store/F-Droid são do mantenedor; um fork que não publica Android pode apagar esses workflows. Quem publica Android precisa, no Firebase Console do próprio projeto: registrar um **app Android** com o pacote do build (`com.campobranco.app` produção, `com.campobranco.app.canary` canário, ou o seu `CAPACITOR_APP_ID`), adicionar o **SHA-1 de cada chave que assina o APK** (debug e release/F-Droid; Play Store usa também o SHA-1 da chave de assinatura do Play) em *Configurações do projeto → Seus apps → app Android → Impressões digitais SHA*, baixar o `google-services.json` **depois** disso e guardar em base64 nos secrets `GOOGLE_SERVICES_JSON_DEV_B64`/`GOOGLE_SERVICES_JSON_PROD_B64`. Sem o SHA-1 registrado, o APK instala e abre, mas o login Google nativo falha no aparelho. Os workflows validam o JSON injetado com `scripts/check-google-services.mjs` e param antes de gerar APK quebrado.
+Os workflows de Android geram o APK debug em qualquer fork. AAB/release, Google Play e F-Droid so rodam no repositorio oficial ou com a variable `PUBLISH_ANDROID_RELEASE=true` (e os secrets de assinatura/loja correspondentes). Quem publica Android precisa, no Firebase Console do próprio projeto: registrar um **app Android** com o pacote do build (`com.campobranco.app` produção, `com.campobranco.app.canary` canário, ou o seu `CAPACITOR_APP_ID`), adicionar o **SHA-1 de cada chave que assina o APK** (debug e release/F-Droid; Play Store usa também o SHA-1 da chave de assinatura do Play) em *Configurações do projeto → Seus apps → app Android → Impressões digitais SHA*, baixar o `google-services.json` **depois** disso e guardar em base64 nos secrets `GOOGLE_SERVICES_JSON_DEV_B64`/`GOOGLE_SERVICES_JSON_PROD_B64`. Sem o SHA-1 registrado, o APK instala e abre, mas o login Google nativo falha no aparelho. Os workflows validam o JSON injetado com `scripts/check-google-services.mjs`, incluindo conferir que o SHA-1 da `android/app/debug.keystore` do repositorio esta registrado, e param antes de gerar APK quebrado. **Atencao:** essa debug.keystore e publica (senha conhecida); para distribuir o seu APK, gere a sua propria chave, substitua o arquivo, registre o SHA-1 dela e nao distribua build debug como producao.
 
 **B. Instalador visual.** `install.bat` (Windows) ou `node scripts/manager-server.mjs` abre uma tela local para configurar `.env.development`/`.env.production` e publicar **no seu próprio projeto**. Ele escuta só em `127.0.0.1` e **recusa** publicar nos projetos do mantenedor (`campo-branco`, `campobrancodev`): se o `.env` apontar para um deles, o deploy é barrado com erro. Detalhes e limites no [README](README.md#scripts-mantidos-no-repositório).
 
@@ -96,3 +99,10 @@ Em qualquer caminho, as regras publicadas são as geradas por `scripts/build-fir
 - **App abre mas lista vem vazia**: confira `NEXT_PUBLIC_FIREBASE_PROJECT_ID` e o ID do banco (`default`).
 
 Suporte é por issue neste repositório, sem prazo garantido. Vulnerabilidade: veja a política de segurança do repositório.
+
+## 10. O que continua sendo do mantenedor (troque ou ignore)
+
+- `public/.well-known/assetlinks.json`: fingerprints do app oficial; troque pelos da sua assinatura/pacote ou apague se nao usa App Links verificados.
+- `apphosting.yaml`: configuracao do Firebase App Hosting do mantenedor (projeto, VAPID); o caminho suportado e Hosting estatico via Actions. Nao use como esta num fork.
+- `.agents/` e `AGENTS.md`: instrucoes internas dos agentes do mantenedor, nao fazem parte do produto.
+- Links para o repositorio oficial, Play Store e GitGuard no README/tela de configuracoes apontam para o projeto upstream.

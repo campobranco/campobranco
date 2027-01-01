@@ -28,20 +28,13 @@ function checkJava() {
         
         throw new Error(`Java 21 ou superior é obrigatório. Versão encontrada no Path padrão: ${output.trim()}`);
     } catch (err: any) {
-        // Fallback: Tentamos procurar pelo JDK instalado via winget/Microsoft se o default do Path for Java antigo
-        console.warn('⚠️ JDK 21 não é o padrão no PATH. Procurando instalações alternativas...');
-        try {
-            const msJdkPath = 'C:\\Users\\design\\AppData\\Local\\Programs\\Microsoft\\jdk-21.0.11.10-hotspot';
-            const testPathCmd = `"${msJdkPath}\\bin\\java.exe" -version 2>&1`;
-            const msOutput = execSync(testPathCmd).toString();
-            if (msOutput.includes('21.0.')) {
-                console.log(`✅ JDK 21 encontrado no caminho alternativo: ${msJdkPath}`);
-                // Injeta as variáveis de ambiente necessárias para o processo rodar com este JDK
-                process.env.JAVA_HOME = msJdkPath;
-                process.env.Path = `${msJdkPath}\\bin;` + process.env.Path;
-                return;
-            }
-        } catch {}
+        if (process.env.JAVA_HOME) {
+            try {
+                const out = execSync(`"${process.env.JAVA_HOME}/bin/java" -version 2>&1`).toString();
+                const m = out.match(/version "(\d+)/);
+                if (m && parseInt(m[1], 10) >= 21) { console.log('JDK 21+ via JAVA_HOME'); return; }
+            } catch {}
+        }
 
         console.error('❌ Falha: Java JDK 21+ não está instalado ou não pôde ser localizado.');
         console.error('Requisito: Instale-o via "winget install Microsoft.OpenJDK.21" ou ajuste o PATH.');

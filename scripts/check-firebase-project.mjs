@@ -1,58 +1,38 @@
+// Trava de projeto: garante que CLI, .firebaserc e .firebase-environment
+// apontam todos para o MESMO projeto — o da sua instalacao, nao um fixo.
+// Defina o projeto esperado em FIREBASE_PROJECT_ID ou em
+// .firebase-environment (arquivo local, fora do git num fork).
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, "..");
-const ALLOWED_PROJECT = "campobrancodev";
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const envFile = path.join(projectRoot, ".firebase-environment");
+const expected = (process.env.FIREBASE_PROJECT_ID
+  || (fs.existsSync(envFile) ? fs.readFileSync(envFile, "utf8").trim() : "")).trim();
 
-try {
-  // 1. Checa .firebase-environment
-  const envFilePath = path.join(projectRoot, ".firebase-environment");
-  if (!fs.existsSync(envFilePath)) {
-    console.error(`[FIREBASE GUARD] Erro: Arquivo .firebase-environment não encontrado!`);
-    process.exit(1);
-  }
-  const envContent = fs.readFileSync(envFilePath, "utf8").trim();
-  if (envContent !== ALLOWED_PROJECT) {
-    console.error(`[FIREBASE GUARD] Erro: .firebase-environment contém '${envContent}'. Esperado: '${ALLOWED_PROJECT}'`);
-    process.exit(1);
-  }
-
-  // 2. Checa .firebaserc
-  const rcFilePath = path.join(projectRoot, ".firebaserc");
-  if (!fs.existsSync(rcFilePath)) {
-    console.error(`[FIREBASE GUARD] Erro: Arquivo .firebaserc não encontrado!`);
-    process.exit(1);
-  }
-  const rcContent = JSON.parse(fs.readFileSync(rcFilePath, "utf8"));
-  if (rcContent.projects?.prod) {
-    console.error(`[FIREBASE GUARD] Erro: Alias 'prod' proibido em .firebaserc!`);
-    process.exit(1);
-  }
-  if (rcContent.projects?.default !== ALLOWED_PROJECT || rcContent.projects?.dev !== ALLOWED_PROJECT) {
-    console.error(`[FIREBASE GUARD] Erro: .firebaserc inválido. Projetos permitidos apenas: '${ALLOWED_PROJECT}'`);
-    process.exit(1);
-  }
-
-  // 3. Checa firebase use
-  const output = execSync("npx firebase-tools use", { encoding: "utf8" }).trim();
-  console.log(`[FIREBASE GUARD] Projeto ativo no CLI: ${output}`);
-
-  if (!output.includes(ALLOWED_PROJECT)) {
-    console.error(
-      `\nERRO CRÍTICO: Projeto Firebase ativo no CLI é '${output}'.\n` +
-      `Este repositório exige estritamente o ambiente de desenvolvimento '${ALLOWED_PROJECT}'.\n`
-    );
-    process.exit(1);
-  }
-
-  console.log(
-    `\n✅ OK: Tríplice validação (.firebase-environment, .firebaserc, CLI) confirmada em ${ALLOWED_PROJECT}.`
-  );
-} catch (error) {
-  console.error("\n[FIREBASE GUARD] Erro ao validar trava de projeto Firebase:", error);
+if (!expected) {
+  console.error("[FIREBASE GUARD] Defina FIREBASE_PROJECT_ID ou crie .firebase-environment com o ID do seu projeto.");
   process.exit(1);
 }
+const rcFile = path.join(projectRoot, ".firebaserc");
+if (fs.existsSync(rcFile)) {
+  const rc = JSON.parse(fs.readFileSync(rcFile, "utf8"));
+  const aliases = Object.values(rc.projects || {});
+  if (aliases.some((p) => p !== expected)) {
+    console.error(`[FIREBASE GUARD] .firebaserc aponta para outro projeto que nao '${expected}'.`);
+    process.exit(1);
+  }
+}
+try {
+  const output = execSync("npx firebase-tools use", { encoding: "utf8" }).trim();
+  if (!output.includes(expected)) {
+    console.error(`[FIREBASE GUARD] Projeto ativo no CLI nao e '${expected}': ${output}`);
+    process.exit(1);
+  }
+} catch (e) {
+  if (e.status) { console.error("[FIREBASE GUARD] firebase use falhou; rode `npx firebase-tools use <seu-projeto>`."); process.exit(1); }
+  throw e;
+}
+console.log(`✅ OK: projeto Firebase consistente em ${expected}.`);

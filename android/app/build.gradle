@@ -4,9 +4,17 @@ android {
     namespace = "com.campobranco.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId System.getenv("CAPACITOR_APP_ID") ?: "com.campobranco.app.canary"
+        applicationId (System.getenv("CAPACITOR_APP_ID")?.trim() ? System.getenv("CAPACITOR_APP_ID").trim() : "com.campobranco.app.canary")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // App Links: hosts da instalacao (fork define CAPACITOR_APP_LINK_HOSTS,
+        // separados por virgula); default = dominios do mantenedor.
+        def appLinkHosts = ((System.getenv("CAPACITOR_APP_LINK_HOSTS")?.trim()) ? System.getenv("CAPACITOR_APP_LINK_HOSTS") : "campobranco.web.app,campo-branco.web.app,campobrancodev.web.app")
+            .split(",").collect { it.trim() }.findAll { it }
+        manifestPlaceholders = [appLinkHost1: appLinkHosts[0],
+                                appLinkHost2: appLinkHosts.size() > 1 ? appLinkHosts[1] : appLinkHosts[0],
+                                appLinkHost3: appLinkHosts.size() > 2 ? appLinkHosts[2] : appLinkHosts[0]]
+        buildConfigField "String", "APP_LINK_HOSTS", "\"" + appLinkHosts.join(",") + "\""
         versionCode 87
         versionName "1.1.52"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -16,6 +24,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')

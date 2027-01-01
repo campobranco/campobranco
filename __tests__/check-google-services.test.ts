@@ -19,14 +19,14 @@ const valid = {
     ],
 };
 
-function run(json: unknown, pkg: string): { ok: boolean; out: string } {
+function run(json: unknown, pkg: string, sha1?: string): { ok: boolean; out: string } {
     const dir = mkdtempSync(join(tmpdir(), 'cb-gs-'));
     const file = join(dir, 'google-services.json');
     writeFileSync(file, JSON.stringify(json));
     try {
         const out = execFileSync(
             process.execPath,
-            [join(process.cwd(), 'scripts/check-google-services.mjs'), file, pkg],
+            [join(process.cwd(), 'scripts/check-google-services.mjs'), file, pkg, ...(sha1 ? [sha1] : [])],
             { encoding: 'utf8' }
         );
         return { ok: true, out };
@@ -60,6 +60,13 @@ describe('check-google-services (login Google no APK)', () => {
         const r = run(json, 'com.campobranco.app');
         expect(r.ok).toBe(false);
         expect(r.out).toContain('SHA-1');
+    });
+
+    it('rejeita SHA-1 de outra chave que não a que assina o APK', () => {
+        const r = run(valid, 'com.campobranco.app', 'AA:BB:CC:DD');
+        expect(r.ok).toBe(false);
+        expect(r.out).toContain('SHA-1 da chave');
+        expect(run(valid, 'com.campobranco.app', 'd3:83:ec:0e').ok).toBe(true);
     });
 
     it('workflows Android validam o JSON injetado antes de buildar', () => {

@@ -3,10 +3,10 @@
 // que instala e abre, mas o login Google nativo falha no aparelho com
 // erro genérico (default_web_client_id cai no placeholder do plugin).
 //
-// Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId>
+// Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId> [sha1-da-assinatura]
 import { readFileSync } from 'node:fs';
 
-export function validateGoogleServices(json, expectedPackage) {
+export function validateGoogleServices(json, expectedPackage, expectedSha1 = '') {
     const errors = [];
     const clients = Array.isArray(json?.client) ? json.client : [];
     const client = clients.find(
@@ -34,12 +34,19 @@ export function validateGoogleServices(json, expectedPackage) {
         errors.push('sem cliente OAuth Android (client_type 1): registre o SHA-1 da assinatura no Firebase Console e baixe o google-services.json de novo');
     } else if (!androidClients.some((o) => o?.android_info?.certificate_hash)) {
         errors.push('cliente OAuth Android sem certificate_hash: SHA-1 não registrado no Firebase Console');
+    } else if (expectedSha1) {
+        // certificate_hash vem sem dois-pontos; SHA esperado pode vir com.
+        const norm = (s) => String(s).replace(/[^0-9a-f]/gi, '').toLowerCase();
+        const hashes = androidClients.map((o) => norm(o?.android_info?.certificate_hash || ''));
+        if (!hashes.includes(norm(expectedSha1))) {
+            errors.push('SHA-1 da chave que assina o APK não está registrado neste app Android: registre-o no Firebase Console e baixe o google-services.json de novo');
+        }
     }
     return errors;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-    const [, , file, expectedPackage] = process.argv;
+    const [, , file, expectedPackage, expectedSha1] = process.argv;
     if (!file || !expectedPackage) {
         console.error('Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId>');
         process.exit(2);
@@ -51,7 +58,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         console.error(`::error::google-services.json ilegível: ${e.message}`);
         process.exit(1);
     }
-    const errors = validateGoogleServices(json, expectedPackage);
+    const errors = validateGoogleServices(json, expectedPackage, expectedSha1);
     if (errors.length > 0) {
         for (const error of errors) console.error(`::error::google-services.json inválido para login Google: ${error}`);
         process.exit(1);

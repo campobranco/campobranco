@@ -40,7 +40,7 @@ jobs:
           test ! -e out/sw.js || { echo "::error::out/sw.js presente no build Capacitor: o SW não pode ir para o APK (issue #21)."; exit 1; }
         env:
           CAPACITOR_BUILD: "true"
-          NEXT_PUBLIC_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD }}
+          NEXT_PUBLIC_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL_PROD }}
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD }}
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY_PROD }}
@@ -51,24 +51,30 @@ jobs:
           NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_PROD }}
           NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
           NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          NEXT_PUBLIC_ENVIRONMENT: production
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
 
       - name: Sync Capacitor for Production
         run: npx cap sync android
         env:
-          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD }}
-          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD }}
+          CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
+          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
+          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
 
       - name: Inject Google Services JSON
         run: |
           echo "${{ secrets.GOOGLE_SERVICES_JSON_PROD_B64 }}" | base64 --decode > android/app/google-services.json
-          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD }}"
+          DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$DEBUG_SHA1"
 
       - name: Sync version and name to Android
         run: |
           VERSION_NAME=$(node -p "require('./package.json').version")
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
           VERSION_CODE=${{ github.run_number }}
-          APP_NAME="${{ vars.CAPACITOR_APP_NAME_PROD }}"
+          APP_NAME="${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}"
           sed -i "s/versionName .*/versionName \"$VERSION_NAME\"/" android/app/build.gradle
           sed -i "s/versionCode .*/versionCode $VERSION_CODE/" android/app/build.gradle
           sed -i "s/<string name=\"app_name\">.*/<string name=\"app_name\">$APP_NAME<\/string>/" android/app/src/main/res/values/strings.xml
@@ -80,8 +86,9 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
         env:
-          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD }}
-          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD }}
+          CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
+          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
+          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -90,6 +97,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Build AAB (Release - Google Play)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
           echo "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" | base64 --decode > android/app/release-keystore.p12
           cd android
@@ -97,29 +105,33 @@ jobs:
           ./gradlew bundleRelease
           rm -f app/release-keystore.p12
         env:
-          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD }}
-          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD }}
+          CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
+          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
+          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
           ANDROID_KEYSTORE_FILE: release-keystore.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: fdroid
           ANDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
 
       - name: Upload AAB Artifact (Google Play)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CampoBranco-Production-v${{ env.VERSION_NAME }}-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Deploy AAB to Google Play (Internal Testing)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: ${{ vars.CAPACITOR_APP_ID_PROD }}
+          packageName: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           track: internal
           status: completed
 
       - name: Setup F-Droid Repo
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
           sudo add-apt-repository -y ppa:fdroid/fdroidserver
           sudo apt-get update
@@ -155,6 +167,7 @@ jobs:
           fdroid update -c
 
       - name: Deploy F-Droid Repo to GitHub Pages
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

@@ -9,11 +9,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class MainActivity extends BridgeActivity {
-    private static final Set<String> ALLOWED_HOSTS = new HashSet<>(Arrays.asList(
-        "campobranco.web.app",
-        "campo-branco.web.app",
-        "campobrancodev.web.app"
-    ));
+    // Hosts vem do build (CAPACITOR_APP_LINK_HOSTS): fork nao fica preso
+    // aos dominios do mantenedor.
+    private static final Set<String> ALLOWED_HOSTS = new HashSet<>(
+        Arrays.asList(BuildConfig.APP_LINK_HOSTS.toLowerCase().split(",")));
 
     @Override
     public void onStart() {

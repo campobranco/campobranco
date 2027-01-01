@@ -7,7 +7,7 @@ export default function DynamicCanaryFavicon() {
         if (typeof window === 'undefined') return;
 
         const hostname = window.location.hostname;
-        const isCanary = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.includes('campobrancodev.web.app');
+        const isCanary = hostname === 'localhost' || hostname === '127.0.0.1' || process.env.NEXT_PUBLIC_ENVIRONMENT === 'canary' || hostname.includes('campobrancodev.web.app');
 
         if (!isCanary) return;
 

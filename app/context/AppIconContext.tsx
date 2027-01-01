@@ -25,8 +25,8 @@ export const AppIconProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         const hostname = window.location.hostname;
         const canaryDetected = Capacitor.isNativePlatform()
-            ? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'campobrancodev'
-            : (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.includes('campobrancodev.web.app'));
+            ? process.env.NEXT_PUBLIC_ENVIRONMENT === 'canary' || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'campobrancodev'
+            : (hostname === 'localhost' || hostname === '127.0.0.1' || process.env.NEXT_PUBLIC_ENVIRONMENT === 'canary' || hostname.includes('campobrancodev.web.app'));
         setIsCanary(canaryDetected);
 
         if (!canaryDetected) return;

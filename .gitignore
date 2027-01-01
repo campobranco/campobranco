@@ -146,3 +146,4 @@ android/app/google-services*.json
 
 # Firebase Emulator local data
 .firebase-emulator-data/
+.firebase-environment
