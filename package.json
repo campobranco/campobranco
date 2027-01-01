@@ -1,6 +1,6 @@
 {
   "name": "campobranco",
-  "version": "1.1.79",
+  "version": "1.1.80",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -26,8 +26,11 @@
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",
     "@capacitor/android": "^8.5.0",
+    "@capacitor/browser": "^8.0.6",
     "@capacitor/cli": "^8.5.0",
     "@capacitor/core": "^8.5.0",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/share": "^8.0.4",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@google-cloud/recaptcha-enterprise": "^6.3.1",
     "@sentry/nextjs": "^10.70.0",
