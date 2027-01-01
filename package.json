@@ -1,6 +1,6 @@
 {
   "name": "campobranco",
-  "version": "1.1.80",
+  "version": "1.1.81",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -30,6 +30,7 @@
     "@capacitor/cli": "^8.5.0",
     "@capacitor/core": "^8.5.0",
     "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/keyboard": "^8.0.7",
     "@capacitor/share": "^8.0.4",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@google-cloud/recaptcha-enterprise": "^6.3.1",
