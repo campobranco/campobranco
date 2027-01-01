@@ -50,5 +50,45 @@ describe('configuração de exportação estática e Firebase Hosting', () => {
         expect(buildIdx).toBeGreaterThanOrEqual(0);
         expect(swCheckIdx).toBeGreaterThan(buildIdx);
         expect(deployIdx).toBeGreaterThan(swCheckIdx);
+
+        // next-pwa emite em public/ (dest) e o export copia para out/ (publicado):
+        // os dois precisam existir, senão o registro de /sw.js recebe 404.
+        const publicSwCheckIdx = yaml.indexOf('test -f public/sw.js');
+        expect(publicSwCheckIdx).toBeGreaterThan(buildIdx);
+        expect(deployIdx).toBeGreaterThan(publicSwCheckIdx);
+    });
+
+    it.each([
+        '.github/workflows/staging.yml',
+        '.github/workflows/production.yml',
+    ])('%s só publica depois do gate de testes no mesmo commit (issue #28)', (workflowPath) => {
+        const yaml = readFileSync(workflowPath, 'utf8');
+
+        // Job de gate com lint + unit + contracts + i18n, e deploy dependendo dele.
+        for (const gate of ['npm run lint', 'npm run test:unit', 'npm run contracts:check', 'npm run i18n:check']) {
+            expect(yaml).toContain(gate);
+        }
+        expect(yaml).toMatch(/build_and_deploy:\s*\n\s+needs: tests/);
+
+        // O gate roda antes do build/deploy no arquivo (job tests vem primeiro).
+        expect(yaml.indexOf('npm run i18n:check')).toBeLessThan(yaml.indexOf('npm run build'));
+    });
+
+    it.each([
+        '.github/workflows/staging.yml',
+        '.github/workflows/production.yml',
+        '.github/workflows/playwright.yml',
+        '.github/workflows/android-canary.yml',
+        '.github/workflows/android-production.yml',
+    ])('%s instala com npm ci, sem fallback que mascare lockfile quebrado (issue #28)', (workflowPath) => {
+        const yaml = readFileSync(workflowPath, 'utf8');
+        expect(yaml).toContain('npm ci');
+        expect(yaml).not.toContain('npm install');
+        expect(yaml).not.toContain('npm ci ||');
+    });
+
+    it('playwright.yml roda i18n:check no CI (issue #28)', () => {
+        const yaml = readFileSync('.github/workflows/playwright.yml', 'utf8');
+        expect(yaml).toContain('npm run i18n:check');
     });
 });

@@ -6,7 +6,8 @@ on:
       - main
 
 jobs:
-  build_and_deploy:
+  tests:
+    name: Gate de testes (lint, unit, contracts, i18n)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -19,7 +20,35 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Run Lint
+        run: npm run lint
+
+      - name: Run Unit Tests
+        run: npm run test:unit
+
+      - name: Check Internal API Contracts
+        run: npm run contracts:check
+
+      - name: Check i18n
+        run: npm run i18n:check
+
+  build_and_deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
 
       # Antes de qualquer publicação: sem a variável MASTER_EMAIL, o job para aqui
       - name: Generate Firestore Rules
@@ -33,7 +62,10 @@ jobs:
       - name: Build Next.js (Static Export)
         run: |
           npm run build
+          test -f public/sw.js || { echo "::error::public/sw.js não foi gerado pelo build (next-pwa dest=public)."; exit 1; }
           test -f out/sw.js || { echo "::error::out/sw.js não foi gerado pelo build."; exit 1; }
+          ls -l public/sw.js out/sw.js
+          sha256sum public/sw.js out/sw.js
         env:
           NEXT_PUBLIC_APP_NAME: ${{ vars.NEXT_PUBLIC_APP_NAME }}
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL_PROD }}
