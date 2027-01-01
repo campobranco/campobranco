@@ -16,10 +16,41 @@ import { useAuth } from '@/app/context/AuthContext';
 import { logActivityMutation as logActivity } from '@/lib/contracts/mutations/auditMutations';
 import { useTranslation } from '@/app/context/I18nContext';
 
+export function formatGoogleSignInError(base: string, error: any): string {
+    // O plugin nativo só preenche `code` para FirebaseAuthException;
+    // GetCredentialException (Credential Manager) chega com code null e
+    // o diagnóstico inteiro em `message` (ex.: "[28444] Developer
+    // console is not set up correctly"). Mostrar só o code escondia a
+    // causa no print do aparelho.
+    const detail = error?.code || error?.message;
+    return detail ? `${base} (${detail})` : base;
+}
+
+function isGoogleSignInCancellation(error: any): boolean {
+    return (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request' ||
+        String(error?.code) === '12501' ||
+        /cancel/i.test(String(error?.message || ''))
+    );
+}
+
 export async function performGoogleSignIn(authInstance = auth) {
     if (Capacitor.isNativePlatform()) {
-        // No APK nativo Android/iOS, autentica na camada nativa e sincroniza a credencial com o SDK Web
-        const nativeRes = await FirebaseAuthentication.signInWithGoogle();
+        // No APK nativo Android/iOS, autentica na camada nativa e sincroniza a credencial com o SDK Web.
+        // Credential Manager é o caminho padrão do plugin, mas no aparelho
+        // ele falhou mesmo com pacote, SHA-1 do APK e cliente OAuth web
+        // conferindo com o google-services.json. Sem cancelamento do
+        // usuário, tenta o fluxo GoogleSignIn legado uma vez; se ele
+        // também falhar, o erro dele (com status) é o que sobe.
+        let nativeRes;
+        try {
+            nativeRes = await FirebaseAuthentication.signInWithGoogle();
+        } catch (error: any) {
+            if (isGoogleSignInCancellation(error)) throw error;
+            console.warn('Credential Manager falhou, tentando GoogleSignIn legado:', error);
+            nativeRes = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+        }
         const idToken = nativeRes?.credential?.idToken;
         const accessToken = nativeRes?.credential?.accessToken;
 
@@ -124,7 +155,7 @@ export default function LoginClient() {
         if (Capacitor.isNativePlatform()) return;
         getRedirectResult(auth).catch((error: any) => {
             console.error('Erro no retorno do login com Google:', error);
-            setError(`${t('login.googleError')}${error?.code ? ` (${error.code})` : ''}`);
+            setError(formatGoogleSignInError(t('login.googleError'), error));
             setShowEmailLogin(true);
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,16 +194,8 @@ export default function LoginClient() {
             router.push(getRedirectUrl());
         } catch (error: any) {
             console.error("Erro no login com Google:", error);
-            if (
-                error.code !== 'auth/popup-closed-by-user' && 
-                error.code !== 'auth/cancelled-popup-request' && 
-                error.code !== '12501' && 
-                error.message !== 'canceled'
-            ) {
-                // Código junto da mensagem: sem ele, falha de SHA-1/OAuth
-                // no APK e falha de rede viram o mesmo erro genérico e
-                // ninguém consegue diagnosticar pelo print.
-                setError(`${t('login.googleError')}${error?.code ? ` (${error.code})` : ''}`);
+            if (!isGoogleSignInCancellation(error)) {
+                setError(formatGoogleSignInError(t('login.googleError'), error));
                 setShowEmailLogin(true);
             }
         } finally {

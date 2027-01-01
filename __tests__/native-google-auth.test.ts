@@ -1,4 +1,4 @@
-import { performGoogleSignIn } from '@/app/login/LoginClient';
+import { formatGoogleSignInError, performGoogleSignIn } from '@/app/login/LoginClient';
 import capacitorConfig from '@/capacitor.config';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
@@ -68,6 +68,7 @@ describe('Autenticação Google Nativa (Capacitor + Firebase Web SDK Bridge)', (
 
         // Assert
         expect(FirebaseAuthentication.signInWithGoogle).toHaveBeenCalledTimes(1);
+        expect(FirebaseAuthentication.signInWithGoogle).toHaveBeenCalledWith();
         expect(GoogleAuthProvider.credential).toHaveBeenCalledWith(
             'mock-google-id-token',
             'mock-google-access-token'
@@ -157,5 +158,34 @@ describe('Autenticação Google Nativa (Capacitor + Firebase Web SDK Bridge)', (
         } finally {
             delete (global as any).window;
         }
+    });
+});
+
+
+describe('fallback e diagnóstico do login Google nativo', () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('Credential Manager sem code cai para GoogleSignIn legado', async () => {
+        (Capacitor.isNativePlatform as jest.Mock).mockReturnValue(true);
+        (FirebaseAuthentication.signInWithGoogle as jest.Mock)
+            .mockRejectedValueOnce({ code: null, message: '[28444] Developer console is not set up correctly.' })
+            .mockResolvedValueOnce({ credential: { idToken: 'legacy-token', accessToken: null } });
+        (signInWithCredential as jest.Mock).mockResolvedValue({ user: { uid: 'u1' } });
+        await performGoogleSignIn({} as any);
+        expect(FirebaseAuthentication.signInWithGoogle).toHaveBeenNthCalledWith(2, { useCredentialManager: false });
+    });
+
+    it('cancelamento não tenta legado', async () => {
+        (Capacitor.isNativePlatform as jest.Mock).mockReturnValue(true);
+        (FirebaseAuthentication.signInWithGoogle as jest.Mock).mockRejectedValue({ code: null, message: 'User canceled the sign-in flow.' });
+        await expect(performGoogleSignIn({} as any)).rejects.toMatchObject({ message: expect.stringContaining('canceled') });
+        expect(FirebaseAuthentication.signInWithGoogle).toHaveBeenCalledTimes(1);
+    });
+
+    it('erro sem code mostra a message do plugin', () => {
+        expect(formatGoogleSignInError('Erro', { code: null, message: '[28444] Developer console' }))
+            .toBe('Erro ([28444] Developer console)');
+        expect(formatGoogleSignInError('Erro', { code: 'auth/network-request-failed', message: 'x' }))
+            .toBe('Erro (auth/network-request-failed)');
     });
 });
