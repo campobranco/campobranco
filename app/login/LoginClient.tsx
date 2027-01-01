@@ -109,7 +109,7 @@ export default function LoginClient() {
     const [password, setPassword] = useState('');
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { appIconSrc } = useAppIcon();
+    const { appIconSrc, isDevelopment } = useAppIcon();
     const getRedirectUrl = useCallback(() => {
         const redirectParam = searchParams.get('redirect') || searchParams.get('callbackUrl');
         if (!redirectParam) return '/dashboard';
@@ -266,8 +266,8 @@ export default function LoginClient() {
                         '0 12px 28px -4px rgba(0, 0, 0, 0.28)',
                         'inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95)',
                         'inset 0 -1px 0 0 rgba(255, 255, 255, 0.45)',
-                        'inset 1.5px 0 2px 0 rgba(165, 243, 252, 0.5)',
-                        'inset -1.5px 0 2px 0 rgba(244, 180, 255, 0.45)',
+                        isDevelopment ? 'inset 1.5px 0 2px 0 rgba(212, 212, 212, 0.5)' : 'inset 1.5px 0 2px 0 rgba(165, 243, 252, 0.5)',
+                        isDevelopment ? 'inset -1.5px 0 2px 0 rgba(163, 163, 163, 0.45)' : 'inset -1.5px 0 2px 0 rgba(244, 180, 255, 0.45)',
                     ].join(', '),
                 }}
                 className="group absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full bg-transparent px-3.5 py-2 text-white text-xs font-bold transition-all duration-200 hover:brightness-110 active:scale-95 max-w-[60vw] overflow-hidden"
@@ -279,8 +279,9 @@ export default function LoginClient() {
                     className="pointer-events-none absolute inset-0 rounded-full"
                     style={{
                         padding: '1px',
-                        background:
-                            'linear-gradient(125deg, rgba(255,255,255,0.9) 0%, rgba(125,211,252,0.55) 18%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0.12) 65%, rgba(240,171,252,0.5) 85%, rgba(255,255,255,0.85) 100%)',
+                        background: isDevelopment
+                            ? 'linear-gradient(125deg, rgba(255,255,255,0.9) 0%, rgba(212,212,212,0.55) 18%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0.12) 65%, rgba(163,163,163,0.5) 85%, rgba(255,255,255,0.85) 100%)'
+                            : 'linear-gradient(125deg, rgba(255,255,255,0.9) 0%, rgba(125,211,252,0.55) 18%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0.12) 65%, rgba(240,171,252,0.5) 85%, rgba(255,255,255,0.85) 100%)',
                         WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
                         WebkitMaskComposite: 'xor',
                         maskComposite: 'exclude',
@@ -304,7 +305,7 @@ export default function LoginClient() {
                 <div ref={loginCardRef} className="bg-white dark:bg-surface rounded-2xl p-8 shadow-2xl animate-in slide-in-from-bottom-12 fade-in duration-1000 border border-transparent dark:border-surface-border transition-colors">
                     <div className="text-center mb-8">
                         <div className="w-24 h-24 flex items-center justify-center mx-auto mb-2">
-                            <img src={appIconSrc} alt="Campo Branco" width={96} height={96} className="w-full h-full object-contain" />
+                            <img src={appIconSrc} alt="Campo Branco" width={96} height={96} className={`w-full h-full object-contain ${isDevelopment ? 'grayscale' : ''}`} />
                         </div>
                         <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tighter mb-1">Campo Branco</h1>
                         <p className="text-primary dark:text-primary-light text-[10px] font-bold opacity-80 uppercase tracking-widest">{t('login.restrictedAccess')}</p>
@@ -329,7 +330,7 @@ export default function LoginClient() {
                                 disabled={loading}
                                 className="w-full bg-white dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 text-gray-800 dark:text-white font-extrabold py-4 px-6 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/80 hover:border-gray-200 dark:hover:border-gray-600 flex items-center justify-center gap-4 transition-all active:scale-95 disabled:opacity-70 shadow-sm"
                             >
-                                <svg className="w-6 h-6" viewBox="0 0 24 24">
+                                <svg className={`w-6 h-6 ${isDevelopment ? 'grayscale' : ''}`} viewBox="0 0 24 24">
                                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
                                     <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
                                     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />

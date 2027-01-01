@@ -1,0 +1,22 @@
+{
+  "name": "Campo Branco (Desenvolvimento)",
+  "short_name": "Campo Branco (Dev)",
+  "description": "Aplicativo para gerenciamento de territórios e atividades de campo (Desenvolvimento)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#525252",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192x192-dev-gray.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512x512-dev-gray.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

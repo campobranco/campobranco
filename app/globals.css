@@ -57,6 +57,33 @@
   /* Muted Text */
 }
 
+/* Desenvolvimento em escala de cinza (Paulo, 2027-01-01): a paleta
+   primaria verde de producao nao aparece no ambiente dev — fundo do
+   login, botoes, textos e destaques ficam cinza. Producao verde e
+   canario amarelo nao sao afetados (data-environment vem do build). */
+html[data-environment="development"] {
+  --primary: #525252;
+  --primary-dark: #404040;
+  --primary-light: #e5e5e5;
+  --background: #f5f5f5;
+  --surface-border: #d4d4d4;
+  --text-main: #171717;
+  --text-muted: #737373;
+  --success: #525252;
+}
+
+html[data-environment="development"].dark {
+  --primary: #737373;
+  --primary-dark: #525252;
+  --primary-light: #d4d4d4;
+  --background: #171717;
+  --surface: #262626;
+  --surface-highlight: #262626;
+  --surface-border: #404040;
+  --text-main: #fafafa;
+  --text-muted: #a3a3a3;
+}
+
 * {
   box-sizing: border-box;
   padding: 0;

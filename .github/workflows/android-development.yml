@@ -104,11 +104,11 @@ jobs:
 
       - name: Inject Development Icons
         run: |
-          cp public/app-icon-dev.png assets/icon.png || true
-          cp public/app-icon-dev.png public/app-icon.png || true
-          cp public/icon-512x512-dev.png public/icon-512x512.png || true
-          cp public/icon-192x192-dev.png public/icon-192x192.png || true
-          cp public/apple-touch-icon-dev.png public/apple-touch-icon.png || true
+          cp public/app-icon-dev-gray.png assets/icon.png || true
+          cp public/app-icon-dev-gray.png public/app-icon.png || true
+          cp public/icon-512x512-dev-gray.png public/icon-512x512.png || true
+          cp public/icon-192x192-dev-gray.png public/icon-192x192.png || true
+          cp public/apple-touch-icon-dev-gray.png public/apple-touch-icon.png || true
           npx @capacitor/assets generate --android
 
       - name: Build APK (Debug + Release - F-Droid Desenvolvimento)
@@ -173,7 +173,7 @@ jobs:
             Repositorio F-Droid do Campo Branco Desenvolvimento (banco dev isolado, APK release)
           EOF
           cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-Dev-v${{ env.VERSION_NAME }}.apk
-          cp public/icon-512x512-dev.png fdroid/icon.png
+          cp public/icon-512x512-dev-gray.png fdroid/icon.png
           cd fdroid
           cp ../android/app/signing.keystore keystore.keystore
           echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-desenvolvimento/repo" > config.yml

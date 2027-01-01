@@ -1,3 +1,7 @@
+## 1.1.103 - 2027-01-01
+
+- **Desenvolvimento cinza na tela inteira, nao so no icone**: print do Paulo no site dev mostrava fundo verde e icone azul (cache da arte azul da v1.1.98, mesmo nome de arquivo). Agora o build de desenvolvimento nasce cinza: paleta primaria em escala de cinza via `data-environment` no layout + `globals.css` (fundo do login, botoes e destaques sem verde, claro e escuro), `manifest-dev.json` proprio com theme `#525252`, icones renomeados para `*-dev-gray.png` (nome novo fura o cache do azul), estado inicial do `AppIconContext` vindo da variavel do build (sem flash) e login com vidro/icone/Google em cinza. Producao verde e canario amarelo intocados. Testes em `__tests__/development-environment.test.ts`.
+
 ## 1.1.102 - 2027-01-01
 
 - **F-Droid: URLs terminam em /repo**: `fdroid update` recusou `repo_url` sem sufixo `/repo`. Canario `https://campobranco.github.io/campobranco/repo-canary/repo`, desenvolvimento `https://campobranco.github.io/campobranco/repo-desenvolvimento/repo`.

@@ -19,22 +19,35 @@ import { Toaster } from 'sonner';
 
 const inter = Inter({ subsets: ['latin'] })
 
+// Identidade por ambiente (Paulo, 2027-01-01): producao verde, canario
+// amarelo, desenvolvimento em escala de cinza. O build de cada ambiente
+// ja nasce com a identidade certa (manifest, icones, theme-color e
+// data-environment para a paleta em globals.css), sem flash da cor de
+// outro ambiente nem depender de effect no cliente.
+const isDevelopmentEnv = process.env.NEXT_PUBLIC_ENVIRONMENT === 'development'
+
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME || 'Campo Branco',
   description: process.env.NEXT_PUBLIC_APP_DESCRIPTION || 'Gestão de Territórios para Testemunhas de Jeová',
-  manifest: '/manifest.json',
-  icons: {
-    icon: '/app-icon.svg',
-    shortcut: '/app-icon.png',
-    apple: '/apple-touch-icon.png',
-  },
+  manifest: isDevelopmentEnv ? '/manifest-dev.json' : '/manifest.json',
+  icons: isDevelopmentEnv
+    ? {
+        icon: '/app-icon-dev-gray.png',
+        shortcut: '/icon-192x192-dev-gray.png',
+        apple: '/apple-touch-icon-dev-gray.png',
+      }
+    : {
+        icon: '/app-icon.svg',
+        shortcut: '/app-icon.png',
+        apple: '/apple-touch-icon.png',
+      },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
     title: process.env.NEXT_PUBLIC_APP_NAME || 'Campo Branco',
     startupImage: [
       {
-        url: '/icon-512x512.png',
+        url: isDevelopmentEnv ? '/icon-512x512-dev-gray.png' : '/icon-512x512.png',
         media: '(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)',
       },
     ],
@@ -56,7 +69,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: '#16a34a',
+  themeColor: isDevelopmentEnv ? '#525252' : '#16a34a',
 }
 
 export default function RootLayout({
@@ -65,7 +78,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning={true}>
+    <html lang="pt-BR" data-environment={process.env.NEXT_PUBLIC_ENVIRONMENT || 'production'} suppressHydrationWarning={true}>
       <head>
         <meta charSet="utf-8" />
         <script dangerouslySetInnerHTML={{
