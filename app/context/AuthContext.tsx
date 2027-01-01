@@ -14,6 +14,7 @@ import { UserPermissions, getRoleFlags, checkPermission, isMasterEmail, resolveR
 import { isAccountBeingDeleted } from "@/lib/contracts/mutations/accountMutations";
 import { ensureUserProfileMutation, syncGoogleAvatarMutation, updateUserNotificationsMutation } from "@/lib/contracts/mutations/authMutations";
 import { logActivityMutation as logActivity } from "@/lib/contracts/mutations/auditMutations";
+import { googlePhotoURLFromUser } from "@/lib/avatar";
 
 // Tipagem do contexto de autenticação
 interface AuthContextType {
@@ -274,11 +275,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     setProfileName(data.name || user.displayName || user.email);
                     // Avatar só da conta Google: sincroniza no perfil para os
                     // outros membros e limpa qualquer foto antiga de upload.
-                    const googlePhotoURL = user.photoURL || null;
+                    const googlePhotoURL = googlePhotoURLFromUser(user);
                     const syncKey = `${user.uid}:${googlePhotoURL || ''}`;
                     if ((data.photoURL || null) !== googlePhotoURL && avatarSyncKeyRef.current !== syncKey) {
                         avatarSyncKeyRef.current = syncKey;
-                        void syncGoogleAvatarMutation(user.uid, googlePhotoURL);
+                        void syncGoogleAvatarMutation(user.uid, googlePhotoURL).then(res => {
+                            // Falhou (offline/regra): libera a chave para o
+                            // próximo snapshot tentar de novo, em vez de
+                            // ficar sem avatar até relogar.
+                            if (!res.success && avatarSyncKeyRef.current === syncKey) avatarSyncKeyRef.current = null;
+                        });
                     }
                     setNotificationsEnabledInternal(data.notificationsEnabled ?? true);
                 } else {
@@ -303,7 +309,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         uid: user.uid,
                         email: user.email,
                         displayName: user.displayName,
-                        photoURL: user.photoURL
+                        photoURL: googlePhotoURLFromUser(user)
                     });
 
                     if (!res.success) {
