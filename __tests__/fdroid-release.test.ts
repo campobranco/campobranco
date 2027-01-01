@@ -32,6 +32,8 @@ describe('F-Droid release', () => {
       expect(yml).not.toContain('repo-canary');
       expect(yml).not.toContain('repo-desenvolvimento');
       expect(yml).toContain('prepare-fdroid-repo.mjs');
+      // descricao do config.yml sem ':' solto (YAML invalido no fdroid update)
+      expect(yml).not.toContain('Campo Branco: producao');
       expect(yml).toContain('repo_keyalias: androiddebugkey');
       // icone do repo e o verde de producao, publique quem publicar
       expect(yml).toContain('git show HEAD:public/icon-512x512.png > fdroid/icon.png');

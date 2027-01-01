@@ -193,7 +193,7 @@ jobs:
           cp ../android/app/signing.keystore keystore.keystore
           echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo" > config.yml
           echo "repo_name: ${{ vars.CAPACITOR_REPO_NAME_PROD || 'Campo Branco' }}" >> config.yml
-          echo "repo_description: Repositorio F-Droid oficial do Campo Branco: producao, canario e desenvolvimento (APK release)" >> config.yml
+          echo "repo_description: Repositorio F-Droid oficial do Campo Branco (producao, canario e desenvolvimento, APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
           echo "keystore: keystore.keystore" >> config.yml
           echo "repo_keyalias: androiddebugkey" >> config.yml

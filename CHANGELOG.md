@@ -1,4 +1,4 @@
-## 1.1.105 - 2027-01-01
+## 1.1.107 - 2027-01-01
 
 - **F-Droid: um repositorio so com tres pacotes**: print do Paulo mostrou o cliente F-Droid tratando o repositorio de desenvolvimento como espelho do ja adicionado, porque os tres repositorios assinavam o indice com a mesma chave. Em vez de criar mais chaves, fica **um repositorio** (`https://campobranco.github.io/campobranco/repo`, a identidade que ja esta no aparelho) com tres pacotes: `com.campobranco.app` (producao verde), `com.campobranco.app.canary` (canario amarelo, dados reais) e `com.campobranco.app.dev` (desenvolvimento cinza, banco isolado). Cada workflow publica so o seu APK release, mas antes baixa do indice publicado o APK mais recente dos outros pacotes (`scripts/prepare-fdroid-repo.mjs`, com conferencia de SHA-256 e erro alto se nao conferir) e escreve os metadados dos tres, entao o indice regenerado nunca apaga os outros. Icone/nome do repositorio continuam os de producao, publique quem publicar. Os repositorios separados `repo-canary`/`repo-desenvolvimento` deixam de ser atualizados. Testes em `__tests__/fdroid-release.test.ts` e `__tests__/prepare-fdroid-repo.test.ts`.
 
