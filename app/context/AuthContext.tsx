@@ -3,7 +3,7 @@
 // Gerencia sessão do usuário, perfil, permissões e configurações de congregação
 
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { User, signOut } from "firebase/auth";
 import { collection, doc, onSnapshot, getDoc, getDocFromServer, getDocs, query, where } from "firebase/firestore";
 import { toast } from "sonner";
@@ -161,7 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [notificationsEnabled, setNotificationsEnabledInternal] = useState(true);
     // Amarrado ao uid: a comprovação de um usuário nunca vale para outro
     const [termsCheck, setTermsCheck] = useState<{ uid: string; accepted: boolean } | null>(null);
-    const [avatarSyncKey, setAvatarSyncKey] = useState<string | null>(null);
+    // Ref (nao state): guarda anti-repeticao lida no listener; como dep re-assinaria o onSnapshot
+    const avatarSyncKeyRef = useRef<string | null>(null);
     const termsAccepted = user && termsCheck?.uid === user.uid ? termsCheck.accepted : null;
 
     // Timeout de segurança para evitar loading infinito
@@ -275,8 +276,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     // outros membros e limpa qualquer foto antiga de upload.
                     const googlePhotoURL = user.photoURL || null;
                     const syncKey = `${user.uid}:${googlePhotoURL || ''}`;
-                    if ((data.photoURL || null) !== googlePhotoURL && avatarSyncKey !== syncKey) {
-                        setAvatarSyncKey(syncKey);
+                    if ((data.photoURL || null) !== googlePhotoURL && avatarSyncKeyRef.current !== syncKey) {
+                        avatarSyncKeyRef.current = syncKey;
                         void syncGoogleAvatarMutation(user.uid, googlePhotoURL);
                     }
                     setNotificationsEnabledInternal(data.notificationsEnabled ?? true);

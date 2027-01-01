@@ -134,7 +134,7 @@ export default function ReferencePointsModal({
             toast.error(t('referencePoints.loadError') + result.error);
         }
         setLoading(false);
-    }, [congregationId, cityId]);
+    }, [congregationId, cityId, t]);
 
     useEffect(() => {
         if (isOpen && congregationId && cityId) {

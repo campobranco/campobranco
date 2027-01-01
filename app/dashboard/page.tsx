@@ -219,7 +219,7 @@ export default function DashboardPage() {
             }
         };
         fetchMyAssignments();
-    }, [user, isAdminRoleGlobal, congregationId, role, loading]);
+    }, [user, isAdminRoleGlobal, congregationId, role, loading, t]);
 
     useEffect(() => {
         const handleClickOutside = () => setOpenMenuId(null);
@@ -272,7 +272,7 @@ export default function DashboardPage() {
         } finally {
             setHistoryLoading(false);
         }
-    }, [congregationId, role, isElder, isServant, user, profileName, managesCards]);
+    }, [congregationId, role, isElder, isServant, user, profileName, managesCards, t]);
 
     useEffect(() => {
         if (!congregationId && role !== 'ADMIN' && !isCircuitOverseer) {
@@ -458,7 +458,7 @@ export default function DashboardPage() {
         }
         fetchStats();
         fetchSharedHistory();
-    }, [congregationId, role, isElder, isServant, user?.uid, loading, fetchSharedHistory]);
+    }, [congregationId, role, isElder, isServant, user?.uid, user?.displayName, loading, fetchSharedHistory, circuitId, isCircuitOverseer, profileName]);
 
     const handleCopyLink = async (id: string, shareToken?: string | null) => {
         try { await navigator.clipboard.writeText(`${getAppBaseUrl(Capacitor.isNativePlatform())}${sharePath(id, shareToken)}`); toast.success(t('dashboard.linkCopied')); }

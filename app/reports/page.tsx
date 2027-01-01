@@ -502,7 +502,7 @@ export default function ReportsPage() {
         };
 
         fetchData();
-    }, [selectedCongregationId, userCongregationId, isElder, isServant, isAdminRoleGlobal, selectedServiceYear, canViewReports, reloadTrigger]);
+    }, [selectedCongregationId, userCongregationId, isElder, isServant, isAdminRoleGlobal, selectedServiceYear, canViewReports, reloadTrigger, canSelectCongregation, circuitCongregations, effectiveCongregationId, t]);
 
     const handleConfirmClosure = async () => {
         const targetCongId = effectiveCongregationId;

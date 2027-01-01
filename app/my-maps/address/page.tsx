@@ -857,13 +857,13 @@ function AddressListContent() {
         }
     };
 
-    const filteredAddresses = addresses.filter(a =>
+    const filteredAddresses = useMemo(() => addresses.filter(a =>
         // Pesquisa apenas pelo campo unificado de endereço
         a.street.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    ), [addresses, searchTerm]);
 
-    const activeAddresses = filteredAddresses.filter(a => a.isActive !== false);
-    const inactiveAddresses = filteredAddresses.filter(a => a.isActive === false);
+    const activeAddresses = useMemo(() => filteredAddresses.filter(a => a.isActive !== false), [filteredAddresses]);
+    const inactiveAddresses = useMemo(() => filteredAddresses.filter(a => a.isActive === false), [filteredAddresses]);
 
     const handleGeocodeSuccess = async (id: string, lat: number, lng: number) => {
         try {
@@ -1081,7 +1081,7 @@ function AddressListContent() {
         }
 
         return existingItems;
-    }, [addresses, congregationAddresses, editingId, pickerTempCoords, combinedAddress]);
+    }, [addresses, congregationAddresses, editingId, pickerTempCoords, combinedAddress, activeAddresses]);
 
     // --- RENDER HELPERS ---
     const renderAddressCard = (addr: Address, index: number) => {

@@ -84,7 +84,7 @@ export default function NotificationsPage() {
             }
         };
         fetchAssignments();
-    }, [user, loading]);
+    }, [user, loading, t]);
 
     // 2. Fetch Idle Territories & Stats (Simplified for notifications)
     useEffect(() => {
@@ -249,7 +249,7 @@ export default function NotificationsPage() {
         };
 
         fetchIdleAndCompletion();
-    }, [congregationId, role, isElder, isServant, loading]);
+    }, [congregationId, role, isElder, isServant, loading, t]);
 
     useEffect(() => {
         if (!congregationId || !user) {

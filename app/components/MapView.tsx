@@ -356,7 +356,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
             prevCenterRef.current = center;
             prevZoomRef.current = zoom;
         }
-    }, [center, zoom, isMapReady]);
+    }, [center, zoom, isMapReady, displayItems]);
 
     // 3. MARKER RENDERING & UPDATES
     useEffect(() => {

@@ -23,16 +23,15 @@ describe('configuração de exportação estática e Firebase Hosting', () => {
         }
     });
 
-    it('package.json usa --webpack no build e executa build antes do deploy de hosting', () => {
+    it('package.json usa --webpack no build e não tem deploy direto (só via Actions)', () => {
         const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
         expect(pkg.scripts.build).toBe('next build --webpack');
 
-        for (const scriptName of ['deploy:hosting', 'deploy'] as const) {
-            const cmd: string = pkg.scripts[scriptName];
-            const buildIdx = cmd.indexOf('npm run build');
-            const deployIdx = cmd.indexOf('firebase deploy');
-            expect(buildIdx).toBeGreaterThanOrEqual(0);
-            expect(deployIdx).toBeGreaterThan(buildIdx);
+        // v1.1.73: deploy direto removido; staging/produção só pelos workflows (testados abaixo)
+        expect(pkg.scripts.deploy).toBeUndefined();
+        expect(pkg.scripts['deploy:hosting']).toBeUndefined();
+        for (const cmd of Object.values(pkg.scripts) as string[]) {
+            expect(cmd).not.toContain('firebase deploy');
         }
     });
 

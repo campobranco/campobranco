@@ -107,7 +107,7 @@ export default function TerritoryHistoryModal({ territoryId, territoryName, cong
         };
 
         fetchHistory();
-    }, [territoryId, congregationId]);
+    }, [territoryId, congregationId, t]);
 
     if (!isMounted) return null;
 

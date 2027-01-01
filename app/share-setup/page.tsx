@@ -136,7 +136,7 @@ function ShareSetupContent() {
         };
 
         fetchTerritories();
-    }, [territoryIdsParam, authLoading, user]);
+    }, [territoryIdsParam, authLoading, user, t]);
 
     useEffect(() => {
         let ignore = false;
@@ -181,7 +181,7 @@ function ShareSetupContent() {
 
         fetchUsersData();
         return () => { ignore = true; };
-    }, [territories, user, profileName]);
+    }, [territories, user, profileName, t]);
 
 
     const getOrCreateLink = async () => {

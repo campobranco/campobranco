@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -72,7 +72,7 @@ export default function OrphanedDataPage() {
         }
     }, [isAdminRoleGlobal, authLoading, router]);
 
-    const fetchOrphans = async () => {
+    const fetchOrphans = useCallback(async () => {
         setLoading(true);
         const newOrphans: OrphanedItem[] = [];
 
@@ -224,11 +224,11 @@ export default function OrphanedDataPage() {
             setOrphans(newOrphans);
             setLoading(false);
         }
-    };
+    }, [t]);
 
     useEffect(() => {
         if (isAdminRoleGlobal) fetchOrphans();
-    }, [isAdminRoleGlobal]);
+    }, [isAdminRoleGlobal, fetchOrphans]);
 
     // Fetch Context Options when modal opens
     useEffect(() => {

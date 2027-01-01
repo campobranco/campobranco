@@ -253,7 +253,7 @@ function WitnessingPointListContent() {
         });
 
         return () => { unsubscribe(); };
-    }, [congregationId, cityId, fetchPoints, authLoading, userCongregationId, router, normalizarPonto]);
+    }, [congregationId, cityId, fetchPoints, authLoading, userCongregationId, router, normalizarPonto, t]);
 
     // Limpeza de check-ins expirados (máximo 5 horas)
     useEffect(() => {

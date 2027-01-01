@@ -25,13 +25,14 @@ jest.mock('@capacitor-firebase/authentication', () => ({ FirebaseAuthentication:
 jest.mock('sonner', () => ({ toast: { error: jest.fn() } }));
 
 // Sem DOM no projeto: enquanto `mockHooks` está ativo, o AuthProvider roda sobre estes hooks mínimos
-let mockHooks: { useState: Function; useEffect: Function } | null = null;
+let mockHooks: { useState: Function; useEffect: Function; useRef: Function } | null = null;
 jest.mock('react', () => {
     const actual = jest.requireActual('react');
     return {
         ...actual,
         useState: (initial: unknown) => (mockHooks ? mockHooks.useState(initial) : actual.useState(initial)),
         useEffect: (effect: unknown, deps: unknown) => (mockHooks ? mockHooks.useEffect(effect, deps) : actual.useEffect(effect, deps)),
+        useRef: (initial: unknown) => (mockHooks ? mockHooks.useRef(initial) : actual.useRef(initial)),
     };
 });
 
@@ -107,11 +108,13 @@ describe('gate fail-closed: AuthProvider + modal', () => {
     // Monta o provider real e devolve o valor atual do contexto
     const mountProvider = () => {
         const states: any[] = [];
+        const refs: { current: unknown }[] = [];
         const effects: { deps: unknown[]; cleanup?: (() => void) | void }[] = [];
         let value: any;
         const run = () => {
             let s = 0;
             let e = 0;
+            let r = 0;
             const pending: (() => void)[] = [];
             mockHooks = {
                 useState: (initial: unknown) => {
@@ -123,6 +126,11 @@ describe('gate fail-closed: AuthProvider + modal', () => {
                         states[i] = resolved;
                         run();
                     }];
+                },
+                useRef: (initial: unknown) => {
+                    const i = r++;
+                    if (!(i in refs)) refs[i] = { current: initial };
+                    return refs[i];
                 },
                 useEffect: (effect: () => (() => void) | void, deps: unknown[]) => {
                     const i = e++;
