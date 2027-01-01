@@ -470,8 +470,8 @@ service cloud.firestore {
           resource.data.get('code', null) == getUserData().get('circuitId', null))
       );
       allow create, update: if isGlobalAdmin();
-      // Circuito em uso não se exclui, nem pelo ADMIN. Sem a marca (cadastro anterior à lista, ver
-      // scripts/backfill-circuit-congregations.mjs) não há como saber: não exclui.
+      // Circuito em uso não se exclui, nem pelo ADMIN. Sem a marca (cadastro anterior à lista)
+      // não há como saber: não exclui.
       allow delete: if isGlobalAdmin() &&
         resource.data.get('congregationsTracked', false) == true &&
         resource.data.get('congregationIds', []).size() == 0;

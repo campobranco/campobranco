@@ -1,3 +1,7 @@
+## 1.1.67 - 2026-12-31
+
+- **Limpeza de scripts descartáveis**: removidos 22 scripts de ação única (migrações concluídas, ajustes/backfills pontuais, diagnósticos, sync de produção e demo) e o teste da migração de UID. Continuam no repositório o recurso de popular o Firebase emulador, os scripts de build/CI e o instalador visual self-hosted. Pedido do Paulo.
+
 ## 1.1.66 - 2026-12-31
 
 - **Superintendente de circuito exclui cartão e cuida dos territórios no circuito**: excluir cartão ainda barrava o SC fora da congregação do perfil — a regra exigia a mesma congregação por fora de quem cuida dos territórios, anulando o alcance do SC, e a tela escondia Excluir/remover responsável pelo mesmo desencontro. Auditoria das ações irmãs achou o mesmo defeito em editar/devolver/arquivar cartão e remover responsável, criar registro manual, criar/editar/excluir cidades, territórios e endereços, gerenciar pontos de testemunho público e de referência, fechar o ano de serviço e registrar visita sem link: todas passam a valer para o SC nas congregações do próprio circuito, tenha entrado ou não. SC de outro circuito (inclusive com a congregação no perfil), SC sem circuito, publicador sem permissão e permissão granular de outra congregação continuam negados; cartão arquivado (S-13) continua só do master. Pedido do Paulo.
