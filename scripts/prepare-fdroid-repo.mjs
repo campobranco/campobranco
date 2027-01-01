@@ -93,7 +93,10 @@ export async function prepareFdroidRepo({ currentPackage, repoUrl, outDir, env =
         await writeFile(join(metadataDir, `${pkg.packageName}.yml`), metadataYaml({ ...pkg, repository }));
     }
 
-    const indexBytes = await fetchBytes(`${base}/index-v1.json`);
+    // Cache-bust: o CDN do GitHub Pages pode servir o indice anterior por
+    // minutos e um pacote recem-publicado sumiria do indice regenerado.
+    const indexUrl = base.startsWith('file://') ? `${base}/index-v1.json` : `${base}/index-v1.json?_=${Date.now()}`;
+    const indexBytes = await fetchBytes(indexUrl);
     if (!indexBytes) {
         console.log('Sem indice F-Droid anterior: primeira publicacao do repositorio.');
         return [];
