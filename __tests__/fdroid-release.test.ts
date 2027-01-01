@@ -32,7 +32,7 @@ describe('F-Droid release', () => {
     expect(canary).toContain('./gradlew assembleRelease bundleRelease');
     expect(canary).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
     expect(canary).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
-    expect(canary).toContain('destination_dir: repo-canary');
-    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary');
+    expect(canary).toContain('destination_dir: repo-canary/repo');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary/repo');
   });
 });

@@ -193,7 +193,7 @@ jobs:
           cp public/icon-512x512-c.png fdroid/icon.png
           cd fdroid
           cp ../android/app/signing.keystore keystore.keystore
-          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-canary" > config.yml
+          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-canary/repo" > config.yml
           echo "repo_name: Campo Branco Canary" >> config.yml
           echo "repo_description: Repositorio F-Droid do Campo Branco Canary (pre-producao, dados reais, APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
@@ -210,5 +210,5 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./fdroid/repo
-          destination_dir: repo-canary
+          destination_dir: repo-canary/repo
           keep_files: true

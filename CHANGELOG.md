@@ -1,3 +1,7 @@
+## 1.1.101 - 2027-01-01
+
+- **F-Droid canario: URL termina em /repo**: o `fdroid update` recusou `repo_url` sem sufixo `/repo` (`CRITICAL: repo_url needs to end with /repo`). Repositorio do canario passa a `https://campobranco.github.io/campobranco/repo-canary/repo` (destino `repo-canary/repo`); desenvolvimento idem `repo-desenvolvimento/repo`.
+
 ## 1.1.99 - 2027-01-01
 
 - **F-Droid do canario**: revisao pedida por Paulo dos tres APKs e tres repositorios F-Droid. O workflow canario agora gera `assembleRelease` junto do AAB com a chave unica e publica o APK **release** (nunca o debug) no repositorio proprio `https://campobranco.github.io/campobranco/repo-canary` (destino `repo-canary` no `gh-pages`, metadados basicos gerados no workflow, indice assinado com a mesma chave unica). Producao segue em `.../repo`; desenvolvimento ganha o seu na branch `desenvolvimento`. Teste de invariante em `__tests__/fdroid-release.test.ts`.
