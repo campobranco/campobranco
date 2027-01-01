@@ -147,12 +147,20 @@ export default function RootLayout({
             console.error('Erro no Cache Buster:', e);
           }
 
-          // PWA: Registra o Service Worker apenas se NÃO estiver rodando no Capacitor
-          if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-              if (window.__CB_VERSION_UPDATING) return;
-              const isNative = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-              if (!isNative) {
+          // PWA: na web registra o Service Worker; no Capacitor, desregistra e
+          // limpa qualquer SW antigo já registrado no APK instalado (issue #13).
+          // A #21 impede embarcar/registrar um SW novo no nativo, mas não remove
+          // o registro que um APK anterior já deixou no WebView. O cache buster
+          // acima só limpa na troca de versão (e pode expirar no timeout de
+          // 1500 ms antes do unregister terminar, com a versão já gravada);
+          // por isso a limpeza nativa é incondicional a cada abertura — é
+          // idempotente e, sem registro nem cache, não faz nada. Na web nada
+          // muda: o SW continua sendo registrado normalmente.
+          window.addEventListener('load', function() {
+            if (window.__CB_VERSION_UPDATING) return;
+            const isNative = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+            if (!isNative) {
+              if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(
                   function (registration) {
                     console.log('ServiceWorker registrado via Web: ', registration.scope);
@@ -162,11 +170,47 @@ export default function RootLayout({
                     console.log('Falha ao registrar ServiceWorker: ', err);
                   }
                 );
-              } else {
-                console.log('Rodando via Capacitor: Service Worker não será registrado para evitar conflitos.');
               }
-            });
-          }
+            } else {
+              const nativeCleanupTasks = [];
+              let hadRegistration = !!(
+                'serviceWorker' in navigator && navigator.serviceWorker.controller
+              );
+              if ('serviceWorker' in navigator) {
+                nativeCleanupTasks.push(
+                  navigator.serviceWorker.getRegistrations()
+                    .then(function (registrations) {
+                      if (registrations.length > 0) hadRegistration = true;
+                      return Promise.all(registrations.map(function (registration) {
+                        return registration.unregister();
+                      }));
+                    })
+                    .catch(function (err) { console.log('Erro ao desregistrar SW antigo no nativo:', err); })
+                );
+              }
+              if ('caches' in window) {
+                nativeCleanupTasks.push(
+                  caches.keys()
+                    .then(function (names) {
+                      return Promise.all(names.map(function (name) { return caches.delete(name); }));
+                    })
+                    .catch(function (err) { console.log('Erro ao limpar caches do SW antigo no nativo:', err); })
+                );
+              }
+              Promise.all(nativeCleanupTasks).then(function () {
+                // Sem registro antigo, nada a fazer. Com registro, o documento
+                // atual ainda pode estar sob o controle do SW removido: um
+                // único reload (guardado por sessão, sem loop) já carrega do
+                // disco local do Capacitor, sem interceptação.
+                if (!hadRegistration) return;
+                try {
+                  if (sessionStorage.getItem('cbNativeSwCleaned')) return;
+                  sessionStorage.setItem('cbNativeSwCleaned', '1');
+                } catch (e) { return; }
+                window.location.reload();
+              });
+            }
+          });
         ` }} />
       </head>
       <body className={`${inter.className} min-h-screen flex flex-col`} suppressHydrationWarning={true}>
