@@ -130,6 +130,7 @@ Scripts de migração, ajuste pontual e diagnóstico foram removidos: eram de a�
 | `scripts/contracts-check.ts` | Conferir contratos (`npm run contracts:check`) |
 | `scripts/i18n-check.mjs` | Conferir traduções (`npm run i18n:check`) |
 | `scripts/check-firebase-project.mjs` | Conferir o projeto Firebase (`npm run firebase:check`) |
+| `scripts/check-google-services.mjs` | Validar o `google-services.json` do build Android (pacote, cliente OAuth web e SHA-1) antes de gerar o APK |
 | `scripts/setup.ts` | Setup do ambiente (`npm run setup`) |
 | `scripts/manager-server.mjs` + `scripts/manager-ui.html` + `install.bat` | Instalador visual self-hosted |
 

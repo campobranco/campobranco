@@ -118,9 +118,13 @@ export default function LoginClient() {
     // Volta do signInWithRedirect (PWA/fallback): finaliza o login e
     // mostra o erro na tela em vez de deixar o usuário sem resposta.
     useEffect(() => {
+        // No APK o login Google é nativo (FirebaseAuthentication), sem
+        // redirect web: consultar getRedirectResult aqui só pode
+        // derrubar a tela para e-mail/senha com erro que não é do login.
+        if (Capacitor.isNativePlatform()) return;
         getRedirectResult(auth).catch((error: any) => {
             console.error('Erro no retorno do login com Google:', error);
-            setError(t('login.googleError'));
+            setError(`${t('login.googleError')}${error?.code ? ` (${error.code})` : ''}`);
             setShowEmailLogin(true);
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +169,10 @@ export default function LoginClient() {
                 error.code !== '12501' && 
                 error.message !== 'canceled'
             ) {
-                setError(t('login.googleError'));
+                // Código junto da mensagem: sem ele, falha de SHA-1/OAuth
+                // no APK e falha de rede viram o mesmo erro genérico e
+                // ninguém consegue diagnosticar pelo print.
+                setError(`${t('login.googleError')}${error?.code ? ` (${error.code})` : ''}`);
                 setShowEmailLogin(true);
             }
         } finally {

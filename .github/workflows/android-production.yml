@@ -61,6 +61,7 @@ jobs:
       - name: Inject Google Services JSON
         run: |
           echo "${{ secrets.GOOGLE_SERVICES_JSON_PROD_B64 }}" | base64 --decode > android/app/google-services.json
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD }}"
 
       - name: Sync version and name to Android
         run: |
