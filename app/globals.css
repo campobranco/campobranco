@@ -39,6 +39,9 @@
 }
 
 .dark {
+  /* Controles nativos (popup do select, calendário, scrollbar) escuros */
+  color-scheme: dark;
+
   --background: #0f172a;
   /* Dark Blue Background */
   --surface: #1e293b;

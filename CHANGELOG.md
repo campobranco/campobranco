@@ -1,3 +1,7 @@
+## 1.1.63 - 2026-12-31
+
+- **Tema escuro: campo de busca branco e classes de cor com opacidade**: as cores baseadas em variável CSS do Tailwind não aceitavam modificador de opacidade, então classes como `bg-surface/70` (campo "Buscar congregação (nome ou nº)...") não eram geradas e o input caía no fundo branco padrão do navegador. As cores passam a usar `color-mix` com alpha, valendo para todos os inputs/buscas auditados e demais classes com opacidade (`bg-background/50`, `ring-primary/20` etc.). `text-main`/`text-muted` e variantes (placeholder, hover, opacidade) também passam a existir como utilitário, e o tema escuro declara `color-scheme: dark` para controles nativos. Pedido do Paulo.
+
 ## 1.1.62 - 2026-12-31
 
 - **Membros do circuito aparecem para o superintendente de circuito**: a tela Membros passa a buscar quem é das congregações do circuito, mesmo sem o carimbo de circuito no cadastro ou com carimbo antigo, além dos sem congregação do circuito e do próprio superintendente. Antes a lista ficava vazia. Pedido do Paulo.
