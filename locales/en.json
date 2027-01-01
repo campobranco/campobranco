@@ -747,6 +747,17 @@
     "exit": "Exit",
     "expand": "Expand"
   },
+  "mapSearch": {
+    "placeholder": "Search address on the map",
+    "clear": "Clear search",
+    "noResults": "No address found",
+    "attribution": "Search: © OpenStreetMap contributors (Nominatim/Photon)",
+    "longPressHint": "Long-press the map to add here",
+    "addAddress": "New address here",
+    "addReferencePoint": "New reference point here",
+    "chooseTitle": "Add at this location",
+    "cancel": "Cancel"
+  },
   "csvActions": {
     "buttonTitle": "Data Actions",
     "menuHeader": "CSV Maintenance",

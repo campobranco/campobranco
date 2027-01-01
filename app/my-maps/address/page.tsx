@@ -69,6 +69,7 @@ import { deleteVisit, clearDoNotVisitFromCards } from '@/lib/services/visits';
 import { madeTheMark } from '@/lib/utils/doNotVisit';
 import { removeStudentMutation } from '@/lib/contracts/mutations/visitMutations';
 import { caresForCongregation } from '@/lib/utils/returnedCard';
+import { resolveMapLongPressAction } from '@/lib/map-interaction';
 import { formMarks, toggleMark, type AddressMark } from '@/lib/domain/addressMarks';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
@@ -984,6 +985,50 @@ function AddressListContent() {
         }
     };
 
+    // Toque longo no mapa principal (issue #24): mesmas permissões dos fluxos
+    // existentes — endereço: quem vê "novo endereço" no menu; ponto de
+    // referência: mesma fórmula do ReferencePointsModal (contexto maps).
+    const canCreateAddressHere = isElder || isServant || isAdmin || isAdminRoleGlobal;
+    const canCreateReferenceHere = isServant || isElder || isAdminRoleGlobal || canCreateMaps;
+    const longPressAction = resolveMapLongPressAction({
+        canCreateAddress: canCreateAddressHere,
+        canCreateReferencePoint: canCreateReferenceHere,
+    });
+    const [longPressCoords, setLongPressCoords] = useState<{ lat: number; lng: number } | null>(null);
+    const [referenceInitialCoords, setReferenceInitialCoords] = useState<{ lat: number; lng: number } | null>(null);
+
+    const openNewAddressAt = (coords: { lat: number; lng: number }) => {
+        setEditingId(null);
+        setCombinedAddress('');
+        setLat(coords.lat.toString());
+        setLng(coords.lng.toString());
+        setIsActive(true);
+        setGoogleMapsLink(buildGoogleMapsLink({ lat: coords.lat, lng: coords.lng }));
+        setWazeLink(buildWazeLink({ lat: coords.lat, lng: coords.lng }));
+        setIsDoNotVisit(false);
+        setIsStudent(false);
+        setIsRevisiting(false);
+        setRevisitingName('');
+        setGender('');
+        setObservations('');
+        setLongPressCoords(null);
+        setIsCreateModalOpen(true);
+    };
+
+    const openNewReferenceAt = (coords: { lat: number; lng: number }) => {
+        setReferenceInitialCoords(coords);
+        setLongPressCoords(null);
+        setIsReferencePointsModalOpen(true);
+    };
+
+    const handleMapLongPress = (pressLat: number, pressLng: number) => {
+        const coords = { lat: pressLat, lng: pressLng };
+        if (longPressAction === 'address') openNewAddressAt(coords);
+        else if (longPressAction === 'reference') openNewReferenceAt(coords);
+        else if (longPressAction === 'choose') setLongPressCoords(coords);
+        // null (sem permissão de criar): nenhuma ação.
+    };
+
     // Carrega os demais endereços da congregação sob demanda ao abrir o seletor de localização
     useEffect(() => {
         if (!isMapPickerOpen) return;
@@ -1489,6 +1534,9 @@ function AddressListContent() {
                         center={cityMapCenter || undefined}
                         onGeocodeSuccess={handleGeocodeSuccess}
                         onMapClick={handleMapClick}
+                        enableAddressSearch={true}
+                        searchCityName={contextNames.city}
+                        onMapLongPress={longPressAction ? handleMapLongPress : undefined}
                         disableGeocoding={true}
                         isTraditional={isTraditional}
                         referencePoints={referencePoints.map(p => ({
@@ -1967,10 +2015,32 @@ function AddressListContent() {
                 address={mapAppSelect?.address || {}}
             />
 
+            {/* Toque longo: escolher o que criar neste local */}
+            {longPressCoords && (
+                <div className="fixed inset-0 z-[3000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]" onClick={() => setLongPressCoords(null)}>
+                    <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-100 dark:border-slate-800 p-5" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="font-black text-base text-gray-900 dark:text-white mb-1">{t('mapSearch.chooseTitle')}</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">Lat: {longPressCoords.lat.toFixed(6)} | Lng: {longPressCoords.lng.toFixed(6)}</p>
+                        <div className="flex flex-col gap-2">
+                            <button type="button" onClick={() => openNewAddressAt(longPressCoords)} className="w-full py-3 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                                <Home className="w-4 h-4" /> {t('mapSearch.addAddress')}
+                            </button>
+                            <button type="button" onClick={() => openNewReferenceAt(longPressCoords)} className="w-full py-3 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 transition-colors flex items-center justify-center gap-2">
+                                <MapPin className="w-4 h-4" /> {t('mapSearch.addReferencePoint')}
+                            </button>
+                            <button type="button" onClick={() => setLongPressCoords(null)} className="w-full py-3 bg-gray-100 dark:bg-gray-700 rounded-lg font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                                {t('mapSearch.cancel')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Reference Points Modal */}
             <ReferencePointsModal
                 isOpen={isReferencePointsModalOpen}
-                onClose={() => setIsReferencePointsModalOpen(false)}
+                onClose={() => { setIsReferencePointsModalOpen(false); setReferenceInitialCoords(null); }}
+                initialCoords={referenceInitialCoords}
                 congregationId={congregationId}
                 cityId={cityId}
                 cityName={contextNames.city}

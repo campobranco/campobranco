@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, MapPin, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar, GraduationCap } from 'lucide-react';
+import { Loader2, MapPin, Search, ThumbsUp, ThumbsDown, Home, Navigation, Ban, Truck, Maximize2, Minimize2, Map as MapIcon, Lock, Unlock, Store, Hand, AlertTriangle, User, X, Calendar, GraduationCap } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sanitizeUrl } from '@/lib/validation';
 import { attachBaseTileLayer } from '@/lib/map-tiles';
@@ -10,7 +10,15 @@ import { extractCoordsFromMapUrl } from '@/lib/map-links';
 import MapAppSelectModal from './MapAppSelectModal';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
-import { geocodeAddress } from '@/lib/services/geocoding';
+import { geocodeAddress, type GeocodeResult } from '@/lib/services/geocoding';
+import {
+    getLeafletTouchOptions,
+    isLongPressGesture,
+    shouldRunMapSearch,
+    MAP_LONG_PRESS_MAX_MOVE_PX,
+    MAP_LONG_PRESS_MS,
+    MAP_SEARCH_DEBOUNCE_MS,
+} from '@/lib/map-interaction';
 import { useTranslation } from '@/app/context/I18nContext';
 
 // Interface defined by user requirements (adapted to match existing usage patterns)
@@ -72,6 +80,14 @@ interface MapViewProps {
     showVisitStatusIcons?: boolean;
     referencePoints?: ReferencePointItem[];
     hideMapLinkIfEmpty?: boolean;
+    /** Busca de endereços dentro do mapa (Nominatim/Photon via geocodeAddress). */
+    enableAddressSearch?: boolean;
+    searchCityName?: string;
+    /**
+     * Toque longo no mapa. Só passe para quem pode criar endereço/ponto:
+     * sem o callback, o gesto não faz nada.
+     */
+    onMapLongPress?: (lat: number, lng: number) => void;
 }
 
 const defaultCenter = {
@@ -101,7 +117,7 @@ const extractCoordsFromUrl = (url?: string): { lat: number, lng: number } | null
     return null;
 };
 
-export default function MapView({ items, center = defaultCenter, zoom = 15, onGeocodeSuccess, onMapClick, onMarkerDragEnd, onMarkerClick, showLegend = true, disableGeocoding = false, disableInteractionLock = false, isTraditional = true, showVisitStatusIcons = false, referencePoints = [], hideMapLinkIfEmpty = false }: MapViewProps) {
+export default function MapView({ items, center = defaultCenter, zoom = 15, onGeocodeSuccess, onMapClick, onMarkerDragEnd, onMarkerClick, showLegend = true, disableGeocoding = false, disableInteractionLock = false, isTraditional = true, showVisitStatusIcons = false, referencePoints = [], hideMapLinkIfEmpty = false, enableAddressSearch = false, searchCityName, onMapLongPress }: MapViewProps) {
     const { t } = useTranslation();
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<any>(null);
@@ -112,6 +128,14 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     const onGeocodeSuccessRef = useRef(onGeocodeSuccess);
     const onMarkerDragEndRef = useRef(onMarkerDragEnd);
     const onMarkerClickRef = useRef(onMarkerClick);
+    const onMapLongPressRef = useRef(onMapLongPress);
+    const suppressClickUntilRef = useRef(0);
+    const searchPinRef = useRef<any>(null);
+    const searchSeqRef = useRef(0);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<GeocodeResult[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+    const [searchDone, setSearchDone] = useState(false);
     const prevCenterRef = useRef<{ lat: number; lng: number } | undefined>(undefined);
     const prevZoomRef = useRef<number | undefined>(undefined);
     const prevMarkerFingerprintRef = useRef<string>('');
@@ -166,7 +190,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         onGeocodeSuccessRef.current = onGeocodeSuccess;
         onMarkerDragEndRef.current = onMarkerDragEnd;
         onMarkerClickRef.current = onMarkerClick;
-    }, [onMapClick, onGeocodeSuccess, onMarkerDragEnd, onMarkerClick]);
+        onMapLongPressRef.current = onMapLongPress;
+    }, [onMapClick, onGeocodeSuccess, onMarkerDragEnd, onMarkerClick, onMapLongPress]);
 
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [navModalItem, setNavModalItem] = useState<MapItem | null>(null);
@@ -228,10 +253,7 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
                     const map = L.map(mapContainerRef.current, {
                         zoomControl: false,
-                        dragging: false,
-                        scrollWheelZoom: false,
-                        doubleClickZoom: false,
-                        touchZoom: false
+                        ...getLeafletTouchOptions(disableInteractionLock),
                     }).setView([startLat, startLng], zoom);
 
                     attachBaseTileLayer(L, map);
@@ -240,6 +262,8 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
 
                     // Click Listener
                     map.on('click', (e: any) => {
+                        // Clique que fecha um toque longo não é clique de seleção.
+                        if (Date.now() < suppressClickUntilRef.current) return;
                         if (onMapClickRef.current) {
                             onMapClickRef.current(e.latlng.lat, e.latlng.lng);
                         }
@@ -655,6 +679,118 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
     }, [displayItems, isMapReady, onMarkerDragEnd, referencePoints, isTraditional, showVisitStatusIcons]);
 
 
+    // Busca de endereços no mapa: debounce + geocodeAddress (Nominatim com
+    // throttle de 1 req/s e fallback Photon, sem chave; attribution OSM nos tiles).
+    useEffect(() => {
+        if (!enableAddressSearch) return;
+        if (!shouldRunMapSearch(searchQuery)) {
+            setSearchResults([]);
+            setSearchDone(false);
+            setIsSearching(false);
+            return;
+        }
+        const seq = ++searchSeqRef.current;
+        const timer = setTimeout(async () => {
+            setIsSearching(true);
+            try {
+                const mapCenter = mapInstanceRef.current?.getCenter?.();
+                const results = await geocodeAddress(searchQuery, {
+                    limit: 5,
+                    biasLat: mapCenter?.lat ?? center.lat,
+                    biasLng: mapCenter?.lng ?? center.lng,
+                    cityName: searchCityName,
+                });
+                if (searchSeqRef.current !== seq) return;
+                setSearchResults(results);
+                setSearchDone(true);
+            } catch {
+                if (searchSeqRef.current !== seq) return;
+                setSearchResults([]);
+                setSearchDone(true);
+            } finally {
+                if (searchSeqRef.current === seq) setIsSearching(false);
+            }
+        }, MAP_SEARCH_DEBOUNCE_MS);
+        return () => clearTimeout(timer);
+        // center é só viés inicial da busca; não redisparar ao mover o mapa.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchQuery, enableAddressSearch, searchCityName]);
+
+    const handleSelectSearchResult = (result: GeocodeResult) => {
+        const lat = parseFloat(result.lat);
+        const lng = parseFloat(result.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        setSearchResults([]);
+        setSearchDone(false);
+        setSearchQuery(result.display_name);
+        const map = mapInstanceRef.current;
+        const L = leafletRef.current;
+        if (!map || !L) return;
+        if (searchPinRef.current) {
+            searchPinRef.current.remove();
+            searchPinRef.current = null;
+        }
+        searchPinRef.current = L.marker([lat, lng], {
+            icon: L.divIcon({
+                html: renderToStaticMarkup(
+                    <div className="w-10 h-10 rounded-full border-[3px] border-white shadow-lg bg-blue-600 text-white flex items-center justify-center">
+                        <MapPin size={20} strokeWidth={2.5} />
+                    </div>
+                ),
+                className: 'custom-map-marker',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20],
+            }),
+            zIndexOffset: 2000,
+        }).addTo(map);
+        map.flyTo([lat, lng], Math.max(map.getZoom?.() ?? zoom, 16));
+    };
+
+    const clearSearch = () => {
+        searchSeqRef.current += 1;
+        setSearchQuery('');
+        setSearchResults([]);
+        setSearchDone(false);
+        if (searchPinRef.current) {
+            searchPinRef.current.remove();
+            searchPinRef.current = null;
+        }
+    };
+
+    // Toque longo: só existe se o pai passar onMapLongPress (quem pode criar).
+    const longPressRef = useRef<{ timer: ReturnType<typeof setTimeout>; startX: number; startY: number; startedAt: number; pointerId: number } | null>(null);
+    const cancelLongPress = () => {
+        if (longPressRef.current) {
+            clearTimeout(longPressRef.current.timer);
+            longPressRef.current = null;
+        }
+    };
+    const handlePointerDown = (e: React.PointerEvent) => {
+        if (!onMapLongPressRef.current || e.button !== 0) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('.leaflet-marker-icon, .custom-map-marker, .leaflet-control, button, a, input, [data-map-search]')) return;
+        cancelLongPress();
+        const { clientX, clientY, pointerId } = e;
+        const timer = setTimeout(() => {
+            const state = longPressRef.current;
+            longPressRef.current = null;
+            if (!state || !mapInstanceRef.current || !mapContainerRef.current) return;
+            if (!isLongPressGesture({ durationMs: Date.now() - state.startedAt, movePx: 0, pointerCount: 1 })) return;
+            const rect = mapContainerRef.current.getBoundingClientRect();
+            const latlng = mapInstanceRef.current.containerPointToLatLng([clientX - rect.left, clientY - rect.top]);
+            suppressClickUntilRef.current = Date.now() + 700;
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(10);
+            onMapLongPressRef.current?.(latlng.lat, latlng.lng);
+        }, MAP_LONG_PRESS_MS);
+        longPressRef.current = { timer, startX: clientX, startY: clientY, startedAt: Date.now(), pointerId };
+    };
+    const handlePointerMove = (e: React.PointerEvent) => {
+        const state = longPressRef.current;
+        if (!state) return;
+        const movePx = Math.hypot(e.clientX - state.startX, e.clientY - state.startY);
+        if (movePx > MAP_LONG_PRESS_MAX_MOVE_PX) cancelLongPress();
+    };
+
     // Fullscreen Toggle Logic
     const toggleFullscreen = () => {
         const container = mapContainerRef.current?.parentElement;
@@ -711,6 +847,12 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
         <div
             className={`w-full flex-1 min-h-0 relative isolate overflow-hidden rounded-lg shadow-sm border border-gray-100 ${isFullscreen ? 'fixed inset-0 z-[5000] rounded-none border-0 bg-white' : ''}`}
             style={isFullscreen ? { height: '100dvh', width: '100vw' } : {}}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={cancelLongPress}
+            onPointerCancel={cancelLongPress}
+            onPointerLeave={cancelLongPress}
+            onContextMenu={(e) => { if (onMapLongPressRef.current) e.preventDefault(); }}
             onMouseDown={(e) => {
                 if (isInteractionEnabled) return;
                 const target = e.target as HTMLElement | null;
@@ -799,6 +941,63 @@ export default function MapView({ items, center = defaultCenter, zoom = 15, onGe
                             })
                     )}
                     {/* Adding "Aguardando" manually for clarity if needed, or filter LIVRE differently */}
+                </div>
+            )}
+
+            {/* Busca de endereços integrada ao mapa */}
+            {enableAddressSearch && (
+                <div data-map-search className="absolute top-[5.5rem] left-4 right-4 sm:top-4 sm:left-auto sm:right-4 sm:w-80 z-20">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder={t('mapSearch.placeholder')}
+                            aria-label={t('mapSearch.placeholder')}
+                            className="w-full bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700 rounded-xl shadow-lg py-3 pl-10 pr-10 text-sm font-medium focus:ring-2 focus:ring-blue-500/30 focus:outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                        />
+                        {isSearching ? (
+                            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
+                        ) : searchQuery ? (
+                            <button
+                                type="button"
+                                onClick={clearSearch}
+                                aria-label={t('mapSearch.clear')}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        ) : null}
+                    </div>
+                    {(searchResults.length > 0 || (searchDone && !isSearching)) && (
+                        <div className="mt-2 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden">
+                            {searchResults.length > 0 ? (
+                                <ul className="max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+                                    {searchResults.map((result, idx) => (
+                                        <li key={`${result.lat}-${result.lon}-${idx}`}>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSelectSearchResult(result)}
+                                                className="w-full text-left px-3 py-2.5 text-xs font-medium text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                                            >
+                                                <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                                <span className="truncate">{result.display_name}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="px-3 py-2.5 text-xs font-medium text-gray-500 dark:text-gray-400">{t('mapSearch.noResults')}</p>
+                            )}
+                            <p className="px-3 py-1.5 text-[10px] text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-700">{t('mapSearch.attribution')}</p>
+                        </div>
+                    )}
+                    {onMapLongPress && (
+                        <p className="mt-2 text-[11px] font-bold text-gray-600 dark:text-gray-300 bg-white/85 dark:bg-gray-800/85 backdrop-blur-sm rounded-lg px-2.5 py-1.5 shadow w-fit">
+                            {t('mapSearch.longPressHint')}
+                        </p>
+                    )}
                 </div>
             )}
 

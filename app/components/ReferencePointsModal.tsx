@@ -46,6 +46,8 @@ interface ReferencePointsModalProps {
     cityName?: string;
     context?: 'maps' | 'witnessing';
     onSuccess?: () => void;
+    /** Coordenadas do toque longo no mapa: abre o formulário já preenchido. */
+    initialCoords?: { lat: number; lng: number } | null;
 }
 
 export default function ReferencePointsModal({
@@ -55,7 +57,8 @@ export default function ReferencePointsModal({
     cityId,
     cityName = '',
     context = 'maps',
-    onSuccess
+    onSuccess,
+    initialCoords = null
 }: ReferencePointsModalProps) {
     const {
         canCreateMaps,
@@ -127,23 +130,35 @@ export default function ReferencePointsModal({
         if (result.success) {
             setPoints(result.data || []);
             // Set initial map center based on first reference point or default
-            if (result.data && result.data.length > 0 && result.data[0].lat) {
+            if (!initialCoords && result.data && result.data.length > 0 && result.data[0].lat) {
                 setMapCenter({ lat: result.data[0].lat, lng: result.data[0].lng });
             }
         } else {
             toast.error(t('referencePoints.loadError') + result.error);
         }
         setLoading(false);
-    }, [congregationId, cityId, t]);
+    }, [congregationId, cityId, t, initialCoords]);
 
     useEffect(() => {
         if (isOpen && congregationId && cityId) {
             fetchPoints();
-            setIsFormOpen(false);
             setEditingPoint(null);
             setPointToDelete(null);
-            clearForm();
+            if (initialCoords && canCreate) {
+                // Toque longo no mapa: formulário novo com as coordenadas.
+                setName('');
+                setObservations('');
+                setSearchAddressQuery('');
+                setPickerCoords(initialCoords);
+                setMapCenter(initialCoords);
+                setIsFormOpen(true);
+            } else {
+                setIsFormOpen(false);
+                clearForm();
+            }
         }
+        // initialCoords/canCreate são lidos na abertura; não reabrir o formulário depois.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, congregationId, cityId, fetchPoints]);
 
     const clearForm = () => {

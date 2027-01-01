@@ -747,6 +747,17 @@
     "exit": "Salir",
     "expand": "Expandir"
   },
+  "mapSearch": {
+    "placeholder": "Buscar dirección en el mapa",
+    "clear": "Borrar búsqueda",
+    "noResults": "Ninguna dirección encontrada",
+    "attribution": "Búsqueda: © OpenStreetMap contributors (Nominatim/Photon)",
+    "longPressHint": "Mantén presionado el mapa para agregar aquí",
+    "addAddress": "Nueva dirección aquí",
+    "addReferencePoint": "Nuevo punto de referencia aquí",
+    "chooseTitle": "Agregar en este lugar",
+    "cancel": "Cancelar"
+  },
   "csvActions": {
     "buttonTitle": "Acciones de Datos",
     "menuHeader": "Mantenimiento CSV",
