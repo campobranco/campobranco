@@ -19,23 +19,23 @@ O sistema utiliza **GitHub Actions** para automação de deploy, segregando as i
 
 | Ambiente | Branch | URL Hosting | Projeto Firebase | Banco (Firestore) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Local** | N/A | `localhost:3000` | `campobrancodev` | `campobrancodev` (Test) |
+| **Local** | N/A | `localhost:3000` | Emulador (`demo-test`) via `npm run dev`, com seed | Emulador local |
 | **Staging** | `dev` | `campobrancodev.web.app` | `campobrancodev` | `campobrancodev` (Test) |
-| **Produção** | `main` | `campo-branco.web.app` | `campo-branco` | `campo-branco` (Prod) |
+| **Produção** | `main` | `campobranco.web.app` | `campo-branco` | `campo-branco` (Prod) |
 
 ### 2.1 Workflows
-*   `staging.yml`: Disparado ao fazer push na branch `dev`. Realiza build com chaves de produção e deploy no ambiente de teste.
+*   `staging.yml`: Disparado ao fazer push na branch `dev`. Build e deploy no canário, com regras do Firestore.
 *   `production.yml`: Disparado ao fazer push na branch `main`. Realiza build e deploy completos em produção.
 
 ## 3. Segurança (CSP)
 
 A segurança é reforçada em duas camadas:
 1.  **`firebase.json`**: Cabeçalhos aplicados em nível de rede.
-2.  **`middleware.ts`**: Cabeçalhos injetados dinamicamente pelo Next.js.
+2.  **Next.js**: cabeçalhos definidos na configuração do app.
 
 **Diretivas Principais:**
 *   `script-src`: Permite Google APIs, Firebase e Leaflet (`unpkg.com`). Adicionado `blob:` para Service Worker.
-*   `img-src`: Permite mapas (OpenStreetMap, CartoDB), Storage do Firebase e `blob:`.
+*   `img-src`: Permite mapas (OpenStreetMap, CartoDB), avatar da conta Google (`*.googleusercontent.com`) e `blob:`.
 *   `frame-src`: Necessário para o fluxo de login do Firebase.
 *   `connect-src`: Inclui analytics e recursos dinâmicos do Leaflet/CartoDB.
 
@@ -62,14 +62,15 @@ Para garantir compatibilidade com os dados originais e facilitar a leitura progr
 
 ## 6. Manutenção e Deploy
 
-### Comandos Úteis
-*   `firebase deploy`: Realiza o deploy completo (Hosting + Rules).
-*   `npm run rules:dev`: Deploy das regras no ambiente de desenvolvimento.
-*   `npm run build`: Gera a versão estática do app.
+### Deploy e comandos úteis
+Deploy deste repositório é só pelo GitHub Actions (`dev` → canário, `main` → produção), nunca direto da máquina. O instalador visual self-hosted ainda contém deploy direto e está em revisão.
+*   `npm run dev`: emulador Firestore/Auth + seed de dados de teste + app local.
+*   `npm run rules:build`: gera `firestore.generated.rules` com o e-mail master.
+*   `npm run build`: gera a versão estática do app.
 
 ---
 > [!IMPORTANT]
-> O projeto é 100% configurável via variáveis de ambiente. Verifique o arquivo `env.example` para as chaves necessárias.
+> O projeto é 100% configurável via variáveis de ambiente. Verifique o arquivo `.env.example` para as chaves necessárias.
 
 ## 7. Migração para Plano Spark (Mar/2026)
 
@@ -108,7 +109,7 @@ Os contadores são armazenados em um objeto aninhado `stats` no documento de cad
 
 *   **Master Admin**: Um único ADMIN por instalação: o e-mail de `NEXT_PUBLIC_MASTER_EMAIL`, verificado, no app e nas regras. `role: "ADMIN"` gravado não concede nada.
 *   **Regras no deploy**: `scripts/build-firestore-rules.mjs` grava o e-mail no marcador do `firestore.rules` e gera `firestore.generated.rules` (passo a passo no README). O cliente nunca grava `ADMIN`.
-*   **Storage**: `storage.rules` usa o mesmo marcador e o mesmo script (`/public/**` só para o master). Publica à parte, por `firebase.storage.json` (motivo no README).
+*   **Avatar**: sem Firebase Storage nem upload (bucket novo exige Blaze); o avatar é o da conta Google (`photoURL`), sincronizado em `users.photoURL`, com iniciais sem foto. O app inteiro funciona no Spark.
 
 ---
 ### 📈 Registro de Melhorias Recentes:

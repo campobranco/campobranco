@@ -37,11 +37,12 @@ Este aplicativo é uma iniciativa **independente e open source**. Ele **não** �
 - **Minimização de Dados:** Coleta e tratamento estrito apenas das informações necessárias para as atividades pastorais.
 
 ### 👥 Controle de Acesso por Privilégio (RBAC)
-Lógica de permissões modularizada e testável puramente via [rbac.ts](file:///C:/Users/design/Desktop/dev/campobranco/lib/rbac.ts):
-- **Admin:** Gestão global do sistema e de congregações.
-- **Anciãos:** Cuidam da congregação e servem nela: territórios, membros e campanhas.
-- **Servos:** Executam o serviço: manutenção e distribuição de territórios.
-- **Publicadores:** Acesso restrito aos seus próprios territórios.
+Lógica de permissões modularizada e testável puramente via [rbac.ts](lib/rbac.ts):
+- **ADMIN (master):** único por instalação, pelo e-mail master; gestão global do sistema, circuitos e congregações.
+- **Superintendente de circuito (SC):** cuida das congregações do próprio circuito, inclusive gerar link e excluir cartão nelas, mesmo sem pertencer à congregação no perfil. Fora do circuito, negado.
+- **Ancião e superintendente de serviço:** cuidam da congregação: territórios, membros e campanhas.
+- **Servo de territórios:** manutenção e distribuição de territórios da congregação.
+- **Publicador:** acesso aos seus territórios; permissão granular pode liberar ações específicas (ex.: gerar link) na própria congregação.
 
 ### 📱 Experiência Mobile (PWA)
 - **Instalável:** Funciona como app nativo em Android e iOS.
@@ -69,7 +70,7 @@ O projeto adota uma arquitetura robusta pensada para tolerância a falhas, conco
 
 ### 🚫 Regras Críticas de Desenvolvimento:
 1. **Zero UI Direct Writes:** A UI nunca acessa escritas no Firestore diretamente (`updateDoc`, `deleteDoc`, `setDoc`). Toda mutação deve passar por `lib/contracts/mutations/` de forma transacional.
-2. **Camada de Domínio Pura:** As lógicas puras de negócio (como transições de estado de territórios ou regras de concorrência) residem isoladas em [territoryRules.ts](file:///C:/Users/design/Desktop/dev/campobranco/lib/domain/territoryRules.ts), desacopladas do Firebase e testadas via Jest.
+2. **Camada de Domínio Pura:** As lógicas puras de negócio (como transições de estado de territórios ou regras de concorrência) residem isoladas em [territoryRules.ts](lib/domain/territoryRules.ts), desacopladas do Firebase e testadas via Jest.
 3. **Padrão Híbrido de Banco de Dados:** Coleções usam `snake_case` e os atributos/campos usam estritamente `camelCase` (migração concluída na v0.8.31-beta).
 4. **Desnormalização no Cliente:** Contadores de estatísticas de territórios e endereços são computados transacionalmente por bairro via `FieldValue.increment()` para eliminar queries custosas na tela inicial.
 
@@ -77,7 +78,7 @@ O projeto adota uma arquitetura robusta pensada para tolerância a falhas, conco
 
 ## 🚀 Tecnologias
 
-- **Frontend:** [Next.js 15](https://nextjs.org/) (App Router), React 19
+- **Frontend:** [Next.js 16](https://nextjs.org/) (App Router), React 19
 - **Estilização:** [Tailwind CSS](https://tailwindcss.com/)
 - **Mapas:** [Leaflet](https://leafletjs.com/) & OpenStreetMap
 - **Banco de Dados & Auth:** [Firebase Client SDK](https://firebase.google.com/) (Firestore/Auth) - *Static-First (Plano Spark Gratuito)*
@@ -105,10 +106,28 @@ npm run setup
 
 ### 3. Rodando o Projeto
 ```bash
-# Servidor local de desenvolvimento
+# Desenvolvimento local: sobe emulador Firestore/Auth, popula com dados de
+# teste se estiver vazio (seed) e inicia o app
 npm run dev
 # Acesse http://localhost:3000
+
+# Só o app, contra o Firebase configurado no .env (sem emulador)
+npm run dev:cloud
 ```
+
+### Scripts mantidos no repositório
+Scripts de migração, ajuste pontual e diagnóstico foram removidos: eram de ação única. Continuam só os reutilizáveis:
+
+| Script | Para quê |
+|---|---|
+| `scripts/seed-emulator-full.mjs` | Popular o Firebase emulador com dados de teste |
+| `scripts/dev-with-emulator.mjs` | `npm run dev`: emulador + seed + app |
+| `scripts/build-firestore-rules.mjs` | Gerar `firestore.generated.rules` com o e-mail master |
+| `scripts/contracts-check.ts` | Conferir contratos (`npm run contracts:check`) |
+| `scripts/i18n-check.mjs` | Conferir traduções (`npm run i18n:check`) |
+| `scripts/check-firebase-project.mjs` | Conferir o projeto Firebase (`npm run firebase:check`) |
+| `scripts/setup.ts` | Setup do ambiente (`npm run setup`) |
+| `scripts/manager-server.mjs` + `scripts/manager-ui.html` + `install.bat` | Instalador visual self-hosted |
 
 ---
 
@@ -156,10 +175,12 @@ Domínio personalizado: coloque-o em `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` e autori
 
 O projeto precisa funcionar inteiro no plano **Spark** (gratuito, sem cartão), para qualquer congregação instalar sozinha. Bucket novo do Firebase Storage exige o plano Blaze, então **o app não usa Storage nem upload de foto**: o avatar é o da conta Google (`photoURL` do Firebase Auth), sincronizado em `users.photoURL` para os outros membros verem. Sem foto no Google, o app mostra as iniciais do nome.
 
-### Comandos de Deploy
-- Fazer deploy de regras do Firestore e hospedagem: `firebase deploy`
-- Fazer deploy apenas das regras do Firestore: `npm run deploy:rules`
-- Fazer deploy apenas da hospedagem estática: `npm run deploy:hosting`
+### Deploy: só pelo GitHub Actions
+Neste repositório, deploy é só pelo GitHub Actions, nunca direto da máquina:
+- Push na `dev` → `staging.yml` → canário `campobrancodev.web.app` (projeto `campobrancodev`), com regras do Firestore.
+- Push na `main` → `production.yml` → produção `campobranco.web.app` (projeto `campo-branco`), com regras do Firestore.
+
+Quem instala a própria cópia (self-hosted) publica no próprio projeto Firebase, seguindo o passo a passo acima; o instalador visual ainda contém deploy direto e está em revisão.
 
 ---
 
@@ -184,7 +205,7 @@ npm run emulator
 
 ## 🤝 Contribuição e Suporte
 
-Contribuições são muito bem-vindas! Se você deseja ajudar na evolução da plataforma, por favor leia o nosso guia de contribuição detalhado em [CONTRIBUTING.md](file:///C:/Users/design/Desktop/dev/campobranco/CONTRIBUTING.md).
+Contribuições são muito bem-vindas! Se você deseja ajudar na evolução da plataforma, por favor leia o nosso guia de contribuição detalhado em [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Desenvolvido por **Paulo Jacomelli**.
 - Contato: abra uma issue no repositório.

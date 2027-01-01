@@ -1,3 +1,7 @@
+## 1.1.68 - 2026-12-31
+
+- **Revisão da documentação**: README, ARQUITETURA e CONTRIBUTING conferidos contra o estado atual. Produção é `campobranco.web.app` (não `campo-branco.web.app`); deploy só pelo GitHub Actions, sem comandos de deploy direto; sem Firebase Storage, avatar é o da conta Google e o app funciona no Spark; papéis com superintendente de circuito cuidando das congregações do próprio circuito, superintendente de serviço e servo de territórios por extenso; Next.js 16; links locais `file:///C:/...` viraram relativos; lista dos scripts mantidos após a limpeza da 1.1.67 e `npm run dev` documentado como emulador populado com seed. Instalador visual mantido, com deploy direto ainda em revisão. Pedido do Paulo.
+
 ## 1.1.67 - 2026-12-31
 
 - **Limpeza de scripts descartáveis**: removidos 22 scripts de ação única (migrações concluídas, ajustes/backfills pontuais, diagnósticos, sync de produção e demo) e o teste da migração de UID. Continuam no repositório o recurso de popular o Firebase emulador, os scripts de build/CI e o instalador visual self-hosted. Pedido do Paulo.

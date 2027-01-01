@@ -10,10 +10,11 @@ Obrigado por considerar contribuir para o Campo Branco! O projeto utiliza uma ar
    ```bash
    npm run setup
    ```
-4. Inicie o servidor de desenvolvimento:
+4. Inicie o desenvolvimento local (emulador Firestore/Auth populado com dados de teste + app):
    ```bash
    npm run dev
    ```
+   Deploy é só pelo GitHub Actions (`dev` → canário, `main` → produção); não faça deploy direto.
 
 ---
 
