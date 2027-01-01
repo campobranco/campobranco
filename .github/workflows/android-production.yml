@@ -164,6 +164,13 @@ jobs:
 
       - name: Setup F-Droid Repo
         if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
+        env:
+          FDROID_PACKAGE_PRODUCAO: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
+          FDROID_NAME_PRODUCAO: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
+          FDROID_PACKAGE_CANARY: ${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}
+          FDROID_NAME_CANARY: ${{ vars.CAPACITOR_APP_NAME_DEV || 'Campo Branco Canary' }}
+          FDROID_PACKAGE_DESENVOLVIMENTO: ${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}
+          FDROID_NAME_DESENVOLVIMENTO: ${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}
         run: |
           sudo add-apt-repository -y ppa:fdroid/fdroidserver
           sudo apt-get update
@@ -183,30 +190,17 @@ jobs:
                               fp.write(c)
           ' || true
           mkdir -p fdroid/repo fdroid/metadata
-          cat > "fdroid/metadata/${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}.yml" <<'EOF'
-          Categories:
-            - Productivity
-          License: MIT
-          AuthorName: Campo Branco
-          SourceCode: https://github.com/${{ github.repository }}
-          IssueTracker: https://github.com/${{ github.repository }}/issues
-          Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md
-          AutoName: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
-          Summary: Gestao de territorios, visitas e testemunho publico
-          Description: |-
-            Aplicativo open source e independente para digitalizar a gestao de
-            territorios, visitas e testemunho publico de congregacoes locais,
-            com cartoes digitais, links compartilhados, mapas, relatorios e
-            controle de acesso por privilegio. Cada congregacao pode usar a
-            instalacao publica ou hospedar a propria copia.
-          EOF
+          # Repositorio unico com tres pacotes: baixa o APK atual dos outros
+          # pacotes do indice publicado para o indice novo nao apagar ninguem.
+          node scripts/prepare-fdroid-repo.mjs --current "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" --repo-url "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo" --out fdroid
           cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-v${{ env.VERSION_NAME }}.apk
-          cp public/icon-512x512.png fdroid/icon.png
+          # Icone do repositorio e o verde de producao, mesmo quando quem publica e canario/dev
+          git show HEAD:public/icon-512x512.png > fdroid/icon.png
           cd fdroid
           cp ../android/app/signing.keystore keystore.keystore
           echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo" > config.yml
-          echo "repo_name: ${{ vars.CAPACITOR_REPO_NAME_PROD }}" >> config.yml
-          echo "repo_description: Repositorio F-Droid oficial do Campo Branco (APK release)" >> config.yml
+          echo "repo_name: ${{ vars.CAPACITOR_REPO_NAME_PROD || 'Campo Branco' }}" >> config.yml
+          echo "repo_description: Repositorio F-Droid oficial do Campo Branco (producao, canario e desenvolvimento, APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
           echo "keystore: keystore.keystore" >> config.yml
           echo "repo_keyalias: androiddebugkey" >> config.yml

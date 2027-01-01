@@ -1,3 +1,7 @@
+## 1.1.108 - 2027-01-01
+
+- **F-Droid: canario entra no repositorio unico**: um repositorio so (`https://campobranco.github.io/campobranco/repo`) com tres pacotes — producao, canario e desenvolvimento — em vez de repositorios separados que o cliente tratava como espelho por assinarem o indice com a mesma chave. O workflow canario (e o de producao, para a proxima publicacao da `main` nao apagar os outros) publica o APK release no repo unico preservando os APKs atuais dos outros pacotes via `scripts/prepare-fdroid-repo.mjs` (SHA-256 conferido). O repositorio separado do canario deixa de ser atualizado. Testes em `__tests__/fdroid-release.test.ts` e `__tests__/prepare-fdroid-repo.test.ts`.
+
 ## 1.1.101 - 2027-01-01
 
 - **F-Droid canario: URL termina em /repo**: o `fdroid update` recusou `repo_url` sem sufixo `/repo` (`CRITICAL: repo_url needs to end with /repo`). Repositorio do canario passa a `https://campobranco.github.io/campobranco/repo-canary/repo` (destino `repo-canary/repo`); desenvolvimento idem `repo-desenvolvimento/repo`.
