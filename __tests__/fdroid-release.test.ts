@@ -4,7 +4,9 @@ import { join } from 'path';
 const workflow = readFileSync(join(process.cwd(), '.github/workflows/android-production.yml'), 'utf8');
 const canary = readFileSync(join(process.cwd(), '.github/workflows/android-canary.yml'), 'utf8');
 const development = readFileSync(join(process.cwd(), '.github/workflows/android-development.yml'), 'utf8');
+const prepare = readFileSync(join(process.cwd(), 'scripts/prepare-fdroid-repo.mjs'), 'utf8');
 const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
+const all = [workflow, canary, development];
 
 describe('F-Droid release', () => {
   it('gera APK release junto do AAB com a chave unica ja registrada', () => {
@@ -18,30 +20,35 @@ describe('F-Droid release', () => {
   });
 
   it('publica no F-Droid o APK release, nunca o debug', () => {
-    expect(workflow).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
-    expect(workflow).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
+    for (const yml of all) {
+      expect(yml).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
+      expect(yml).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
+    }
   });
 
-  it('gera metadados basicos e documenta a URL do repositorio', () => {
-    expect(workflow).toContain('fdroid/metadata/');
-    expect(workflow).toContain('License: MIT');
-    expect(workflow).toContain('Categories:');
+  it('um repositorio so com tres pacotes, sem repo separado virando espelho', () => {
+    for (const yml of all) {
+      expect(yml).toContain('destination_dir: repo');
+      expect(yml).not.toContain('repo-canary');
+      expect(yml).not.toContain('repo-desenvolvimento');
+      expect(yml).toContain('prepare-fdroid-repo.mjs');
+      expect(yml).toContain('repo_keyalias: androiddebugkey');
+      // icone do repo e o verde de producao, publique quem publicar
+      expect(yml).toContain('git show HEAD:public/icon-512x512.png > fdroid/icon.png');
+    }
     expect(readme).toContain('https://campobranco.github.io/campobranco/repo');
+    expect(readme).not.toContain('repo-canary');
+    expect(readme).not.toContain('repo-desenvolvimento');
   });
 
-  it('canario publica APK release no repositorio proprio', () => {
-    expect(canary).toContain('./gradlew assembleRelease bundleRelease');
-    expect(canary).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
-    expect(canary).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
-    expect(canary).toContain('destination_dir: repo-canary/repo');
-    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary/repo');
-  });
-
-  it('desenvolvimento publica APK release no repositorio proprio', () => {
-    expect(development).toContain('assembleDebug assembleRelease');
-    expect(development).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
-    expect(development).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
-    expect(development).toContain('destination_dir: repo-desenvolvimento/repo');
-    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-desenvolvimento/repo');
+  it('cada workflow preserva os outros pacotes ao regenerar o indice', () => {
+    expect(workflow).toContain("--current \"${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}\"");
+    expect(canary).toContain("--current \"${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}\"");
+    expect(development).toContain("--current \"${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}\"");
+    expect(prepare).toContain('selectLatestOtherPackages');
+    expect(prepare).toContain('com.campobranco.app.canary');
+    expect(prepare).toContain('com.campobranco.app.dev');
+    expect(prepare).toContain('License: MIT');
+    expect(prepare).toContain('Categories:');
   });
 });

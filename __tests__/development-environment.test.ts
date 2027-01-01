@@ -26,7 +26,11 @@ describe('ambiente de desenvolvimento isolado', () => {
             expect(yml).toContain('secrets.FIREBASE_API_KEY_DEV');
             expect(yml).toContain('secrets.FIREBASE_APP_ID_DEV');
             expect(yml).toContain('NEXT_PUBLIC_ENVIRONMENT: development');
-            expect(yml).not.toContain('_PROD');
+            // sem config Firebase de producao (o catalogo F-Droid cita so o
+            // id/nome do pacote de producao, para preservar os tres no repo unico)
+            expect(yml).not.toContain('FIREBASE_API_KEY_PROD');
+            expect(yml).not.toContain('FIREBASE_APP_ID_PROD');
+            expect(yml).not.toContain('NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD');
             expect(yml).not.toContain('FIREBASE_SERVICE_ACCOUNT_CAMPO_BRANCO');
         }
     );
@@ -44,7 +48,7 @@ describe('ambiente de desenvolvimento isolado', () => {
         expect(android).toContain('app-icon-dev-gray.png');
         expect(android).toContain('secrets.GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64');
         expect(android).not.toContain('bundleRelease');
-        expect(android).toContain('destination_dir: repo-desenvolvimento/repo');
+        expect(android).toContain('destination_dir: repo');
     });
 });
 

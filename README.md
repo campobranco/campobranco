@@ -17,8 +17,9 @@ O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvi
 >
 > Tambem ha um **repositorio F-Droid proprio**: adicione
 > `https://campobranco.github.io/campobranco/repo` no cliente F-Droid.
-> Canario (pre-producao, dados reais): `https://campobranco.github.io/campobranco/repo-canary/repo`.
-> Desenvolvimento (banco dev isolado): `https://campobranco.github.io/campobranco/repo-desenvolvimento/repo`.
+> E um repositorio so com tres pacotes: **Campo Branco** (producao),
+> **Campo Branco Canary** (pre-producao, dados reais) e **Campo Branco Dev**
+> (desenvolvimento, banco isolado).
 > Ele publica o APK **release** assinado com a mesma chave unica do APK direto e do AAB enviado ao Play.
 > Quem instalou versoes antigas desse repositorio, assinadas com a chave
 > debug, precisa desinstalar e reinstalar uma unica vez na troca de
