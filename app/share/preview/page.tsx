@@ -53,6 +53,12 @@ import { removeStudentMutation } from '@/lib/contracts/mutations/visitMutations'
 // eslint-disable-next-line no-restricted-imports
 import { getReferencePoints } from '@/lib/services/reference_points';
 import { resolveCityCenterCoordinates } from '@/lib/contracts/queries/geocodingQueries';
+import {
+    sharedMapCenterCandidates,
+    resolveSharedMapCenter,
+    firstMarkerCenter,
+    hasSharedMapContent,
+} from '@/lib/domain/sharedMapCenter';
 import { SharePreviewPageSkeleton } from '@/app/components/Skeleton';
 
 interface PreviewItem {
@@ -268,14 +274,22 @@ function SharedPreviewContent() {
                 }
             }
 
-            // Centralização pela cidade/congregação quando os endereços não possuem pinos
-            const targetCityName = (type === 'territory' ? (mainData.notes || res.congregationCity) : mainData.name) || res.congregationCity || '';
-            const resolvedCoords = await resolveCityCenterCoordinates({
-                name: targetCityName
-            });
-            if (resolvedCoords) {
-                setCityMapCenter(resolvedCoords);
-            }
+            // Centro pela cidade do snapshot/congregação. notes do território
+            // é a descrição do cartão, não a cidade: geocodificar isso falhava
+            // e o mapa caía no centro fixo de São Paulo. Sem fonte válida, o
+            // centro fica nulo e a tela mostra estado vazio (sem mapa errado).
+            const resolvedCoords = await resolveSharedMapCenter(
+                sharedMapCenterCandidates({
+                    type,
+                    mainData,
+                    congregationCity: res.congregationCity,
+                    congregationUf: res.congregationUf,
+                    congregationLat: res.congregationLat,
+                    congregationLng: res.congregationLng,
+                }),
+                (candidate) => resolveCityCenterCoordinates(candidate),
+            );
+            setCityMapCenter(resolvedCoords);
 
             setLoading(false);
 
@@ -451,6 +465,18 @@ function SharedPreviewContent() {
     // Group items
     const activeItems = items.filter(i => i.isActive !== false);
     const inactiveItems = items.filter(i => i.isActive === false);
+
+    // Centro do mapa: cidade resolvida ou, sem ela, o primeiro marcador já
+    // conhecido. Nunca o centro fixo de São Paulo do MapView: sem centro,
+    // sem marcadores e sem pontos de referência, mostra estado vazio.
+    const mapItemsForCenter = items.filter(
+        i => i.isActive !== false || i.isStudent || i.visitStatus === 'doNotVisit'
+    );
+    const firstReferenceCenter = referencePoints.find(p => p.lat && p.lng);
+    const mapCenter = cityMapCenter
+        ?? firstMarkerCenter(mapItemsForCenter)
+        ?? (firstReferenceCenter ? { lat: firstReferenceCenter.lat, lng: firstReferenceCenter.lng } : null);
+    const showMap = hasSharedMapContent(cityMapCenter, mapItemsForCenter, referencePoints);
 
     const renderItem = (item: PreviewItem, index: number) => {
         let href = '#';
@@ -733,7 +759,7 @@ function SharedPreviewContent() {
     };
 
     return (
-        <div className="bg-background min-h-screen font-sans pb-10 text-main">
+        <div className={`bg-background min-h-dvh font-sans text-main flex flex-col ${user ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))]' : ''}`}>
             {/* Header */}
             <header className="px-2.5 sm:px-5 py-3 bg-surface border-b border-surface-border flex items-center gap-3">
                 <button onClick={handleBack} aria-label="Voltar para a lista compartilhada" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors shrink-0">
@@ -747,7 +773,7 @@ function SharedPreviewContent() {
                 </div>
             </header>
 
-            <main className="max-w-xl mx-auto px-2 sm:px-5 py-3 sm:py-6 space-y-3">
+            <main className="w-full max-w-xl mx-auto px-2 sm:px-5 py-3 sm:py-6 space-y-3">
                 {items.length === 0 ? (
                     <div className="text-center py-12 opacity-50">
                         <MapIcon className="w-12 h-12 mx-auto mb-3 text-muted" />
@@ -782,11 +808,13 @@ function SharedPreviewContent() {
                 )}
             </main>
 
-            {/* Map View for Territory */}
+            {/* Mapa do território: ocupa o espaço restante e a legenda fica
+                grudada no fundo, logo acima da navegação inferior. */}
             {type === 'territory' && items.length > 0 && (
-                <div className="aspect-square w-full max-h-[520px] relative border-t border-surface-border mt-2 sm:mt-4">
+                <section className="flex-1 flex flex-col w-full min-h-[340px] relative border-t border-surface-border mt-2 sm:mt-4">
+                    {showMap && mapCenter ? (
                     <MapView
-                        center={cityMapCenter || undefined}
+                        center={mapCenter}
                         isTraditional={isTraditional}
                         showVisitStatusIcons={true}
                         referencePoints={referencePoints.map(p => ({
@@ -854,7 +882,14 @@ function SharedPreviewContent() {
                             };
                         })}
                     />
-                </div>
+                    ) : (
+                        <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12">
+                            <MapIcon className="w-12 h-12 mb-3 text-muted" />
+                            <p className="text-main font-bold">Não foi possível localizar esta área no mapa.</p>
+                            <p className="text-muted text-sm mt-1">Os endereços continuam na lista acima.</p>
+                        </div>
+                    )}
+                </section>
             )}
 
 
