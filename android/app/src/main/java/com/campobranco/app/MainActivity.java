@@ -1,6 +1,7 @@
 package com.campobranco.app;
 
 import android.content.Intent;
+import android.os.Bundle;
 import android.net.Uri;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
@@ -13,6 +14,13 @@ public class MainActivity extends BridgeActivity {
     // aos dominios do mantenedor.
     private static final Set<String> ALLOWED_HOSTS = new HashSet<>(
         Arrays.asList(BuildConfig.APP_LINK_HOSTS.toLowerCase().split(",")));
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        // Plugin local de captura de tela do relato de bug (PixelCopy).
+        registerPlugin(ScreenshotPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
 
     @Override
     public void onStart() {

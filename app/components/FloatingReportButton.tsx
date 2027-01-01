@@ -16,6 +16,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import { toast } from 'sonner';
 import { getConsoleLogs, resetErrorCount } from '@/lib/logger';
 import { APP_VERSION } from '@/lib/version';
+import { captureScreenshotNative } from '@/lib/native-screenshot';
 import { useTranslation } from '@/app/context/I18nContext';
 
 export default function FloatingReportButton() {
@@ -123,6 +124,27 @@ export default function FloatingReportButton() {
 
         try {
             setLoading(true);
+
+            // 1) APK Android: captura nativa da janela (PixelCopy). No
+            // WebView nao ha getDisplayMedia e o html2canvas quebra no
+            // color-mix do tema, entao sem isto a captura sempre falhava.
+            const btn = document.getElementById('floating-report-button');
+            if (btn) btn.style.visibility = 'hidden';
+            try {
+                // Dois frames para o botao sumir antes da captura.
+                await new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+                const nativeShot = await captureScreenshotNative();
+                if (nativeShot) {
+                    setScreenshot(nativeShot);
+                    setIsOpen(true);
+                    return;
+                }
+            } finally {
+                if (btn) btn.style.visibility = '';
+            }
+
+            // 2) Web: getDisplayMedia da aba atual.
             const displayShot = await captureScreenViaDisplayMedia();
             if (displayShot) {
                 setScreenshot(displayShot);
@@ -155,8 +177,12 @@ export default function FloatingReportButton() {
             setScreenshot(canvas.toDataURL('image/jpeg', 0.7));
             setIsOpen(true);
         } catch (error) {
+            // Captura falhou em todas as vias: avisa, mas abre o relato
+            // sem imagem em vez de bloquear quem quer reportar.
             console.error("Screenshot failed:", error);
             toast.error(t('bugReport.screenshotError'));
+            setScreenshot(null);
+            setIsOpen(true);
         } finally {
             setLoading(false);
         }
