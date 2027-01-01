@@ -22,6 +22,7 @@ import { getTerritories } from '@/lib/services/territories';
 // eslint-disable-next-line no-restricted-imports
 import { getCities } from '@/lib/services/cities';
 import { useTranslation } from '@/app/context/I18nContext';
+import { downloadFile } from '@/lib/download-file';
 
 interface CSVActionButtonsProps {
     congregationId: string;
@@ -116,32 +117,30 @@ export default function CSVActionButtons({
 
             // 5. Download
             const BOM = '\ufeff';
-            const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            const fileName = `export_campo_branco_${new Date().getTime()}.csv`;
-            
-            link.href = URL.createObjectURL(blob);
-            link.download = fileName;
-            link.click();
-            
-            toast.success(t('csvActions.exportSuccess'));
+            const result = await downloadFile({
+                fileName: `export_campo_branco_${new Date().getTime()}.csv`,
+                text: BOM + csvContent,
+                mimeType: 'text/csv;charset=utf-8;',
+            });
+            if (result !== 'cancelled') toast.success(t('csvActions.exportSuccess'));
         } catch (error: any) {
             console.error("Export error:", error);
             toast.error(t('csvActions.exportError', { msg: error.message }));
         }
     };
 
-    const downloadTemplate = () => {
+    const downloadTemplate = async () => {
         const header = "Cidade;Cidade do Bairro;UF;Número do Mapa;Descrição;Endereço;Quantidade de residentes;Nome;Link do Maps;Link do Waze;Status;Surdo;Menor de idade;Estudante;Neurodivergente;Gênero;Observações;Resultado da ultima visita;Ordem na listagem";
         const example = "Vila Carvalho;Catanduva;SP;01;Centro;Rua Álamo, 225;1;João Silva;https://maps.google.com/...;https://waze.com/...;true;false;false;false;false;Homem;Exemplo de observação;notContacted;0";
         const csvContent = "\ufeff" + [header, example].join('\n');
 
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `template_importacao_campo_branco.csv`;
-        link.click();
-        toast.info(t('csvActions.templateDownloaded'));
+        try {
+            const result = await downloadFile({ fileName: 'template_importacao_campo_branco.csv', text: csvContent, mimeType: 'text/csv;charset=utf-8;' });
+            if (result !== 'cancelled') toast.info(t('csvActions.templateDownloaded'));
+        } catch (error) {
+            console.error('Template download error:', error);
+            toast.error(t('common.downloadError'));
+        }
     };
 
     return (

@@ -22,6 +22,8 @@ import {
 import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { sanitizeUrl } from '@/lib/validation';
+import { downloadFile } from '@/lib/download-file';
+import { useTranslation } from '@/app/context/I18nContext';
 
 interface CSVImportModalProps {
     isOpen: boolean;
@@ -172,6 +174,7 @@ export default function CSVImportModal({
     isOpen, onClose, congregationId, cityId, territoryId, onSuccess
 }: CSVImportModalProps) {
     const { user, termType } = useAuth(); // Para obter o token do Firebase
+    const { t } = useTranslation();
     const [isMounted, setIsMounted] = useState(false);
     useEffect(() => {
         setIsMounted(true);
@@ -363,13 +366,15 @@ export default function CSVImportModal({
         }
     };
 
-    const downloadErrorReport = () => {
+    const downloadErrorReport = async () => {
         if (!results || results.errors.length === 0) return;
         const csv = '\ufeffLinha,Motivo\n' + results.errors.map(e => `${e.line},"${e.reason.replace(/"/g, '""')}"`).join('\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        a.download = `erros_importacao_${Date.now()}.csv`;
-        a.click();
+        try {
+            await downloadFile({ fileName: `erros_importacao_${Date.now()}.csv`, text: csv, mimeType: 'text/csv;charset=utf-8;' });
+        } catch (error) {
+            console.error('Error report download error:', error);
+            toast.error(t('common.downloadError'));
+        }
     };
 
     const resetAll = () => { setFile(null); setPreview(null); setResults(null); };

@@ -1,6 +1,7 @@
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './audit_logs';
+import { downloadFile } from '../download-file';
 
 export async function exportDataToCSV(congregationId: string, cityId?: string | null, territoryId?: string | null) {
     if (!congregationId) {
@@ -143,15 +144,14 @@ export async function exportDataToCSV(congregationId: string, cityId?: string | 
             }).join(';'))
         ].join('\n');
 
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `exportacao_${territoryId ? 'territorio' : cityId ? 'cidade' : 'congregacao'}_${new Date().toISOString().split('T')[0]}.csv`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        const downloadResult = await downloadFile({
+            fileName: `exportacao_${territoryId ? 'territorio' : cityId ? 'cidade' : 'congregacao'}_${new Date().toISOString().split('T')[0]}.csv`,
+            text: csvContent,
+            mimeType: 'text/csv;charset=utf-8;',
+        });
+        if (downloadResult === 'cancelled') {
+            return { success: true, cancelled: true };
+        }
 
         logActivity({
             level: 'INFO',

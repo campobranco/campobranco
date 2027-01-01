@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import BottomNav from '@/app/components/BottomNav';
 import { useTranslation } from '@/app/context/I18nContext';
 import { parseLogDiffs } from '@/lib/utils/logDiff';
+import { downloadFile } from '@/lib/download-file';
 
 const LEVEL_CONFIG: Record<LogLevel, { label: string, badge: string, icon: any }> = {
     'INFO': { label: 'INFO', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800', icon: Info },
@@ -125,7 +126,7 @@ export default function SystemLogsAdminPage() {
         return matchesSearch && matchesDate;
     });
 
-    const exportToCSV = () => {
+    const exportToCSV = async () => {
         if (filteredLogs.length === 0) {
             toast.error("Nenhum log para exportar.");
             return;
@@ -146,31 +147,29 @@ export default function SystemLogsAdminPage() {
             `"${(l.details || '').replace(/"/g, '""')}"`
         ]);
 
-        const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-        const encodedUri = encodeURI(csvContent);
-        const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", `system_logs_${new Date().toISOString().split('T')[0]}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        toast.success("Logs exportados em CSV com sucesso!");
+        const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+        try {
+            const result = await downloadFile({ fileName: `system_logs_${new Date().toISOString().split('T')[0]}.csv`, text: csvContent, mimeType: 'text/csv;charset=utf-8;' });
+            if (result !== 'cancelled') toast.success("Logs exportados em CSV com sucesso!");
+        } catch (error) {
+            console.error('Logs CSV export error:', error);
+            toast.error(t('common.downloadError'));
+        }
     };
 
-    const exportToJSON = () => {
+    const exportToJSON = async () => {
         if (filteredLogs.length === 0) {
             toast.error("Nenhum log para exportar.");
             return;
         }
 
-        const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(filteredLogs, null, 2))}`;
-        const link = document.createElement("a");
-        link.setAttribute("href", jsonString);
-        link.setAttribute("download", `system_logs_${new Date().toISOString().split('T')[0]}.json`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        toast.success("Logs exportados em JSON com sucesso!");
+        try {
+            const result = await downloadFile({ fileName: `system_logs_${new Date().toISOString().split('T')[0]}.json`, text: JSON.stringify(filteredLogs, null, 2), mimeType: 'application/json;charset=utf-8;' });
+            if (result !== 'cancelled') toast.success("Logs exportados em JSON com sucesso!");
+        } catch (error) {
+            console.error('Logs JSON export error:', error);
+            toast.error(t('common.downloadError'));
+        }
     };
 
     const renderDiffPills = (detailsStr: string) => {

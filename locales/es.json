@@ -4,7 +4,8 @@
     "loading": "Cargando...",
     "save": "Guardar",
     "cancel": "Cancelar",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "downloadError": "No se pudo descargar el archivo. Inténtalo de nuevo."
   },
   "nav": {
     "home": "INICIO",

@@ -4,7 +4,8 @@
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "downloadError": "Could not download the file. Please try again."
   },
   "nav": {
     "home": "HOME",

@@ -16,6 +16,7 @@ import { updateTerritory } from '@/lib/services/territories';
 import { getAddresses } from '@/lib/services/addresses';
 import { toast } from 'sonner';
 import { useTranslation } from '@/app/context/I18nContext';
+import { downloadFile, downloadFiles, type DownloadFileInput } from '@/lib/download-file';
 
 type MapCardMode = 'manual-image' | 'address-pins' | 'polygons';
 
@@ -518,8 +519,8 @@ export default function MapCardPage() {
                         pdf.addImage(imgData, 'PNG', 0, 0, 148.5, 105);
                     }
                 }
-                pdf.save(`Cartoes_Territorio_A6_Todos_${new Date().toISOString().slice(0, 10)}.pdf`);
-                toast.success(t('mapCard.pdfA6Success'));
+                const result = await downloadFile({ fileName: `Cartoes_Territorio_A6_Todos_${new Date().toISOString().slice(0, 10)}.pdf`, blob: pdf.output('blob') });
+                if (result !== 'cancelled') toast.success(t('mapCard.pdfA6Success'));
             } else {
                 const total = a4Groups.length;
                 if (total === 0) return;
@@ -536,8 +537,8 @@ export default function MapCardPage() {
                         pdf.addImage(imgData, 'PNG', 0, 0, 297, 210);
                     }
                 }
-                pdf.save(`Cartoes_Territorio_A4_Todos_${new Date().toISOString().slice(0, 10)}.pdf`);
-                toast.success(t('mapCard.pdfA4Success'));
+                const result = await downloadFile({ fileName: `Cartoes_Territorio_A4_Todos_${new Date().toISOString().slice(0, 10)}.pdf`, blob: pdf.output('blob') });
+                if (result !== 'cancelled') toast.success(t('mapCard.pdfA4Success'));
             }
         } catch (err: any) {
             console.error("Erro ao exportar PDF:", err);
@@ -554,6 +555,7 @@ export default function MapCardPage() {
             const total = filteredTerritories.length;
             if (total === 0) return;
             setExportProgress({ current: 0, total, stepName: t('mapCard.individualPdfsStarting') });
+            const files: DownloadFileInput[] = [];
 
             for (let i = 0; i < total; i++) {
                 const terr = filteredTerritories[i];
@@ -568,11 +570,11 @@ export default function MapCardPage() {
                     pdf.addImage(imgData, 'PNG', 0, 0, printLayoutMode === 'a6' ? 148.5 : 297, printLayoutMode === 'a6' ? 105 : 210);
                     
                     const cleanCity = (terr.cityName || '').replace(/[^a-zA-Z0-9]/g, '_');
-                    pdf.save(`Cartao_Territorio_${formatTerritoryNumber(terr.name)}${cleanCity ? `_${cleanCity}` : ''}.pdf`);
-                    await new Promise(r => setTimeout(r, 400));
+                    files.push({ fileName: `Cartao_Territorio_${formatTerritoryNumber(terr.name)}${cleanCity ? `_${cleanCity}` : ''}.pdf`, blob: pdf.output('blob') });
                 }
             }
-            toast.success(t('mapCard.individualPdfsSuccess'));
+            const result = await downloadFiles(files);
+            if (result !== 'cancelled') toast.success(t('mapCard.individualPdfsSuccess'));
         } catch (err: any) {
             console.error("Erro ao exportar PDFs individuais:", err);
             toast.error(t('mapCard.individualPdfsError'));
@@ -588,6 +590,7 @@ export default function MapCardPage() {
             const total = filteredTerritories.length;
             if (total === 0) return;
             setExportProgress({ current: 0, total, stepName: t('mapCard.individualPngsStarting') });
+            const files: DownloadFileInput[] = [];
 
             for (let i = 0; i < total; i++) {
                 const terr = filteredTerritories[i];
@@ -596,15 +599,12 @@ export default function MapCardPage() {
                 const canvas = await renderCanvasFromId(`card-export-a6-${terr.id}`, 3);
                 
                 if (canvas) {
-                    const link = document.createElement('a');
                     const cleanCity = (terr.cityName || '').replace(/[^a-zA-Z0-9]/g, '_');
-                    link.download = `Cartao_Territorio_${formatTerritoryNumber(terr.name)}${cleanCity ? `_${cleanCity}` : ''}.png`;
-                    link.href = canvas.toDataURL('image/png');
-                    link.click();
-                    await new Promise(r => setTimeout(r, 400));
+                    files.push({ fileName: `Cartao_Territorio_${formatTerritoryNumber(terr.name)}${cleanCity ? `_${cleanCity}` : ''}.png`, dataUrl: canvas.toDataURL('image/png') });
                 }
             }
-            toast.success(t('mapCard.individualPngsSuccess'));
+            const result = await downloadFiles(files);
+            if (result !== 'cancelled') toast.success(t('mapCard.individualPngsSuccess'));
         } catch (err: any) {
             console.error("Erro ao exportar imagens:", err);
             toast.error(t('mapCard.individualPngsError'));
