@@ -4,6 +4,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Map as MapIcon, ChevronRight } from 'lucide-react';
 import { sanitizeUrl } from '@/lib/validation';
+import { openExternalUrl } from '@/lib/open-external-url';
 import { resolveNavigationLinks } from '@/lib/map-links';
 import { useTranslation } from '@/app/context/I18nContext';
 
@@ -66,7 +67,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                     {/* Botão Google Maps */}
                     <button
                         onClick={() => {
-                            if (googleLink) { const safe = sanitizeUrl(googleLink); if (safe) window.open(safe, '_blank'); }
+                            if (googleLink) { const safe = sanitizeUrl(googleLink); if (safe) void openExternalUrl(safe); }
                             onClose();
                         }}
                         disabled={!googleLink}
@@ -85,7 +86,7 @@ export default function MapAppSelectModal({ isOpen, onClose, address }: MapAppSe
                     {/* Botão Waze */}
                     <button
                         onClick={() => {
-                            if (wazeLink) { const safe = sanitizeUrl(wazeLink); if (safe) window.open(safe, '_blank'); }
+                            if (wazeLink) { const safe = sanitizeUrl(wazeLink); if (safe) void openExternalUrl(safe); }
                             onClose();
                         }}
                         disabled={!wazeLink}

@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import dynamic from 'next/dynamic';
 import { sanitizeUrl } from '@/lib/validation';
+import { handleExternalLinkClick, openExternalUrl } from '@/lib/open-external-url';
 
 import RoleBasedSwitcher from '@/app/components/RoleBasedSwitcher';
 import { ListPageSkeleton, Skeleton } from '@/app/components/Skeleton';
@@ -609,6 +610,7 @@ function TerritoryListContent() {
                                         {error.includes('building') ? 'O Firebase está criando um índice necessário para esta consulta. Isso pode levar alguns minutos.' : error.split('https://')[0]}
                                         <a
                                             href={`https://${error.split('https://')[1]}`}
+                                            onClick={(e) => handleExternalLinkClick(e, `https://${error.split('https://')[1]}`)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className={`underline font-extrabold transition-colors block mt-2 p-2 rounded border ${error.includes('building') ? 'bg-blue-500/10 border-blue-500/20 hover:text-blue-800' : 'bg-red-500/10 border-red-500/20 hover:text-red-800'}`}
@@ -792,7 +794,7 @@ function TerritoryListContent() {
                                                                                     variant="primary"
                                                                                     onClick={() => {
                                                                                         const safeUrl = sanitizeUrl(addr.googleMapsLink);
-                                                                                        if (safeUrl) window.open(safeUrl, '_blank');
+                                                                                        if (safeUrl) void openExternalUrl(safeUrl);
                                                                                         setActiveMenu(null);
                                                                                     }}
                                                                                 />
@@ -805,7 +807,7 @@ function TerritoryListContent() {
                                                                                     variant="warning"
                                                                                     onClick={() => {
                                                                                         const safeUrl = sanitizeUrl(addr.wazeLink);
-                                                                                        if (safeUrl) window.open(safeUrl, '_blank');
+                                                                                        if (safeUrl) void openExternalUrl(safeUrl);
                                                                                         setActiveMenu(null);
                                                                                     }}
                                                                                 />
@@ -852,6 +854,7 @@ function TerritoryListContent() {
                                                                                                         {addr.googleMapsLink && (
                                                                                                             <a
                                                                                                                 href={sanitizeUrl(addr.googleMapsLink) || '#'}
+                                                                                                                onClick={(e) => handleExternalLinkClick(e, sanitizeUrl(addr.googleMapsLink))}
                                                                                                                 target="_blank"
                                                                                                                 rel="noopener noreferrer"
                                                                                                                 className="p-1.5 bg-surface rounded hover:bg-surface-highlight transition-colors"
@@ -863,6 +866,7 @@ function TerritoryListContent() {
                                                                                                         {addr.wazeLink && (
                                                                                                             <a
                                                                                                                 href={sanitizeUrl(addr.wazeLink) || '#'}
+                                                                                                                onClick={(e) => handleExternalLinkClick(e, sanitizeUrl(addr.wazeLink))}
                                                                                                                 target="_blank"
                                                                                                                 rel="noopener noreferrer"
                                                                                                                 className="p-1.5 bg-surface rounded hover:bg-surface-highlight transition-colors"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import BottomNav from "@/app/components/BottomNav";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/context/I18nContext";
@@ -894,6 +895,7 @@ export default function ReportsPage() {
                                                     {isBuilding ? t('reports.indexBuildingDesc') : error.split('https://')[0]}
                                                     <a
                                                         href={`https://${error.split('https://')[1]}`}
+                                                        onClick={(e) => handleExternalLinkClick(e, `https://${error.split('https://')[1]}`)}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className={`underline font-extrabold transition-colors block mt-2 p-2 rounded border ${isBuilding ? 'bg-blue-500/10 border-blue-500/20 hover:text-blue-800' : 'bg-red-500/10 border-red-500/20 hover:text-red-800'}`}

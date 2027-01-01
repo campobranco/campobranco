@@ -1,6 +1,7 @@
 'use client';
 
 import { Mail, MessageSquare, Bug } from 'lucide-react';
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import { useTranslation } from '@/app/context/I18nContext';
 
 export default function ContactPage() {
@@ -24,7 +25,7 @@ export default function ContactPage() {
 
                 <div className="bg-surface dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-surface-border dark:border-slate-700 text-center space-y-2">
                     <h2 className="text-xs font-bold text-muted dark:text-gray-400 uppercase tracking-widest">{t('legal.contact.techSupportLabel')}</h2>
-                    <a href={`mailto:${supportEmail}`} className="text-2xl md:text-3xl font-bold text-primary dark:text-primary-light hover:text-primary-dark dark:hover:text-primary transition-colors block break-all">
+                    <a href={`mailto:${supportEmail}`} onClick={(e) => handleExternalLinkClick(e, `mailto:${supportEmail}`)} className="text-2xl md:text-3xl font-bold text-primary dark:text-primary-light hover:text-primary-dark dark:hover:text-primary transition-colors block break-all">
                         {supportEmail}
                     </a>
                     <p className="text-sm text-muted dark:text-gray-400">{t('legal.contact.sysAdmin')}</p>

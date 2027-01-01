@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, Suspense, useCallback, useRef, useMemo } from 'react';
+import { openExternalUrl } from '@/lib/open-external-url';
 import { toast } from 'sonner';
 import {
     Search, MapPin, Navigation, Pencil, Trash2,
@@ -889,7 +890,7 @@ function AddressListContent() {
         if (exactLink) {
             const safeUrl = sanitizeUrl(exactLink);
             if (safeUrl) {
-                window.open(safeUrl, '_blank');
+                void openExternalUrl(safeUrl);
                 return;
             }
         }
@@ -903,7 +904,7 @@ function AddressListContent() {
         else if (isAndroid) url = `geo:0,0?q=${encodeURIComponent(query)}`;
         else url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
-        window.open(url, '_blank');
+        void openExternalUrl(url);
     };
 
     const handleApproveDNV = async (addr: Address) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { Lock } from 'lucide-react';
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import { useTranslation } from '@/app/context/I18nContext';
 
 export default function PrivacyPage() {
@@ -140,7 +141,7 @@ export default function PrivacyPage() {
                 </ul>
                 <p>
                     <strong>{t('legal.privacy.s11_1ContactLabel')}</strong>{' '}
-                    <a href={`mailto:${supportEmail}`} className="text-emerald-600 dark:text-emerald-400 no-underline hover:underline">
+                    <a href={`mailto:${supportEmail}`} onClick={(e) => handleExternalLinkClick(e, `mailto:${supportEmail}`)} className="text-emerald-600 dark:text-emerald-400 no-underline hover:underline">
                         {supportEmail}
                     </a>
                 </p>
@@ -150,7 +151,7 @@ export default function PrivacyPage() {
                 <ul className="list-disc pl-5 space-y-2 marker:text-emerald-500">
                     <li>
                         <strong>{t('legal.privacy.s11_2RequestsLabel')}</strong>{' '}
-                        <a href={`mailto:${supportEmail}`} className="text-emerald-600 dark:text-emerald-400 no-underline hover:underline">
+                        <a href={`mailto:${supportEmail}`} onClick={(e) => handleExternalLinkClick(e, `mailto:${supportEmail}`)} className="text-emerald-600 dark:text-emerald-400 no-underline hover:underline">
                             {supportEmail}
                         </a>
                     </li>

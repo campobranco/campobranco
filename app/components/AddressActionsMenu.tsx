@@ -20,6 +20,7 @@ import CSVImportModal from './CSVImportModal';
 import DropDownItem from './DropDownItem';
 import ActionSheetModal from './ActionSheetModal';
 import { buildGoogleMapsRouteBatches, type RouteStopInput } from '@/lib/map-links';
+import { openExternalUrl } from '@/lib/open-external-url';
 // TODO(mutations): migrate to mutation layer - legacy module (admin/report/dashboard)
 // eslint-disable-next-line no-restricted-imports
 import { exportDataToCSV } from '@/lib/services/export';
@@ -78,7 +79,7 @@ export default function AddressActionsMenu({
     };
 
     const handleOpenRoute = (url: string) => {
-        window.open(url, '_blank');
+        void openExternalUrl(url);
     };
 
     const handleCopyRoute = async (url: string) => {

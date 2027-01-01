@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense, useCallback } from 'react';
+import { openExternalUrl } from '@/lib/open-external-url';
 import {
     Plus,
     X,
@@ -323,7 +324,7 @@ function WitnessingPointListContent() {
         if (point.googleMapsLink) {
             const safeUrl = sanitizeUrl(point.googleMapsLink);
             if (safeUrl) {
-                window.open(safeUrl, '_blank');
+                void openExternalUrl(safeUrl);
                 return;
             }
         }
@@ -341,7 +342,7 @@ function WitnessingPointListContent() {
             url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
         }
 
-        window.open(url, '_blank');
+        void openExternalUrl(url);
     };
 
     const handleEditClick = (point: WitnessingPoint) => {
@@ -624,7 +625,7 @@ function WitnessingPointListContent() {
                                                             variant="neutral"
                                                             onClick={() => {
                                                                 const safeUrl = sanitizeUrl(point.googleMapsLink);
-                                                                if (safeUrl) window.open(safeUrl, '_blank');
+                                                                if (safeUrl) void openExternalUrl(safeUrl);
                                                                 setOpenMenuId(null);
                                                             }}
                                                         />
@@ -637,7 +638,7 @@ function WitnessingPointListContent() {
                                                             variant="neutral"
                                                             onClick={() => {
                                                                 const safeUrl = sanitizeUrl(point.wazeLink);
-                                                                if (safeUrl) window.open(safeUrl, '_blank');
+                                                                if (safeUrl) void openExternalUrl(safeUrl);
                                                                 setOpenMenuId(null);
                                                             }}
                                                         />

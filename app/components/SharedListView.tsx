@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, Suspense } from 'react';
+import { openExternalUrl } from '@/lib/open-external-url';
 // Supabase removido — operações agora passam pelos serviços de cliente
 import { getSharedListWithData, pickLatestVisitByAddress } from '@/lib/contracts/queries/sharedListQueries';
 import { updateSharedListProgressMutation } from '@/lib/contracts/mutations/sharedListMutations';
@@ -1046,7 +1047,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                     onClick={() => {
                                         const query = `${mapSelectionItem.street}, ${mapSelectionItem.number}`;
                                         const url = (mapSelectionItem.googleMapsLink ? sanitizeUrl(mapSelectionItem.googleMapsLink) : '') || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-                                        if (url) window.open(url, '_blank');
+                                        if (url) void openExternalUrl(url);
                                         setMapSelectionItem(null);
                                     }}
                                     className="w-full flex items-center justify-between px-6 py-4 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded-2xl font-bold transition-all active:scale-[0.98] border border-blue-100/50 dark:border-blue-900/30"
@@ -1067,7 +1068,7 @@ export default function SharedListView({ id: propId }: SharedListViewProps) {
                                             address: [mapSelectionItem.street, mapSelectionItem.number].filter(Boolean).join(', '),
                                         });
                                         const safeWaze = resolved.wazeLink ? sanitizeUrl(resolved.wazeLink) : '';
-                                        if (safeWaze) window.open(safeWaze, '_blank');
+                                        if (safeWaze) void openExternalUrl(safeWaze);
                                         setMapSelectionItem(null);
                                     }}
                                     className="w-full flex items-center justify-between px-6 py-4 bg-sky-50 dark:bg-sky-900/20 hover:bg-sky-100 dark:hover:bg-sky-900/30 text-sky-700 dark:text-sky-400 rounded-2xl font-bold transition-all active:scale-[0.98] border border-sky-100/50 dark:border-sky-900/30"

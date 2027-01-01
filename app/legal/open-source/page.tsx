@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import { useState } from 'react';
 import { useTranslation } from '@/app/context/I18nContext';
 import {
@@ -83,7 +84,7 @@ function LicenseCard({ dep }: { dep: ThirdPartyDependency }) {
                         </div>
 
                         <a
-                            href={licenseDef.officialUrl}
+                            href={licenseDef.officialUrl} onClick={(e) => handleExternalLinkClick(e, licenseDef.officialUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
@@ -151,7 +152,7 @@ export default function OpenSourceLicensePage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                         <h3 className="text-xl font-bold text-main">{t('legal.openSource.projectLicenseTitle')}</h3>
                         <a
-                            href={PROJECT_LICENSE_URL}
+                            href={PROJECT_LICENSE_URL} onClick={(e) => handleExternalLinkClick(e, PROJECT_LICENSE_URL)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
@@ -242,7 +243,7 @@ export default function OpenSourceLicensePage() {
                             {t('legal.openSource.githubCtaDesc')}
                         </p>
                         <a
-                            href={PROJECT_REPO_URL}
+                            href={PROJECT_REPO_URL} onClick={(e) => handleExternalLinkClick(e, PROJECT_REPO_URL)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white font-bold py-3 px-8 rounded-xl shadow-lg shadow-primary-light/30 transition-all hover:scale-105 active:scale-95"
@@ -293,7 +294,7 @@ export default function OpenSourceLicensePage() {
                     {MAP_DATA_CREDITS.map((credit) => (
                         <a
                             key={credit.name}
-                            href={credit.url}
+                            href={credit.url} onClick={(e) => handleExternalLinkClick(e, credit.url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="bg-surface rounded-2xl border border-surface-border p-4 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2"

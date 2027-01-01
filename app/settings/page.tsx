@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import { useAuth } from '@/app/context/AuthContext';
 import { SettingsSkeleton } from '@/app/components/Skeleton';
 import { useRouter } from 'next/navigation';
@@ -1508,7 +1509,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                             </div>
                             <Eye className="w-4 h-4 text-muted group-hover:text-primary transition-colors" />
                         </Link>
-                        <a href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`} className="flex items-center justify-between p-4 hover:bg-background rounded-lg transition-colors group">
+                        <a href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`} onClick={(e) => handleExternalLinkClick(e, `mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ''}`)} className="flex items-center justify-between p-4 hover:bg-background rounded-lg transition-colors group">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg text-gray-500">
                                     <Mail className="w-5 h-5" />
@@ -1594,7 +1595,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
 
                 <div className="pt-8 pb-12 flex flex-col items-center gap-4">
                     <a
-                        href="https://github.com/campobranco/campobranco"
+                        href="https://github.com/campobranco/campobranco" onClick={(e) => handleExternalLinkClick(e, 'https://github.com/campobranco/campobranco')}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="group flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-all duration-300"
@@ -1613,7 +1614,7 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                     </a>
 
                     <a 
-                        href="https://www.gitguard.com.br/paulojacomelli" 
+                        href="https://www.gitguard.com.br/paulojacomelli" onClick={(e) => handleExternalLinkClick(e, 'https://www.gitguard.com.br/paulojacomelli')} 
                         target="_blank" 
                         rel="noopener noreferrer"
                         className="opacity-60 hover:opacity-100 transition-opacity mt-1"

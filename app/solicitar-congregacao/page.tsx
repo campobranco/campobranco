@@ -1,6 +1,7 @@
 'use client';
 
 import { Mail, ArrowLeft } from 'lucide-react';
+import { handleExternalLinkClick } from '@/lib/open-external-url';
 import Link from 'next/link';
 import { useTranslation } from '@/app/context/I18nContext';
 
@@ -29,7 +30,7 @@ export default function RequestCongregationPage() {
                     </p>
                     <div className="bg-surface p-3 sm:p-4 rounded-xl border border-surface-border shadow-sm">
                         <p className="text-xs text-muted font-bold uppercase tracking-wider mb-1">{t('requestCongregation.contactEmailLabel')}</p>
-                        <a href={`mailto:${email}`} title={email} className="block text-primary dark:text-blue-400 font-bold text-sm sm:text-lg hover:underline truncate">
+                        <a href={`mailto:${email}`} onClick={(e) => handleExternalLinkClick(e, `mailto:${email}`)} title={email} className="block text-primary dark:text-blue-400 font-bold text-sm sm:text-lg hover:underline truncate">
                             {email}
                         </a>
                     </div>
