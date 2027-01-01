@@ -1,0 +1,130 @@
+name: Deploy Desenvolvimento
+
+on:
+  push:
+    branches:
+      - desenvolvimento
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Gate de testes (lint, unit, contracts, i18n)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Lint
+        run: npm run lint
+
+      - name: Run Unit Tests
+        run: npm run test:unit
+
+      - name: Check Internal API Contracts
+        run: npm run contracts:check
+
+      - name: Check i18n
+        run: npm run i18n:check
+
+  build_and_deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      # Antes de qualquer publicação: sem a variável MASTER_EMAIL, o job para aqui
+      - name: Generate Firestore Rules
+        env:
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+        run: node scripts/build-firestore-rules.mjs
+
+      # Site proprio do ambiente de desenvolvimento, no mesmo projeto
+      # campobrancodev do banco isolado. Cria se ainda nao existir
+      # (conta de servico do projeto dev); se a conta nao tiver
+      # permissao, o passo para alto e o site precisa ser criado no
+      # Console (Hosting -> Adicionar outro site).
+      - name: Ensure Development Hosting Site
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
+        run: |
+          echo "$SA_JSON" > "$RUNNER_TEMP/sa-dev.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-dev.json"
+          SITE="${{ vars.FIREBASE_HOSTING_SITE_DESENVOLVIMENTO || 'campobrancodesenvolvimento' }}"
+          PROJECT="${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}"
+          if npx firebase-tools hosting:sites:list --project "$PROJECT" --non-interactive | grep -q "$SITE"; then
+            echo "Site $SITE ja existe."
+          else
+            npx firebase-tools hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive
+          fi
+          npx firebase-tools target:apply hosting desenvolvimento "$SITE" --project "$PROJECT"
+          rm -f "$RUNNER_TEMP/sa-dev.json"
+
+      - name: Build Next.js (Static Export)
+        run: |
+          npm run build
+          test -f public/sw.js || { echo "::error::public/sw.js não foi gerado pelo build (next-pwa dest=public)."; exit 1; }
+          test -f out/sw.js || { echo "::error::out/sw.js não foi gerado pelo build."; exit 1; }
+          ls -l public/sw.js out/sw.js
+          sha256sum public/sw.js out/sw.js
+        env:
+          NEXT_PUBLIC_APP_NAME: ${{ vars.NEXT_PUBLIC_APP_NAME }}
+          NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL_DESENVOLVIMENTO || 'https://campobrancodesenvolvimento.web.app' }}
+          # Desenvolvimento isolado (decisao de Paulo, 2027-01-01):
+          # Auth/Firestore sao os do projeto dev (campobrancodev),
+          # nunca producao. Pode quebrar/apagar dado aqui.
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY_DEV }}
+          NEXT_PUBLIC_CARTO_API_KEY: ${{ secrets.NEXT_PUBLIC_CARTO_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN_DEV }}
+          NEXT_PUBLIC_AUTH_DOMAIN_SAME_DOMAIN: "true"
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID_DEV }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID_DEV }}
+          NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_DEV }}
+          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          ANDROID_PACKAGE_NAME: ${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}
+          ANDROID_SHA256_FINGERPRINTS: ${{ vars.ANDROID_SHA256_FINGERPRINTS_DEV }}
+          NEXT_PUBLIC_ENVIRONMENT: development
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+      - name: Deploy to Firebase Hosting (Desenvolvimento)
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
+          projectId: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}
+          channelId: live
+          target: desenvolvimento
+
+      # Regras vao so para o projeto dev (banco isolado), nunca producao.
+      - name: Deploy Firestore Rules (Desenvolvimento)
+        env:
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CAMPOBRANCODEV }}
+        run: |
+          echo "$SA_JSON" > "$RUNNER_TEMP/sa-dev-rules.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-dev-rules.json"
+          npx firebase-tools deploy --only firestore:rules --project "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}" --non-interactive
+          rm -f "$RUNNER_TEMP/sa-dev-rules.json"

@@ -1,0 +1,127 @@
+name: Build Android (Desenvolvimento)
+
+on:
+  push:
+    branches:
+      - desenvolvimento
+  workflow_dispatch:
+
+jobs:
+  build_android_apk_desenvolvimento:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Next.js (Export)
+        run: |
+          rm -f .env.production
+          # SW residual de build web anterior em public/ seria copiado para out/ mesmo com PWA desativado (#21)
+          rm -f public/sw.js public/sw.js.map public/workbox-*.js public/workbox-*.js.map public/swe-worker-*.js public/swe-worker-*.js.map public/fallback-*.js public/fallback-*.js.map
+          test -n "$NEXT_PUBLIC_MASTER_EMAIL" || { echo "::error::Variável MASTER_EMAIL vazia: o APK sairia sem ADMIN."; exit 1; }
+          npm run build
+          test ! -e out/sw.js || { echo "::error::out/sw.js presente no build Capacitor: o SW não pode ir para o APK (issue #21)."; exit 1; }
+        env:
+          CAPACITOR_BUILD: "true"
+          NEXT_PUBLIC_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}
+          NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL_DESENVOLVIMENTO || 'https://campobrancodesenvolvimento.web.app' }}
+          # Desenvolvimento isolado: pacote/nome proprios e
+          # Auth/Firestore do projeto dev, nunca producao.
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY_DEV }}
+          NEXT_PUBLIC_CARTO_API_KEY: ${{ secrets.NEXT_PUBLIC_CARTO_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN_DEV }}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID_DEV }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID_DEV }}
+          NEXT_PUBLIC_FIREBASE_DATABASE_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_ID_DEV }}
+          NEXT_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || vars.MASTER_EMAIL }}
+          NEXT_PUBLIC_MASTER_EMAIL: ${{ vars.MASTER_EMAIL }}
+          NEXT_PUBLIC_ENVIRONMENT: development
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+
+      - name: Sync Capacitor for Desenvolvimento
+        run: npx cap sync android
+        env:
+          CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_DESENVOLVIMENTO || 'campobrancodesenvolvimento.web.app' }}
+          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}
+          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}
+
+      - name: Inject Android Signing Key
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/signing.keystore
+            echo "Chave unica de assinatura injetada via secret."
+          else
+            echo "Sem DEBUG_KEYSTORE_B64: debug usa a chave publica do repositorio; release nao e assinado."
+          fi
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+
+      - name: Inject Google Services JSON
+        run: |
+          test -n "${{ secrets.GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64 }}" || { echo "::error::Secret GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64 vazio. Registre o app Android com.campobranco.app.dev no Firebase campobrancodev (SHA-1 da chave unica), baixe o google-services.json e guarde em base64 nesse secret."; exit 1; }
+          echo "${{ secrets.GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64 }}" | base64 --decode > android/app/google-services.json
+          if [ -f android/app/signing.keystore ]; then
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
+          else
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+          fi
+          test -n "$SIGNING_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave de assinatura."; exit 1; }
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}" "$SIGNING_SHA1" "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV || 'campobrancodev' }}"
+
+        env:
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+
+      - name: Sync version and name to Android
+        run: |
+          VERSION_NAME=$(node -p "require('./package.json').version")
+          echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
+          VERSION_CODE=${{ github.run_number }}
+          APP_NAME="${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}"
+          sed -i "s/versionName .*/versionName \"$VERSION_NAME\"/" android/app/build.gradle
+          sed -i "s/versionCode .*/versionCode $VERSION_CODE/" android/app/build.gradle
+          sed -i "s/<string name=\"app_name\">.*/<string name=\"app_name\">$APP_NAME<\/string>/" android/app/src/main/res/values/strings.xml
+          sed -i "s/<string name=\"title_activity_main\">.*/<string name=\"title_activity_main\">$APP_NAME<\/string>/" android/app/src/main/res/values/strings.xml
+
+      - name: Inject Development Icons
+        run: |
+          cp public/app-icon-dev.png assets/icon.png || true
+          cp public/app-icon-dev.png public/app-icon.png || true
+          cp public/icon-512x512-dev.png public/icon-512x512.png || true
+          cp public/icon-192x192-dev.png public/icon-192x192.png || true
+          cp public/apple-touch-icon-dev.png public/apple-touch-icon.png || true
+          npx @capacitor/assets generate --android
+
+      - name: Build APK (Debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CampoBranco-Dev-v${{ env.VERSION_NAME }}-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
