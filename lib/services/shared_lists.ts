@@ -171,6 +171,11 @@ export async function createSharedList(data: {
     if (!data.items || !Array.isArray(data.items) || data.items.length === 0) {
         throw new Error('Lista de itens compartilhados não pode estar vazia.');
     }
+    // O cartão é da congregação do território: quem gera (ex.: o SC numa congregação
+    // do circuito) não carimba a própria congregação nem mistura territórios de outra
+    if (data.territories?.some((t: any) => t.congregationId && t.congregationId !== data.congregationId)) {
+        throw new Error('Os territórios selecionados são de congregações diferentes. Gere um link para cada congregação.');
+    }
 
     try {
         // PRE-FETCH: Lemos dados que não exigem bloqueio (Endereços) fora do retry loop
@@ -183,7 +188,11 @@ export async function createSharedList(data: {
                     chunks.push(territoryIds.slice(i, i + 30));
                 }
                 for (const chunk of chunks) {
-                    const addrQ = query(collection(db, 'addresses'), where('territoryId', 'in', chunk));
+                    // Filtrar pela congregação: sem isso a regra não prova a leitura do
+                    // SC sem congregação no perfil (canReadField depende do campo)
+                    const addrQ = query(collection(db, 'addresses'),
+                        where('congregationId', '==', data.congregationId),
+                        where('territoryId', 'in', chunk));
                     const addrSnap = await getDocs(addrQ);
                     addressesDocs.push(...addrSnap.docs);
                 }

@@ -1639,6 +1639,7 @@
     "loadDetailsError": "Erro ao carregar detalhes dos territórios.",
     "meFallback": "Eu mesmo",
     "noTerritoryLoaded": "Nenhum território carregado para gerar o link.",
+    "mixedCongregationsError": "Os territórios selecionados são de congregações diferentes. Gere um link para cada congregação.",
     "sharedTerritoriesTitle": "Territórios Compartilhados",
     "mapFallback": "Mapa",
     "territoriesCountTitle": "{count} Territórios - {city}",

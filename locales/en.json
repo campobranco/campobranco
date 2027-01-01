@@ -1639,6 +1639,7 @@
     "loadDetailsError": "Error loading territory details.",
     "meFallback": "Myself",
     "noTerritoryLoaded": "No territory loaded to generate the link.",
+    "mixedCongregationsError": "The selected territories belong to different congregations. Generate one link per congregation.",
     "sharedTerritoriesTitle": "Shared Territories",
     "mapFallback": "Map",
     "territoriesCountTitle": "{count} Territories - {city}",

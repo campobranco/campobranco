@@ -1,3 +1,7 @@
+## 1.1.64 - 2026-12-31
+
+- **Superintendente de circuito gera link nas congregações do circuito**: Abrir, Copiar e Compartilhar na tela Configurar Link davam "Missing or insufficient permissions" para o SC numa congregação do circuito que não é a do perfil dele. A regra de gerar link agora espelha quem cuida dos territórios: servo, ancião ou permissão de links com vínculo na congregação, e o SC nas congregações do próprio circuito. A tela passa a carimbar a congregação do território (não a do perfil) e recusa territórios de congregações diferentes num mesmo cartão. SC de outro circuito e publicador comum continuam sem gerar. Pedido do Paulo.
+
 ## 1.1.63 - 2026-12-31
 
 - **Tema escuro: campo de busca branco e classes de cor com opacidade**: as cores baseadas em variável CSS do Tailwind não aceitavam modificador de opacidade, então classes como `bg-surface/70` (campo "Buscar congregação (nome ou nº)...") não eram geradas e o input caía no fundo branco padrão do navegador. As cores passam a usar `color-mix` com alpha, valendo para todos os inputs/buscas auditados e demais classes com opacidade (`bg-background/50`, `ring-primary/20` etc.). `text-main`/`text-muted` e variantes (placeholder, hover, opacidade) também passam a existir como utilitário, e o tema escuro declara `color-scheme: dark` para controles nativos. Pedido do Paulo.

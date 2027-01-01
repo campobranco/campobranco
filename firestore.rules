@@ -155,14 +155,20 @@ service cloud.firestore {
       );
     }
 
-    // Gerar link é permissão própria, separada da de mapas
+    // Gerar link é permissão própria, separada da de mapas: servo, ancião ou links.create
+    // com vínculo na congregação; o SC nas congregações do próprio circuito, tenha entrado
+    // ou não — o mesmo alcance de caresFor. O SC vem por último, como lá.
     function canGenerateLink(congId) {
       let me = getUserData();
       return isAuthenticated() && (
         isMaster() ||
         (
           congId != null && me.get('congregationId', null) == congId &&
-          (me.get('role', '') in ['SERVO', 'ANCIAO', 'SC'] || hasPermission('links', 'create'))
+          (me.get('role', '') in ['SERVO', 'ANCIAO'] || hasPermission('links', 'create'))
+        ) ||
+        (
+          me.get('role', '') == 'SC' && congId != null &&
+          isOwnCircuit(get(/databases/$(database)/documents/congregations/$(congId)).data)
         )
       );
     }

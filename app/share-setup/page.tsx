@@ -46,7 +46,7 @@ import { assignTerritoryMutation } from '@/lib/contracts/mutations/territoryMuta
 function ShareSetupContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { user, profileName, congregationId: authCongregationId, loading: authLoading, canGenerateLinks } = useAuth();
+    const { user, profileName, loading: authLoading, canGenerateLinks } = useAuth();
     const { t, locale } = useTranslation();
 
     // Só quem pode gerar link fica nesta tela
@@ -153,8 +153,9 @@ function ShareSetupContent() {
                 });
             }
 
-            // 2. Fetch congregation members if possible
-            const congregationId = authCongregationId || (territories.length > 0 ? territories[0].congregationId : null);
+            // 2. Membros da congregação do território — não a do perfil: o SC gera link
+            // nas congregações do circuito sem pertencer a elas
+            const congregationId = territories.length > 0 ? territories[0].congregationId : null;
 
             if (congregationId) {
                 try {
@@ -180,7 +181,7 @@ function ShareSetupContent() {
 
         fetchUsersData();
         return () => { ignore = true; };
-    }, [territories, user, profileName, authCongregationId]);
+    }, [territories, user, profileName]);
 
 
     const getOrCreateLink = async () => {
@@ -191,6 +192,16 @@ function ShareSetupContent() {
         }
 
         // assignedTo é opcional — Links Abertos não exigem publicador designado.
+
+        // O cartão é da congregação do território, não a do perfil de quem gera
+        // (o SC gera nas do circuito sem pertencer a elas). Territórios de
+        // congregações diferentes não dividem um cartão.
+        const congregationId = territories[0].congregationId;
+        if (!congregationId || territories.some(terr => terr.congregationId !== congregationId)) {
+            toast.error(t('shareSetup.mixedCongregationsError'));
+            setLoadError(t('shareSetup.mixedCongregationsError'));
+            return null;
+        }
 
         setGenerating(true);
         try {
@@ -209,7 +220,7 @@ function ShareSetupContent() {
                 title: title,
                 type: 'territory',
                 items: territories.map(terr => terr.id),
-                congregationId: authCongregationId || '',
+                congregationId: congregationId,
                 assignedTo: selectedUser ? selectedUser.id : '',
                 assignedName: selectedUser ? selectedUser.name : '',
                 expiresInHours: expiresAt ? (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60) : null,
