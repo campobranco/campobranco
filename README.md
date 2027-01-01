@@ -184,7 +184,7 @@ Neste repositório, deploy é só pelo GitHub Actions, nunca direto da máquina:
 - Push na `dev` → `staging.yml` → canário `campobrancodev.web.app` (projeto `campobrancodev`), com regras do Firestore.
 - Push na `main` → `production.yml` → produção `campobranco.web.app` (projeto `campo-branco`), com regras do Firestore.
 
-Quem instala a própria cópia (self-hosted) publica no próprio projeto Firebase, seguindo o passo a passo acima; o instalador visual ainda contém deploy direto e está em revisão.
+Quem instala a própria cópia (self-hosted) publica no próprio projeto Firebase, seguindo o passo a passo acima; o instalador visual publica só no projeto de quem instala e recusa os projetos do mantenedor (`campo-branco`, `campobrancodev`).
 
 ---
 
@@ -213,6 +213,8 @@ Contribuições são muito bem-vindas! Se você deseja ajudar na evolução da p
 
 Desenvolvido por **Paulo Jacomelli**.
 - Contato: abra uma issue no repositório.
+
+O `"private": true` do `package.json` não fecha o código: é um app, não uma biblioteca npm, e o campo só impede publicação acidental no npm. Fork, uso e redistribuição seguem a licença MIT.
 
 ## 📄 Licença e legal
 Este projeto está licenciado sob a licença MIT. Privacidade, responsabilidades e limites — sem declaração de conformidade legal revisada — em [LEGAL.md](LEGAL.md).

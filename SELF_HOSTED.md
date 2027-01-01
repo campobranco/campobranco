@@ -61,7 +61,7 @@ Neste repositório, deploy é só pelo GitHub Actions (`dev` → canário, `main
 
 Os workflows de Android (`android-*.yml`) e os secrets de Play Store/F-Droid são do mantenedor; um fork que não publica Android pode apagar esses workflows.
 
-**B. Instalador visual.** `install.bat` (Windows) ou `node scripts/manager-server.mjs` abre uma tela local para configurar `.env.development`/`.env.production` e publicar **no seu próprio projeto**. Ele nunca deve apontar para os projetos do mantenedor. Detalhes e limites no [README](README.md#scripts-mantidos-no-repositório).
+**B. Instalador visual.** `install.bat` (Windows) ou `node scripts/manager-server.mjs` abre uma tela local para configurar `.env.development`/`.env.production` e publicar **no seu próprio projeto**. Ele escuta só em `127.0.0.1` e **recusa** publicar nos projetos do mantenedor (`campo-branco`, `campobrancodev`): se o `.env` apontar para um deles, o deploy é barrado com erro. Detalhes e limites no [README](README.md#scripts-mantidos-no-repositório).
 
 Em qualquer caminho, as regras publicadas são as geradas por `scripts/build-firestore-rules.mjs` (com o seu e-mail master). Nunca publique o `firestore.rules` cru pelo Console: com o marcador, ninguém é ADMIN.
 

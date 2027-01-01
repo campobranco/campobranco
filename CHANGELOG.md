@@ -1,3 +1,7 @@
+## 1.1.73 - 2026-12-31
+
+- **Contradições limpas: deploy direto, `private` e instalador**: removidos `deploy`, `deploy:rules` e `deploy:hosting` do `package.json` (apontavam direto para o canário, contra a regra "deploy só pelo GitHub Actions"); nenhum workflow ou documento usava esses comandos. O instalador visual, mantido para quem instala a própria cópia, agora recusa publicar nos projetos do mantenedor (`campo-branco`, `campobrancodev`) e escuta só em `127.0.0.1`, em vez de aceitar conexão de qualquer interface. README explica o `"private": true`: app, não biblioteca npm; impede publicação acidental e não afeta fork nem a licença MIT. Plano de documentação aprovado pelo Paulo, lote 5 de 5.
+
 ## 1.1.72 - 2026-12-31
 
 - **Documento legal (`LEGAL.md`) sem promessa de compliance**: declara explicitamente que não é parecer jurídico e não declara conformidade com a LGPD; descreve natureza MIT/independente, quem decide sobre os dados em instalação pública e self-hosted, quais dados o software trata, o ponto sensível dos moradores que nunca usaram o app, serviços de terceiros (Firebase/Google, OpenStreetMap/CARTO, Sentry opcional, GitHub), direitos/retenção/exclusão no estado atual — incluindo o que não existe: exportação completa de um clique, retenção automática e canal de encarregado — e checklist antes de adotar. README e guia self-hosted apontam para ele. Plano de documentação aprovado pelo Paulo, lote 4 de 5.

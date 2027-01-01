@@ -1,6 +1,6 @@
 {
   "name": "campobranco",
-  "version": "1.1.72",
+  "version": "1.1.73",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -21,10 +21,7 @@
     "seed:integration": "node --loader ts-node/esm __tests__/integration/seed.ts",
     "contracts:check": "node --loader ts-node/esm scripts/contracts-check.ts",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "firebase:check": "node scripts/check-firebase-project.mjs",
-    "deploy:rules": "npm run firebase:check && firebase deploy --only firestore:rules --project campobrancodev",
-    "deploy:hosting": "npm run firebase:check && npm run build && firebase deploy --only hosting --project campobrancodev",
-    "deploy": "npm run firebase:check && npm run build && firebase deploy --project campobrancodev"
+    "firebase:check": "node scripts/check-firebase-project.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",

@@ -206,6 +206,15 @@ const server = http.createServer(async (req, res) => {
             res.end(); clearInterval(heartbeat); return;
         }
 
+        // Instalador é para a cópia de quem instala: nunca publica nos
+        // projetos do mantenedor. Deploy deste repositório é só pelo Actions.
+        const upstreamProjects = ['campo-branco', 'campobrancodev'];
+        const targetProject = command.includes('prod') ? projProd : projDev;
+        if ((command.startsWith('deploy') || command.startsWith('sync-rules')) && upstreamProjects.includes(targetProject)) {
+            sendLog('error', `RECUSADO: ${targetProject} é projeto do mantenedor. O instalador só publica no seu próprio projeto Firebase; configure NEXT_PUBLIC_FIREBASE_PROJECT_ID no .env correspondente.`);
+            res.end(); clearInterval(heartbeat); return;
+        }
+
         switch (command) {
             case 'install': 
                 tasks = [{ cmd: 'npm', args: ['install'] }]; break;
@@ -377,7 +386,7 @@ FIREBASE_PRIVATE_KEY=""
 server.timeout = 0; 
 server.keepAliveTimeout = 0;
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
     console.log(`================================================`);
     console.log(`   GERENCIADOR CAMPO BRANCO ATIVO EM:`);
     console.log(`   http://localhost:${PORT}`);
