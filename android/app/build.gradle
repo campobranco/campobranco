@@ -26,17 +26,18 @@ android {
     }
     buildFeatures { buildConfig true }
     signingConfigs {
+        // Uma chave so por instalacao: o CI injeta signing.keystore (secret
+        // DEBUG_KEYSTORE_B64, nome historico) e ela assina debug, release,
+        // APK do F-Droid e AAB do Play. Sem ela, so o debug local/fork cai
+        // para a debug.keystore publica; release fica sem assinatura.
+        def signingKeystorePath = System.getenv("ANDROID_KEYSTORE_FILE") ?: "signing.keystore"
+        def signingKeystoreFile = file(signingKeystorePath)
         debug {
-            // Chave propria da instalacao via secret (CI injeta o arquivo e
-            // ANDROID_DEBUG_KEYSTORE_PASSWORD); sem ela, fallback para a
-            // debug.keystore publica do repositorio (fork/local).
-            def debugKeystorePath = System.getenv("ANDROID_DEBUG_KEYSTORE_FILE") ?: "debug-signing.keystore"
-            def debugKeystoreFile = file(debugKeystorePath)
-            if (debugKeystoreFile.exists()) {
-                storeFile debugKeystoreFile
-                storePassword System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_DEBUG_KEY_ALIAS") ?: "androiddebugkey"
-                keyPassword System.getenv("ANDROID_DEBUG_KEY_PASSWORD") ?: System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
+            if (signingKeystoreFile.exists()) {
+                storeFile signingKeystoreFile
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
             } else {
                 storeFile file('debug.keystore')
                 storePassword 'android'
@@ -45,12 +46,10 @@ android {
             }
         }
         release {
-            def keystorePath = System.getenv("ANDROID_KEYSTORE_FILE") ?: "release-keystore.p12"
-            def keystoreFile = file(keystorePath)
-            if (keystoreFile.exists()) {
-                storeFile keystoreFile
+            if (signingKeystoreFile.exists()) {
+                storeFile signingKeystoreFile
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "fdroid"
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }

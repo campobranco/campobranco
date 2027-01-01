@@ -17,7 +17,7 @@ describe('configuracao open-source (fork sem dados do mantenedor)', () => {
   it('Android: defaults, SHA esperado e release opt-in fora do upstream', () => {
     for (const f of ['android-canary.yml', 'android-production.yml']) {
       const y = read(`.github/workflows/${f}`);
-      expect(y).toContain('DEBUG_SHA1');
+      expect(y).toContain('SIGNING_SHA1');
       expect(y).toContain('PUBLISH_ANDROID_RELEASE');
       expect(y).toContain('CAPACITOR_APP_LINK_HOSTS');
     }

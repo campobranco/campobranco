@@ -63,13 +63,13 @@ jobs:
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DEV || 'Campo Branco' }}
 
-      - name: Inject Debug Signing Key
+      - name: Inject Android Signing Key
         run: |
           if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/debug-signing.keystore
-            echo "Chave debug propria injetada via secret."
+            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/signing.keystore
+            echo "Chave unica de assinatura injetada via secret."
           else
-            echo "Sem DEBUG_KEYSTORE_B64: usando debug.keystore publica do repositorio."
+            echo "Sem DEBUG_KEYSTORE_B64: debug usa a chave publica do repositorio; release nao e assinado."
           fi
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
@@ -77,13 +77,13 @@ jobs:
       - name: Inject Google Services JSON
         run: |
           echo "${{ secrets.GOOGLE_SERVICES_JSON_DEV_B64 }}" | base64 --decode > android/app/google-services.json
-          if [ -f android/app/debug-signing.keystore ]; then
-            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug-signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
+          if [ -f android/app/signing.keystore ]; then
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
           else
-            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
           fi
-          test -n "$DEBUG_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave debug."; exit 1; }
-          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}" "$DEBUG_SHA1"
+          test -n "$SIGNING_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave de assinatura."; exit 1; }
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}" "$SIGNING_SHA1"
 
         env:
           DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
@@ -114,7 +114,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
         env:
-          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -125,19 +125,19 @@ jobs:
       - name: Build AAB (Release - Google Play Canary)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
-          echo "${{ secrets.FDROID_KEYSTORE_DEV_B64 }}" | base64 --decode > android/app/release-keystore.p12
+          test -n "${{ secrets.DEBUG_KEYSTORE_B64 }}" || { echo "::error::DEBUG_KEYSTORE_B64 vazio: AAB release sairia sem a chave unica de assinatura."; exit 1; }
+          test -f android/app/signing.keystore || { echo "::error::Chave unica de assinatura nao injetada."; exit 1; }
           cd android
           chmod +x gradlew
           ./gradlew bundleRelease
-          rm -f app/release-keystore.p12
         env:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_DEV }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DEV || 'Campo Branco' }}
-          ANDROID_KEYSTORE_FILE: release-keystore.p12
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: fdroid
-          ANDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: signing.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: androiddebugkey
+          ANDROID_KEY_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload AAB Artifact (Google Play Canary)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'

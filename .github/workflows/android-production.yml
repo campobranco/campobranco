@@ -63,13 +63,13 @@ jobs:
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
 
-      - name: Inject Debug Signing Key
+      - name: Inject Android Signing Key
         run: |
           if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/debug-signing.keystore
-            echo "Chave debug propria injetada via secret."
+            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/signing.keystore
+            echo "Chave unica de assinatura injetada via secret."
           else
-            echo "Sem DEBUG_KEYSTORE_B64: usando debug.keystore publica do repositorio."
+            echo "Sem DEBUG_KEYSTORE_B64: debug usa a chave publica do repositorio; release nao e assinado."
           fi
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
@@ -77,13 +77,13 @@ jobs:
       - name: Inject Google Services JSON
         run: |
           echo "${{ secrets.GOOGLE_SERVICES_JSON_PROD_B64 }}" | base64 --decode > android/app/google-services.json
-          if [ -f android/app/debug-signing.keystore ]; then
-            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug-signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
+          if [ -f android/app/signing.keystore ]; then
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
           else
-            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+            SIGNING_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
           fi
-          test -n "$DEBUG_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave debug."; exit 1; }
-          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$DEBUG_SHA1"
+          test -n "$SIGNING_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave de assinatura."; exit 1; }
+          node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$SIGNING_SHA1"
 
         env:
           DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
@@ -108,7 +108,7 @@ jobs:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
-          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -119,11 +119,10 @@ jobs:
       - name: Build APK and AAB (Release - F-Droid and Google Play)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
-          test -n "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" || { echo "::error::FDROID_KEYSTORE_PROD_B64 vazio: APK/AAB release sairia sem assinatura."; exit 1; }
-          echo "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" | base64 --decode > android/app/release-keystore.p12
-          trap 'rm -f android/app/release-keystore.p12' EXIT
-          RELEASE_SHA1=$(keytool -list -v -keystore android/app/release-keystore.p12 -alias fdroid -storepass "${{ secrets.FDROID_KEYSTORE_PASSWORD }}" 2>/dev/null | awk '/SHA1:/{print $2}')
-          test -n "$RELEASE_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave release/F-Droid."; exit 1; }
+          test -n "${{ secrets.DEBUG_KEYSTORE_B64 }}" || { echo "::error::DEBUG_KEYSTORE_B64 vazio: APK/AAB release sairia sem a chave unica de assinatura."; exit 1; }
+          test -f android/app/signing.keystore || { echo "::error::Chave unica de assinatura nao injetada."; exit 1; }
+          RELEASE_SHA1=$(keytool -list -v -keystore android/app/signing.keystore -alias androiddebugkey -storepass "${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" 2>/dev/null | awk '/SHA1:/{print $2}')
+          test -n "$RELEASE_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave unica de assinatura."; exit 1; }
           node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$RELEASE_SHA1"
           cd android
           chmod +x gradlew
@@ -133,10 +132,10 @@ jobs:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
-          ANDROID_KEYSTORE_FILE: release-keystore.p12
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: fdroid
-          ANDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: signing.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: androiddebugkey
+          ANDROID_KEY_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload APK Artifact (Release - F-Droid)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
@@ -203,15 +202,15 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-v${{ env.VERSION_NAME }}.apk
           cp public/icon-512x512.png fdroid/icon.png
           cd fdroid
-          echo "${{ secrets.FDROID_KEYSTORE_PROD_B64 }}" | base64 --decode > keystore.p12
+          cp ../android/app/signing.keystore keystore.keystore
           echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo" > config.yml
           echo "repo_name: ${{ vars.CAPACITOR_REPO_NAME_PROD }}" >> config.yml
           echo "repo_description: Repositorio F-Droid oficial do Campo Branco (APK release)" >> config.yml
           echo "repo_icon: icon.png" >> config.yml
-          echo "keystore: keystore.p12" >> config.yml
-          echo "repo_keyalias: fdroid" >> config.yml
-          echo "keystorepass: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}" >> config.yml
-          echo "keypass: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}" >> config.yml
+          echo "keystore: keystore.keystore" >> config.yml
+          echo "repo_keyalias: androiddebugkey" >> config.yml
+          echo "keystorepass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
+          echo "keypass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
           chmod 600 config.yml
           fdroid update -c
 

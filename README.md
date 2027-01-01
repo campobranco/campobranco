@@ -17,7 +17,7 @@ O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvi
 >
 > Tambem ha um **repositorio F-Droid proprio**: adicione
 > `https://campobranco.github.io/campobranco/repo` no cliente F-Droid.
-> Ele publica o APK **release** assinado com a chave F-Droid do projeto.
+> Ele publica o APK **release** assinado com a mesma chave unica do APK direto e do AAB enviado ao Play.
 > Quem instalou versoes antigas desse repositorio, assinadas com a chave
 > debug, precisa desinstalar e reinstalar uma unica vez na troca de
 > assinatura; depois disso as atualizacoes voltam a ser por cima.

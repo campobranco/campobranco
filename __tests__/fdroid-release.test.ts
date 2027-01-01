@@ -5,9 +5,12 @@ const workflow = readFileSync(join(process.cwd(), '.github/workflows/android-pro
 const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
 
 describe('F-Droid release', () => {
-  it('gera APK release junto do AAB com a chave F-Droid', () => {
+  it('gera APK release junto do AAB com a chave unica ja registrada', () => {
     expect(workflow).toContain('./gradlew assembleRelease bundleRelease');
-    expect(workflow).toContain('FDROID_KEYSTORE_PROD_B64');
+    expect(workflow).toContain('secrets.DEBUG_KEYSTORE_B64');
+    expect(workflow).not.toContain('FDROID_KEYSTORE');
+    expect(workflow).toContain('android/app/signing.keystore');
+    expect(workflow).toContain('repo_keyalias: androiddebugkey');
     expect(workflow).toContain('check-google-services.mjs android/app/google-services.json');
     expect(workflow).toContain('"$RELEASE_SHA1"');
   });
