@@ -199,6 +199,38 @@ export async function createSharedList(data: {
             }
         }
 
+        // Cidade de cada território no retrato: quem abre o link sem login não
+        // lê a coleção cities, e sem a cidade o mapa não tem centro certo
+        // (notes do território é a descrição do cartão, não a cidade).
+        // Falha aqui não bloqueia o link: a cidade da congregação é o reserva.
+        let territoriesWithCity: any[] = data.territories || [];
+        if (data.type === 'territory' && data.territories && Array.isArray(data.territories)) {
+            const cityIds = Array.from(new Set(data.territories.map((t: any) => t.cityId).filter(Boolean)));
+            const cityById = new Map<string, any>();
+            await Promise.all(cityIds.map(async (cityId: string) => {
+                try {
+                    const citySnap = await getDoc(doc(db, 'cities', cityId));
+                    if (citySnap.exists()) cityById.set(cityId, citySnap.data());
+                } catch (cityErr) {
+                    console.warn('[createSharedList] Cidade do território não lida para o retrato:', cityErr);
+                }
+            }));
+            territoriesWithCity = data.territories.map((t: any) => {
+                const city = t.cityId ? cityById.get(t.cityId) : null;
+                if (!city) return t;
+                return {
+                    ...t,
+                    ...stripUndefinedFields({
+                        cityName: city.name || undefined,
+                        cityUf: city.uf || undefined,
+                        parentCity: city.parentCity || undefined,
+                        cityLat: typeof city.lat === 'number' ? city.lat : undefined,
+                        cityLng: typeof city.lng === 'number' ? city.lng : undefined,
+                    }),
+                };
+            });
+        }
+
         const sortedTerritoryIds = [...data.items].sort();
         const businessKey = sortedTerritoryIds.join('_');
         const listRef = doc(db, 'shared_lists', businessKey);
@@ -210,7 +242,7 @@ export async function createSharedList(data: {
         // Retrato do que o link mostra: territórios e endereços, sem histórico de visitas
         const snapshotItems = data.type === 'territory' && data.territories && Array.isArray(data.territories)
             ? [
-                ...data.territories.map((t: any) => ({
+                ...territoriesWithCity.map((t: any) => ({
                     itemId: t.id, type: 'territory', data: { ...t, visitStatus: 'none' }
                 })),
                 ...addressesDocs.map(d => ({
@@ -744,6 +776,9 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
 
         let congregationType: 'TRADITIONAL' | 'SIGN_LANGUAGE' | 'FOREIGN_LANGUAGE' | null = null;
         let congregationCity: string | null = null;
+        let congregationUf: string | null = null;
+        let congregationLat: number | null = null;
+        let congregationLng: number | null = null;
         let congregationCircuit: string | null = null;
 
         const congregationId = list.congregationId;
@@ -763,6 +798,9 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
                         congregationType = null;
                     }
                     congregationCity = congData.city || null;
+                    congregationUf = congData.uf || null;
+                    congregationLat = typeof congData.lat === 'number' ? congData.lat : null;
+                    congregationLng = typeof congData.lng === 'number' ? congData.lng : null;
                     congregationCircuit = congData.circuitCode || null;
                 }
             } catch (err: any) {
@@ -781,6 +819,9 @@ export async function getSharedListWithData(id: string, shareToken?: string | nu
             visits,
             congregationType, // Retorna o tipo normalizado
             congregationCity,
+            congregationUf,
+            congregationLat,
+            congregationLng,
             congregationCircuit
         };
 
