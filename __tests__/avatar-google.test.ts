@@ -1,5 +1,5 @@
 import { readFileSync } from 'fs';
-import { avatarInitials, isGoogleAvatarUrl } from '@/lib/avatar';
+import { avatarInitials, googlePhotoURLFromUser, isGoogleAvatarUrl } from '@/lib/avatar';
 
 const source = (path: string) => readFileSync(path, 'utf8');
 
@@ -21,7 +21,7 @@ describe('avatar só da conta Google, sem upload nem Storage', () => {
 
     it('configurações não têm upload e exibem o photoURL do Google ou iniciais', () => {
         const settings = source('app/settings/page.tsx');
-        expect(settings).toContain('isGoogleAvatarUrl(user.photoURL)');
+        expect(settings).toContain('googlePhotoURLFromUser(user)');
         expect(settings).toContain('avatarInitials(profileName || user.displayName || user.email)');
         expect(settings).not.toContain('type="file"');
         expect(settings).not.toContain('firebase/storage');
@@ -35,5 +35,21 @@ describe('avatar só da conta Google, sem upload nem Storage', () => {
         expect(rules).toContain('function validPhotoURL(data)');
         expect(rules).toContain('googleusercontent');
         expect(rules).not.toContain('base64');
+    });
+});
+
+describe('foto do Google quando o topo do Auth está nulo', () => {
+    const foto = 'https://lh3.googleusercontent.com/a/foto=s96-c';
+    it('conta criada por e-mail/senha e depois Google: foto vem do providerData', () => {
+        expect(googlePhotoURLFromUser({ photoURL: null, providerData: [
+            { providerId: 'password', photoURL: null },
+            { providerId: 'google.com', photoURL: foto },
+        ] })).toBe(foto);
+    });
+    it('topo válido tem prioridade; sem Google, null', () => {
+        expect(googlePhotoURLFromUser({ photoURL: foto, providerData: [] })).toBe(foto);
+        expect(googlePhotoURLFromUser({ photoURL: null, providerData: [{ providerId: 'password', photoURL: null }] })).toBeNull();
+        expect(googlePhotoURLFromUser(null)).toBeNull();
+        expect(googlePhotoURLFromUser({ photoURL: 'https://example.com/x.png', providerData: [{ providerId: 'google.com', photoURL: 'https://example.com/y.png' }] })).toBeNull();
     });
 });

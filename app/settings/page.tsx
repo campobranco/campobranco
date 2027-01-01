@@ -31,7 +31,7 @@ import { getAppBaseUrl } from '@/lib/config';
 import { isMasterEmail, resolveRole } from '@/lib/rbac';
 import { ensureCongregationInviteToken } from '@/lib/utils/inviteToken';
 import { deleteOwnAccountMutation } from '@/lib/contracts/mutations/accountMutations';
-import { avatarInitials, isGoogleAvatarUrl } from '@/lib/avatar';
+import { avatarInitials, googlePhotoURLFromUser, isGoogleAvatarUrl } from '@/lib/avatar';
 import {
     LogOut,
     User,
@@ -841,8 +841,8 @@ useEffect(() => { setAvatarError(false); }, [user?.photoURL]);
                     <div className="bg-surface p-4 sm:p-6 rounded-lg shadow-sm border border-surface-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
                         <div className="flex items-center gap-3 sm:gap-4 w-full md:w-auto min-w-0 flex-1">
                             <div className="w-16 h-16 shrink-0 bg-background dark:bg-surface-highlight rounded-full flex items-center justify-center text-muted text-xl font-bold border-2 border-surface dark:border-surface shadow-sm ring-1 ring-surface-border">
-                                {isGoogleAvatarUrl(user.photoURL) && !avatarError ? (
-                                    <img src={user.photoURL} alt="Avatar" width={64} height={64} className="rounded-full object-cover w-16 h-16" referrerPolicy="no-referrer" onError={() => setAvatarError(true)} />
+                                {googlePhotoURLFromUser(user) && !avatarError ? (
+                                    <img src={googlePhotoURLFromUser(user)!} alt="Avatar" width={64} height={64} className="rounded-full object-cover w-16 h-16" referrerPolicy="no-referrer" onError={() => setAvatarError(true)} />
                                 ) : (
                                     <span>{avatarInitials(profileName || user.displayName || user.email)}</span>
                                 )}
