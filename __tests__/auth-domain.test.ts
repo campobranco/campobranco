@@ -13,6 +13,11 @@ describe('resolveAuthDomain (login Google mesmo-domínio)', () => {
             .toBe('campobrancodev.firebaseapp.com');
     });
 
+    it('canário pré-produção: sameDomain=false mantém authDomain de produção no domínio canário', () => {
+        expect(resolveAuthDomain('campo-branco.firebaseapp.com', 'campobrancodev.web.app', false))
+            .toBe('campo-branco.firebaseapp.com');
+    });
+
     it('mantém o configurado em localhost, nativo e domínio personalizado', () => {
         expect(resolveAuthDomain('projeto.firebaseapp.com', 'localhost')).toBe('projeto.firebaseapp.com');
         expect(resolveAuthDomain('projeto.firebaseapp.com', undefined)).toBe('projeto.firebaseapp.com');

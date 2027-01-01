@@ -24,9 +24,16 @@ import { APP_VERSION } from './version';
  */
 export function resolveAuthDomain(
     configured: string | undefined,
-    hostname: string | undefined
+    hostname: string | undefined,
+    sameDomain: boolean = true
 ): string | undefined {
-    if (hostname && (hostname.endsWith('.web.app') || hostname.endsWith('.firebaseapp.com'))) {
+    // Canário pré-produção: o Hosting mora num projeto (campobrancodev) e
+    // Auth/Firestore em outro (campo-branco). O handler /__/auth do
+    // domínio do Hosting pertence ao projeto do Hosting, não ao do Auth,
+    // então sameDomain=false mantém o authDomain configurado (produção)
+    // e o domínio do canário precisa estar nos domínios autorizados do
+    // Firebase Auth de produção.
+    if (sameDomain && hostname && (hostname.endsWith('.web.app') || hostname.endsWith('.firebaseapp.com'))) {
         return hostname;
     }
     return configured;
@@ -37,7 +44,8 @@ export const FIREBASE_CONFIG = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
     authDomain: resolveAuthDomain(
         process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-        typeof window !== 'undefined' ? window.location?.hostname : undefined
+        typeof window !== 'undefined' ? window.location?.hostname : undefined,
+        process.env.NEXT_PUBLIC_AUTH_DOMAIN_SAME_DOMAIN !== 'false'
     ),
     projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,

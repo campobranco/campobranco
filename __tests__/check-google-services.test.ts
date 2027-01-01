@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const valid = {
+    project_info: { project_id: 'campo-branco' },
     client: [
         {
             client_info: { android_client_info: { package_name: 'com.campobranco.app' } },
@@ -19,14 +20,14 @@ const valid = {
     ],
 };
 
-function run(json: unknown, pkg: string, sha1?: string): { ok: boolean; out: string } {
+function run(json: unknown, pkg: string, sha1?: string, projectId?: string): { ok: boolean; out: string } {
     const dir = mkdtempSync(join(tmpdir(), 'cb-gs-'));
     const file = join(dir, 'google-services.json');
     writeFileSync(file, JSON.stringify(json));
     try {
         const out = execFileSync(
             process.execPath,
-            [join(process.cwd(), 'scripts/check-google-services.mjs'), file, pkg, ...(sha1 ? [sha1] : [])],
+            [join(process.cwd(), 'scripts/check-google-services.mjs'), file, pkg, ...(sha1 ? [sha1] : []), ...(projectId ? [projectId] : [])],
             { encoding: 'utf8' }
         );
         return { ok: true, out };
@@ -67,6 +68,13 @@ describe('check-google-services (login Google no APK)', () => {
         expect(r.ok).toBe(false);
         expect(r.out).toContain('SHA-1 da chave');
         expect(run(valid, 'com.campobranco.app', 'd3:83:ec:0e').ok).toBe(true);
+    });
+
+    it('rejeita JSON de outro projeto (canário pré-produção exige o de produção)', () => {
+        const r = run(valid, 'com.campobranco.app', 'd3:83:ec:0e', 'campobrancodev');
+        expect(r.ok).toBe(false);
+        expect(r.out).toContain('campobrancodev');
+        expect(run(valid, 'com.campobranco.app', 'd3:83:ec:0e', 'campo-branco').ok).toBe(true);
     });
 
     it('workflows Android validam o JSON injetado antes de buildar', () => {

@@ -1,3 +1,7 @@
+## 1.1.97 - 2027-01-01
+
+- **Canario vira pre-producao com dados de producao**: decisao de Paulo de usar a versao canary com os dados de producao e criar depois outra URL/app para desenvolvimento isolado. Web canario (`campobrancodev.web.app`, Hosting no projeto `campobrancodev`) e APK canario (pacote `com.campobranco.app.canary`, nome/icone canario) agora buildam com a configuracao Firebase de producao (`*_PROD`): Auth e Firestore sao os reais, entao testar no canario mexe em dado real. `authDomain` fica o de producao via novo `NEXT_PUBLIC_AUTH_DOMAIN_SAME_DOMAIN=false` (o handler `/__/auth` do dominio canario pertence ao projeto dev); pre-requisito no Console: `campobrancodev.web.app` nos dominios autorizados do Firebase Auth de producao. Push na `dev` continua publicando regras do Firestore so no projeto dev, nunca em producao; regra nova chega a producao/canario via `main`. Checker do `google-services.json` ganhou o projeto esperado: APK canario exige JSON do projeto de producao com o app Android canario registrado (SHA-1 da chave unica), senao o build para alto em vez de gerar APK com login Google quebrado. Testes em `__tests__/canary-production-data.test.ts`.
+
 ## 1.1.96 - 2027-01-01
 
 - **F-Droid nao fica refem do Play**: na publicacao da v1.1.95 o Play recusou o AAB pela upload key nova (esperado ate o reset no Play Console) e os passos do F-Droid foram pulados. Agora o passo do Play e `continue-on-error` e os passos do F-Droid rodam com `always()`, entao a recusa do Play aparece no log sem travar APK/F-Droid.

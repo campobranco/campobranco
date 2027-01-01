@@ -189,7 +189,7 @@ O projeto precisa funcionar inteiro no plano **Spark** (gratuito, sem cartão), 
 
 ### Deploy: só pelo GitHub Actions
 Neste repositório, deploy é só pelo GitHub Actions, nunca direto da máquina:
-- Push na `dev` → `staging.yml` → canário `campobrancodev.web.app` (projeto `campobrancodev`), com regras do Firestore.
+- Push na `dev` → `staging.yml` → canário `campobrancodev.web.app`: o Hosting mora no projeto `campobrancodev`, mas Auth/Firestore são os de **produção** (`campo-branco`) — canário é pré-produção com dados reais (decisão de 2027-01-01). Regras do Firestore do push na `dev` vão só para o projeto dev; regra nova chega à produção (e ao canário) via `main`. Pré-requisitos no Console: `campobrancodev.web.app` nos domínios autorizados do Firebase Auth de produção e o app Android canário (`com.campobranco.app.canary`, SHA-1 da chave única) registrado no projeto de produção para o login Google do APK canário.
 - Push na `main` → `production.yml` → produção `campobranco.web.app` (projeto `campo-branco`), com regras do Firestore.
 
 Quem instala a própria cópia (self-hosted) publica no próprio projeto Firebase, seguindo o passo a passo acima; o instalador visual publica só no projeto de quem instala e recusa os projetos do mantenedor (`campo-branco`, `campobrancodev`).

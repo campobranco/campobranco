@@ -3,11 +3,19 @@
 // que instala e abre, mas o login Google nativo falha no aparelho com
 // erro genérico (default_web_client_id cai no placeholder do plugin).
 //
-// Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId> [sha1-da-assinatura]
+// Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId> [sha1-da-assinatura] [projectId-esperado]
 import { readFileSync } from 'node:fs';
 
-export function validateGoogleServices(json, expectedPackage, expectedSha1 = '') {
+export function validateGoogleServices(json, expectedPackage, expectedSha1 = '', expectedProjectId = '') {
     const errors = [];
+    // Canário pré-produção usa o banco de produção: JSON de outro projeto
+    // (ex.: campobrancodev) gera token Google com audience errada e o
+    // login nativo falha no aparelho. Falhar aqui, alto, antes do APK.
+    if (expectedProjectId && json?.project_info?.project_id !== expectedProjectId) {
+        errors.push(
+            `projeto do google-services.json e ${json?.project_info?.project_id || '(ausente)'}, esperado ${expectedProjectId}: registre o app Android neste projeto no Firebase Console, baixe o JSON de novo e atualize o secret`
+        );
+    }
     const clients = Array.isArray(json?.client) ? json.client : [];
     const client = clients.find(
         (c) => c?.client_info?.android_client_info?.package_name === expectedPackage
@@ -46,7 +54,7 @@ export function validateGoogleServices(json, expectedPackage, expectedSha1 = '')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-    const [, , file, expectedPackage, expectedSha1] = process.argv;
+    const [, , file, expectedPackage, expectedSha1, expectedProjectId] = process.argv;
     if (!file || !expectedPackage) {
         console.error('Uso: node scripts/check-google-services.mjs <google-services.json> <applicationId>');
         process.exit(2);
@@ -58,7 +66,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         console.error(`::error::google-services.json ilegível: ${e.message}`);
         process.exit(1);
     }
-    const errors = validateGoogleServices(json, expectedPackage, expectedSha1);
+    const errors = validateGoogleServices(json, expectedPackage, expectedSha1, expectedProjectId);
     if (errors.length > 0) {
         for (const error of errors) console.error(`::error::google-services.json inválido para login Google: ${error}`);
         process.exit(1);
