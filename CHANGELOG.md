@@ -1,3 +1,7 @@
+## 1.1.72 - 2026-12-31
+
+- **Documento legal (`LEGAL.md`) sem promessa de compliance**: declara explicitamente que não é parecer jurídico e não declara conformidade com a LGPD; descreve natureza MIT/independente, quem decide sobre os dados em instalação pública e self-hosted, quais dados o software trata, o ponto sensível dos moradores que nunca usaram o app, serviços de terceiros (Firebase/Google, OpenStreetMap/CARTO, Sentry opcional, GitHub), direitos/retenção/exclusão no estado atual — incluindo o que não existe: exportação completa de um clique, retenção automática e canal de encarregado — e checklist antes de adotar. README e guia self-hosted apontam para ele. Plano de documentação aprovado pelo Paulo, lote 4 de 5.
+
 ## 1.1.71 - 2026-12-31
 
 - **Colaboração completa**: CONTRIBUTING ganha fluxo inteiro (issue → fork/branch a partir da `dev` → commit `tipo(escopo): descrição` → PR para a `dev`, nunca `main` → CI → revisão), versionamento com CHANGELOG e tag, regras que o CI não pega (Spark sem Storage, termos por extenso, cores de designar/remover, segredo nunca no diff, sem fallback silencioso) e governança/suporte; sai o `npm run setup` como "verificação" antes do PR. Novos: templates de issue (bug/recurso), template de pull request, `SECURITY.md` (vulnerabilidade por canal privado, nunca issue pública) e `CODE_OF_CONDUCT.md`. Plano de documentação aprovado pelo Paulo, lote 3 de 5.

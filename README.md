@@ -51,7 +51,7 @@ Para quem é: congregações que organizam territórios, visitas e testemunho p�
 
 ### 🔒 Privacidade e dados
 - Minimização: só os dados necessários à atividade. Páginas legais no app: privacidade, termos, uso de dados, compromisso do usuário e open-source (rotas `/legal/*`).
-- Responsabilidades, limites e o que **não** está prometido: documento legal do repositório. Este projeto não declara conformidade legal revisada.
+- Responsabilidades, limites e o que **não** está prometido: [LEGAL.md](LEGAL.md). Este projeto não declara conformidade legal revisada.
 
 ---
 
@@ -214,6 +214,6 @@ Contribuições são muito bem-vindas! Se você deseja ajudar na evolução da p
 Desenvolvido por **Paulo Jacomelli**.
 - Contato: abra uma issue no repositório.
 
-## 📄 Licença
-Este projeto está licenciado sob a licença MIT.
+## 📄 Licença e legal
+Este projeto está licenciado sob a licença MIT. Privacidade, responsabilidades e limites — sem declaração de conformidade legal revisada — em [LEGAL.md](LEGAL.md).
 

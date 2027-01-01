@@ -1,6 +1,6 @@
 # Guia self-hosted — instalar a própria cópia
 
-Cada instalação do Campo Branco roda no **próprio projeto Firebase** de quem instala. Nenhum recurso exige plano pago: o app foi desenhado para o **Spark** (gratuito, sem cartão). Quem instala assume a responsabilidade pelos dados da sua instalação — leia o documento legal do repositório antes de colocar dados reais.
+Cada instalação do Campo Branco roda no **próprio projeto Firebase** de quem instala. Nenhum recurso exige plano pago: o app foi desenhado para o **Spark** (gratuito, sem cartão). Quem instala assume a responsabilidade pelos dados da sua instalação — leia [LEGAL.md](LEGAL.md) antes de colocar dados reais.
 
 ## 1. Pré-requisitos
 
