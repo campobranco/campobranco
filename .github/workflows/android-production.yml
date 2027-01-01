@@ -63,11 +63,30 @@ jobs:
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
 
+      - name: Inject Debug Signing Key
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/debug-signing.keystore
+            echo "Chave debug propria injetada via secret."
+          else
+            echo "Sem DEBUG_KEYSTORE_B64: usando debug.keystore publica do repositorio."
+          fi
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+
       - name: Inject Google Services JSON
         run: |
           echo "${{ secrets.GOOGLE_SERVICES_JSON_PROD_B64 }}" | base64 --decode > android/app/google-services.json
-          DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+          if [ -f android/app/debug-signing.keystore ]; then
+            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug-signing.keystore -alias androiddebugkey -storepass "$DEBUG_KEYSTORE_PASSWORD" 2>/dev/null | awk '/SHA1:/{print $2}')
+          else
+            DEBUG_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
+          fi
+          test -n "$DEBUG_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave debug."; exit 1; }
           node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$DEBUG_SHA1"
+
+        env:
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Sync version and name to Android
         run: |
@@ -89,6 +108,7 @@ jobs:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_PROD }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}
           CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_PROD || 'Campo Branco' }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

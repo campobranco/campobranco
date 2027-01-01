@@ -1,3 +1,7 @@
+## 1.1.93 - 2027-01-01
+
+- **APK debug assinado com chave propria via secret**: workflows Android injetam `DEBUG_KEYSTORE_B64`/`DEBUG_KEYSTORE_PASSWORD` (secrets do GitHub) em `android/app/debug-signing.keystore` e o `build.gradle` assina o debug com ela; sem os secrets (fork/local), cai para a `debug.keystore` publica do repositorio, que continua no repo por enquanto. O checker do `google-services.json` confere o SHA-1 da chave efetivamente usada, entao APK com a chave nova so sai depois de registrar o SHA-1 novo no Firebase e atualizar o `google-services.json` em secret. Guia self-hosted atualizado.
+
 ## 1.1.92 - 2027-01-01
 
 - **Removido `apphosting.yaml` morto**: producao e canario sao Firebase Hosting estatico via GitHub Actions (`firebase.json`, `output: 'export'`); nenhum workflow lia o `apphosting.yaml`, que ainda apontava para o projeto do mantenedor e confundia fork. Arquivo removido e referencias no README/`SELF_HOSTED.md` ajustadas. `assetlinks.json` saiu do repositorio com os fingerprints do mantenedor e passou a ser gerado no build (`scripts/build-assetlinks.mjs`, via `prebuild`) a partir de `CAPACITOR_APP_ID_*` + variable `ANDROID_SHA256_FINGERPRINTS_*` de cada instalacao: quem gera o proprio APK cadastra pacote e SHA-256 das suas chaves e o arquivo nasce sozinho; sem fingerprints, nenhum assetlinks e publicado, e fingerprints sem pacote e erro de build. Testes em `__tests__/build-assetlinks.test.ts`.
