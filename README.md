@@ -17,6 +17,8 @@ O **Campo Branco** é uma aplicação web moderna e progressiva (PWA) desenvolvi
 >
 > Tambem ha um **repositorio F-Droid proprio**: adicione
 > `https://campobranco.github.io/campobranco/repo` no cliente F-Droid.
+> Canario (pre-producao, dados reais): `https://campobranco.github.io/campobranco/repo-canary`.
+> Desenvolvimento (banco dev isolado): `https://campobranco.github.io/campobranco/repo-desenvolvimento`.
 > Ele publica o APK **release** assinado com a mesma chave unica do APK direto e do AAB enviado ao Play.
 > Quem instalou versoes antigas desse repositorio, assinadas com a chave
 > debug, precisa desinstalar e reinstalar uma unica vez na troca de
@@ -189,7 +191,6 @@ O projeto precisa funcionar inteiro no plano **Spark** (gratuito, sem cartão), 
 
 ### Deploy: só pelo GitHub Actions
 Neste repositório, deploy é só pelo GitHub Actions, nunca direto da máquina:
-- Push na `desenvolvimento` → `development.yml` → desenvolvimento isolado `campobrancodesenvolvimento.web.app` (segundo site de Hosting no projeto `campobrancodev`, Auth/Firestore do banco dev — pode quebrar e apagar dado) + APK `Campo Branco Dev` (`com.campobranco.app.dev`, ícone azul, só artefato). Pré-requisito do APK: registrar `com.campobranco.app.dev` no Firebase `campobrancodev` com o SHA-1 da chave única e guardar o `google-services.json` em base64 no secret `GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64`.
 - Push na `dev` → `staging.yml` → canário `campobrancodev.web.app`: o Hosting mora no projeto `campobrancodev`, mas Auth/Firestore são os de **produção** (`campo-branco`) — canário é pré-produção com dados reais (decisão de 2027-01-01). Regras do Firestore do push na `dev` vão só para o projeto dev; regra nova chega à produção (e ao canário) via `main`. Pré-requisitos no Console: `campobrancodev.web.app` nos domínios autorizados do Firebase Auth de produção e o app Android canário (`com.campobranco.app.canary`, SHA-1 da chave única) registrado no projeto de produção para o login Google do APK canário.
 - Push na `main` → `production.yml` → produção `campobranco.web.app` (projeto `campo-branco`), com regras do Firestore.
 

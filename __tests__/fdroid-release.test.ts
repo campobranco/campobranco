@@ -2,6 +2,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 const workflow = readFileSync(join(process.cwd(), '.github/workflows/android-production.yml'), 'utf8');
+const canary = readFileSync(join(process.cwd(), '.github/workflows/android-canary.yml'), 'utf8');
+const development = readFileSync(join(process.cwd(), '.github/workflows/android-development.yml'), 'utf8');
 const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
 
 describe('F-Droid release', () => {
@@ -25,5 +27,21 @@ describe('F-Droid release', () => {
     expect(workflow).toContain('License: MIT');
     expect(workflow).toContain('Categories:');
     expect(readme).toContain('https://campobranco.github.io/campobranco/repo');
+  });
+
+  it('canario publica APK release no repositorio proprio', () => {
+    expect(canary).toContain('./gradlew assembleRelease bundleRelease');
+    expect(canary).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
+    expect(canary).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
+    expect(canary).toContain('destination_dir: repo-canary');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-canary');
+  });
+
+  it('desenvolvimento publica APK release no repositorio proprio', () => {
+    expect(development).toContain('assembleDebug assembleRelease');
+    expect(development).toContain('cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/');
+    expect(development).not.toContain('cp android/app/build/outputs/apk/debug/app-debug.apk fdroid/repo/');
+    expect(development).toContain('destination_dir: repo-desenvolvimento');
+    expect(readme).toContain('https://campobranco.github.io/campobranco/repo-desenvolvimento');
   });
 });

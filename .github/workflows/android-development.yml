@@ -111,13 +111,19 @@ jobs:
           cp public/apple-touch-icon-dev.png public/apple-touch-icon.png || true
           npx @capacitor/assets generate --android
 
-      - name: Build APK (Debug)
+      - name: Build APK (Debug + Release - F-Droid Desenvolvimento)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug assembleRelease
         env:
+          CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_DESENVOLVIMENTO || 'campobrancodesenvolvimento.web.app' }}
+          CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}
+          CAPACITOR_APP_NAME: ${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}
+          ANDROID_KEYSTORE_FILE: signing.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: androiddebugkey
+          ANDROID_KEY_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -125,3 +131,67 @@ jobs:
           name: CampoBranco-Dev-v${{ env.VERSION_NAME }}-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Upload APK Artifact (Release - F-Droid Desenvolvimento)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CampoBranco-Dev-v${{ env.VERSION_NAME }}-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Setup F-Droid Repo
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
+        run: |
+          sudo add-apt-repository -y ppa:fdroid/fdroidserver
+          sudo apt-get update
+          sudo apt-get install -y fdroidserver
+          sudo python3 -c '
+          import androguard, os
+          base = os.path.dirname(androguard.__file__)
+          for root, _, files in os.walk(base):
+              for f in files:
+                  if f.endswith(".py"):
+                      p = os.path.join(root, f)
+                      with open(p, "r", encoding="utf-8", errors="ignore") as fp:
+                          c = fp.read()
+                      if "res1 must be zero!" in c:
+                          c = c.replace("raise ResParserError(\"res1 must be zero!\")", "pass")
+                          with open(p, "w", encoding="utf-8") as fp:
+                              fp.write(c)
+          ' || true
+          mkdir -p fdroid/repo fdroid/metadata
+          cat > "fdroid/metadata/${{ vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev' }}.yml" <<'EOF'
+          Categories:
+            - Productivity
+          License: MIT
+          AuthorName: Campo Branco
+          SourceCode: https://github.com/${{ github.repository }}
+          IssueTracker: https://github.com/${{ github.repository }}/issues
+          Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md
+          AutoName: ${{ vars.CAPACITOR_APP_NAME_DESENVOLVIMENTO || 'Campo Branco Dev' }}
+          Summary: Desenvolvimento isolado do Campo Branco (banco dev)
+          Description: |-
+            Repositorio F-Droid do Campo Branco Desenvolvimento (banco dev isolado, APK release)
+          EOF
+          cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-Dev-v${{ env.VERSION_NAME }}.apk
+          cp public/icon-512x512-dev.png fdroid/icon.png
+          cd fdroid
+          cp ../android/app/signing.keystore keystore.keystore
+          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-desenvolvimento" > config.yml
+          echo "repo_name: Campo Branco Desenvolvimento" >> config.yml
+          echo "repo_description: Repositorio F-Droid do Campo Branco Desenvolvimento (banco dev isolado, APK release)" >> config.yml
+          echo "repo_icon: icon.png" >> config.yml
+          echo "keystore: keystore.keystore" >> config.yml
+          echo "repo_keyalias: androiddebugkey" >> config.yml
+          echo "keystorepass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
+          echo "keypass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
+          chmod 600 config.yml
+          fdroid update -c
+
+      - name: Deploy F-Droid Repo to GitHub Pages
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./fdroid/repo
+          destination_dir: repo-desenvolvimento
+          keep_files: true

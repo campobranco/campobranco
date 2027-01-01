@@ -26,7 +26,7 @@ export const AppIconProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         const hostname = window.location.hostname;
         // Desenvolvimento isolado (banco campobrancodev) tem icone
-        // proprio (azul) e nao e canario: canario e pre-producao com
+        // proprio (escala de cinza) e nao e canario: canario e pre-producao com
         // dados reais, desenvolvimento pode quebrar.
         const developmentDetected = process.env.NEXT_PUBLIC_ENVIRONMENT === 'development'
             || hostname.includes('campobrancodesenvolvimento.web.app');

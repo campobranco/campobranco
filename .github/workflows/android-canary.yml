@@ -124,14 +124,14 @@ jobs:
           name: CampoBranco-Canary-v${{ env.VERSION_NAME }}-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Build AAB (Release - Google Play Canary)
+      - name: Build APK and AAB (Release - F-Droid Canary)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         run: |
           test -n "${{ secrets.DEBUG_KEYSTORE_B64 }}" || { echo "::error::DEBUG_KEYSTORE_B64 vazio: AAB release sairia sem a chave unica de assinatura."; exit 1; }
           test -f android/app/signing.keystore || { echo "::error::Chave unica de assinatura nao injetada."; exit 1; }
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease
+          ./gradlew assembleRelease bundleRelease
         env:
           CAPACITOR_APP_LINK_HOSTS: ${{ vars.CAPACITOR_APP_LINK_HOSTS_DEV }}
           CAPACITOR_APP_ID: ${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}
@@ -141,9 +141,74 @@ jobs:
           ANDROID_KEY_ALIAS: androiddebugkey
           ANDROID_KEY_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
 
+      - name: Upload APK Artifact (Release - F-Droid Canary)
+        if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CampoBranco-Canary-v${{ env.VERSION_NAME }}-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+
       - name: Upload AAB Artifact (Google Play Canary)
         if: github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CampoBranco-Canary-v${{ env.VERSION_NAME }}-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Setup F-Droid Repo
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
+        run: |
+          sudo add-apt-repository -y ppa:fdroid/fdroidserver
+          sudo apt-get update
+          sudo apt-get install -y fdroidserver
+          sudo python3 -c '
+          import androguard, os
+          base = os.path.dirname(androguard.__file__)
+          for root, _, files in os.walk(base):
+              for f in files:
+                  if f.endswith(".py"):
+                      p = os.path.join(root, f)
+                      with open(p, "r", encoding="utf-8", errors="ignore") as fp:
+                          c = fp.read()
+                      if "res1 must be zero!" in c:
+                          c = c.replace("raise ResParserError(\"res1 must be zero!\")", "pass")
+                          with open(p, "w", encoding="utf-8") as fp:
+                              fp.write(c)
+          ' || true
+          mkdir -p fdroid/repo fdroid/metadata
+          cat > "fdroid/metadata/${{ vars.CAPACITOR_APP_ID_DEV || 'com.campobranco.app.canary' }}.yml" <<'EOF'
+          Categories:
+            - Productivity
+          License: MIT
+          AuthorName: Campo Branco
+          SourceCode: https://github.com/${{ github.repository }}
+          IssueTracker: https://github.com/${{ github.repository }}/issues
+          Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md
+          AutoName: ${{ vars.CAPACITOR_APP_NAME_DEV || 'Campo Branco Canary' }}
+          Summary: Canario pre-producao do Campo Branco com dados reais
+          Description: |-
+            Repositorio F-Droid do Campo Branco Canary (pre-producao, dados reais, APK release)
+          EOF
+          cp android/app/build/outputs/apk/release/app-release.apk fdroid/repo/CampoBranco-Canary-v${{ env.VERSION_NAME }}.apk
+          cp public/icon-512x512-c.png fdroid/icon.png
+          cd fdroid
+          cp ../android/app/signing.keystore keystore.keystore
+          echo "repo_url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/repo-canary" > config.yml
+          echo "repo_name: Campo Branco Canary" >> config.yml
+          echo "repo_description: Repositorio F-Droid do Campo Branco Canary (pre-producao, dados reais, APK release)" >> config.yml
+          echo "repo_icon: icon.png" >> config.yml
+          echo "keystore: keystore.keystore" >> config.yml
+          echo "repo_keyalias: androiddebugkey" >> config.yml
+          echo "keystorepass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
+          echo "keypass: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" >> config.yml
+          chmod 600 config.yml
+          fdroid update -c
+
+      - name: Deploy F-Droid Repo to GitHub Pages
+        if: always() && (github.repository == 'campobranco/campobranco' || vars.PUBLISH_ANDROID_RELEASE == 'true')
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./fdroid/repo
+          destination_dir: repo-canary
+          keep_files: true

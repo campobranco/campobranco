@@ -33,12 +33,12 @@ describe('ambiente de desenvolvimento isolado', () => {
         expect(firebaseJson.hosting.some((h: { target: string }) => h.target === 'desenvolvimento')).toBe(true);
     });
 
-    it('APK dev tem pacote/nome/icones proprios e nao vai para Play/F-Droid', () => {
+    it('APK dev tem pacote/nome/icones cinza proprios, sem Play e com F-Droid proprio', () => {
         expect(android).toContain("vars.CAPACITOR_APP_ID_DESENVOLVIMENTO || 'com.campobranco.app.dev'");
         expect(android).toContain('Campo Branco Dev');
         expect(android).toContain('app-icon-dev.png');
         expect(android).toContain('secrets.GOOGLE_SERVICES_JSON_DESENVOLVIMENTO_B64');
         expect(android).not.toContain('bundleRelease');
-        expect(android).not.toContain('fdroid');
+        expect(android).toContain('destination_dir: repo-desenvolvimento');
     });
 });
