@@ -82,7 +82,7 @@ jobs:
           else
             SIGNING_SHA1=$(keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/SHA1:/{print $2}')
           fi
-          test -n "$SIGNING_SHA1" "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD }}" || { echo "::error::Nao foi possivel ler o SHA-1 da chave de assinatura."; exit 1; }
+          test -n "$SIGNING_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave de assinatura."; exit 1; }
           node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$SIGNING_SHA1" "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD }}"
 
         env:
@@ -122,7 +122,7 @@ jobs:
           test -n "${{ secrets.DEBUG_KEYSTORE_B64 }}" || { echo "::error::DEBUG_KEYSTORE_B64 vazio: APK/AAB release sairia sem a chave unica de assinatura."; exit 1; }
           test -f android/app/signing.keystore || { echo "::error::Chave unica de assinatura nao injetada."; exit 1; }
           RELEASE_SHA1=$(keytool -list -v -keystore android/app/signing.keystore -alias androiddebugkey -storepass "${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" 2>/dev/null | awk '/SHA1:/{print $2}')
-          test -n "$RELEASE_SHA1" "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD }}" || { echo "::error::Nao foi possivel ler o SHA-1 da chave unica de assinatura."; exit 1; }
+          test -n "$RELEASE_SHA1" || { echo "::error::Nao foi possivel ler o SHA-1 da chave unica de assinatura."; exit 1; }
           node scripts/check-google-services.mjs android/app/google-services.json "${{ vars.CAPACITOR_APP_ID_PROD || 'com.campobranco.app' }}" "$RELEASE_SHA1" "${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PROD }}"
           cd android
           chmod +x gradlew

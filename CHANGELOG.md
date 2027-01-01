@@ -1,3 +1,7 @@
+## 1.1.112 - 2027-01-01
+
+- **Build Android de producao**: o passo de injecao do `google-services.json` tinha um argumento extra no `test -n "$SIGNING_SHA1" ...` (e no `RELEASE_SHA1`), o que fazia o shell abortar com "binary operator expected" e nenhum APK de producao sair na promocao da v1.1.111. Removido o argumento extra nos dois pontos; teste de regressao em `__tests__/check-google-services.test.ts` barra o padrao nos workflows Android.
+
 ## 1.1.111 - 2027-01-01
 
 - **Avatar do Google de quem criou a conta por e-mail/senha**: Paulo mostrou a lista de membros com avatar so em alguns, todos entrando com Gmail. Causa: o sync lia so `user.photoURL` (topo do Firebase Auth), que so e preenchido quando o Google cria a conta; quem criou com e-mail/senha (mesmo com Gmail) e depois entrou com Google tem o topo nulo e a foto so em `providerData` do provedor `google.com`, entao o sync gravava `null` e a lista caia nas iniciais. Novo `googlePhotoURLFromUser` em `lib/avatar.ts` (topo valido, senao providerData do Google, sempre validando o dominio googleusercontent), usado no sync do `AuthContext`, na criacao do perfil e no avatar proprio das Configuracoes. Falha do sync nao trava mais a chave: libera para o proximo snapshot tentar de novo. Membro afetado sincroniza no proximo login/abertura do app. Testes em `__tests__/avatar-google.test.ts`.

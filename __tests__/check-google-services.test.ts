@@ -81,6 +81,8 @@ describe('check-google-services (login Google no APK)', () => {
         for (const wf of ['android-canary.yml', 'android-production.yml']) {
             const yml = readFileSync(join(process.cwd(), '.github/workflows', wf), 'utf8');
             expect(yml).toContain('scripts/check-google-services.mjs android/app/google-services.json');
+            // Regressao v1.1.111: argumento extra no test -n quebrava o build de producao
+            expect(yml).not.toMatch(/test -n "\$\w+" "\$\{\{/);
         }
     });
 });
